@@ -3,7 +3,6 @@ package com.cheat;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
-import net.minecraft.util.math.MathHelper;
 
 public class ConfigScreen extends Screen {
 
@@ -13,16 +12,16 @@ public class ConfigScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // Затемняем задний фон игры
-        this.renderBackground(context, mouseX, mouseY, delta);
+        // ВМЕСТО this.renderBackground(...) рисуем обычное затемнение без блюра
+        context.fill(0, 0, this.width, this.height, 0x80000000); 
 
         int width = 400;
         int height = 250;
         int x = (this.width - width) / 2;
         int y = (this.height - height) / 2;
 
-        // Главный фон меню (темно-серый, полупрозрачный)
-        context.fill(x, y, x + width, y + height, 0xE6151515);
+        // Главный фон меню (темно-серый)
+        context.fill(x, y, x + width, y + height, 0xFF151515);
         // Обводка меню (фиолетовая)
         context.drawBorder(x, y, width, height, 0xFF9B30FF);
 
@@ -32,7 +31,7 @@ public class ConfigScreen extends Screen {
         // Заголовок
         context.drawTextWithShadow(this.textRenderer, "Cheat Client", x + 10, y + 10, 0xFF9B30FF);
         
-        // Категории (имитация)
+        // Категории
         context.drawTextWithShadow(this.textRenderer, "Render", x + 10, y + 40, 0xFFFFFF);
         context.drawTextWithShadow(this.textRenderer, "Movement", x + 10, y + 60, 0xAAAAAA);
         context.drawTextWithShadow(this.textRenderer, "Combat", x + 10, y + 80, 0xAAAAAA);
@@ -44,27 +43,22 @@ public class ConfigScreen extends Screen {
         // Название модуля
         context.drawTextWithShadow(this.textRenderer, "Watermark", x + 120, y + 40, 0xFFFFFF);
 
-        // Отрисовка кастомного переключателя (Toggle Button)
+        // Переключатель
         int toggleX = x + 310;
         int toggleY = y + 38;
         int toggleWidth = 40;
         int toggleHeight = 14;
 
-        // Фон переключателя (красный если выкл, фиолетовый если вкл)
         int toggleColor = CheatClient.watermarkEnabled ? 0xFF9B30FF : 0xFF444444;
         context.fill(toggleX, toggleY, toggleX + toggleWidth, toggleY + toggleHeight, toggleColor);
         
-        // Кружочек внутри переключателя
         int circleX = CheatClient.watermarkEnabled ? toggleX + toggleWidth - 12 : toggleX + 2;
         context.fill(circleX, toggleY + 2, circleX + 10, toggleY + toggleHeight - 2, 0xFFFFFFFF);
 
-        // Обработка клика по переключателю
         if (mouseX >= toggleX && mouseX <= toggleX + toggleWidth && mouseY >= toggleY && mouseY <= toggleY + toggleHeight) {
-            // При наведении делаем текст ярче
             context.drawTextWithShadow(this.textRenderer, "Watermark", x + 120, y + 40, 0xFFFFAA);
         }
 
-        // Подсказка внизу
         context.drawTextWithShadow(this.textRenderer, "Нажми R чтобы закрыть", x + 110, y + height - 20, 0x888888);
 
         super.render(context, mouseX, mouseY, delta);
@@ -82,17 +76,15 @@ public class ConfigScreen extends Screen {
         int toggleWidth = 40;
         int toggleHeight = 14;
 
-        // Если кликнули по переключателю водяного знака
         if (mouseX >= toggleX && mouseX <= toggleX + toggleWidth && mouseY >= toggleY && mouseY <= toggleY + toggleHeight) {
             CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled;
             return true;
         }
-
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
     public boolean shouldPause() {
-        return false; // Игра не ставится на паузу при открытом меню
+        return false;
     }
 }
