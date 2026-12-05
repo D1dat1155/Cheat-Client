@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "cheatclient",
+  "version": "1.0.0",
+  "name": "Cheat Client",
+  "description": "My custom client",
+  "authors": ["D1dat1155"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.cheat.CheatClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
