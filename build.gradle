@@ -1,5 +1,6 @@
 plugins {
-    id 'fabric-loom' version '1.8-SNAPSHOT'
+    // Используем стабильную версию Loom, совместимую с 1.21.1
+    id 'fabric-loom' version '1.7'
     id 'maven-publish'
 }
 
@@ -8,11 +9,30 @@ group = project.maven_group
 
 repositories {
     maven { url 'https://maven.fabricmc.net/' }
+    // Добавляем зеркало и здесь на всякий случай
+    maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+    mavenCentral()
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:0.107.0+1.21.1"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+    withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+}
+
+jar {
+    from("LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
 }
