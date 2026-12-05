@@ -12,38 +12,30 @@ public class ConfigScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // ВМЕСТО this.renderBackground(...) рисуем обычное затемнение без блюра
-        context.fill(0, 0, this.width, this.height, 0x80000000); 
+        // Обычное затемнение вместо размытия (блюра)
+        context.fill(0, 0, this.width, this.height, 0x80000000);
 
         int width = 400;
         int height = 250;
         int x = (this.width - width) / 2;
         int y = (this.height - height) / 2;
 
-        // Главный фон меню (темно-серый)
+        // Фон меню
         context.fill(x, y, x + width, y + height, 0xFF151515);
-        // Обводка меню (фиолетовая)
         context.drawBorder(x, y, width, height, 0xFF9B30FF);
 
-        // Левая панель (Категории)
+        // Левая панель
         context.fill(x, y, x + 100, y + height, 0xFF1A1A1A);
-        
-        // Заголовок
+
         context.drawTextWithShadow(this.textRenderer, "Cheat Client", x + 10, y + 10, 0xFF9B30FF);
-        
-        // Категории
         context.drawTextWithShadow(this.textRenderer, "Render", x + 10, y + 40, 0xFFFFFF);
         context.drawTextWithShadow(this.textRenderer, "Movement", x + 10, y + 60, 0xAAAAAA);
         context.drawTextWithShadow(this.textRenderer, "Combat", x + 10, y + 80, 0xAAAAAA);
         context.drawTextWithShadow(this.textRenderer, "Misc", x + 10, y + 100, 0xAAAAAA);
 
-        // Правая панель (Настройки)
         context.drawTextWithShadow(this.textRenderer, "Render Settings", x + 110, y + 10, 0xFFFFFF);
-        
-        // Название модуля
         context.drawTextWithShadow(this.textRenderer, "Watermark", x + 120, y + 40, 0xFFFFFF);
 
-        // Переключатель
         int toggleX = x + 310;
         int toggleY = y + 38;
         int toggleWidth = 40;
@@ -51,7 +43,6 @@ public class ConfigScreen extends Screen {
 
         int toggleColor = CheatClient.watermarkEnabled ? 0xFF9B30FF : 0xFF444444;
         context.fill(toggleX, toggleY, toggleX + toggleWidth, toggleY + toggleHeight, toggleColor);
-        
         int circleX = CheatClient.watermarkEnabled ? toggleX + toggleWidth - 12 : toggleX + 2;
         context.fill(circleX, toggleY + 2, circleX + 10, toggleY + toggleHeight - 2, 0xFFFFFFFF);
 
@@ -60,7 +51,6 @@ public class ConfigScreen extends Screen {
         }
 
         context.drawTextWithShadow(this.textRenderer, "Нажми R чтобы закрыть", x + 110, y + height - 20, 0x888888);
-
         super.render(context, mouseX, mouseY, delta);
     }
 
@@ -70,7 +60,6 @@ public class ConfigScreen extends Screen {
         int height = 250;
         int x = (this.width - width) / 2;
         int y = (this.height - height) / 2;
-
         int toggleX = x + 310;
         int toggleY = y + 38;
         int toggleWidth = 40;
