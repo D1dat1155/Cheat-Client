@@ -10,9 +10,15 @@ public class ConfigScreen extends Screen {
         super(Text.literal("Cheat Client"));
     }
 
+    // Полностью отключаем стандартный фон с размытием
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        // Ничего не делаем, чтобы блюр не вызывался
+    }
+
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // Обычное затемнение вместо размытия (блюра)
+        // Рисуем обычное полупрозрачное затемнение вручную
         context.fill(0, 0, this.width, this.height, 0x80000000);
 
         int width = 400;
@@ -51,7 +57,8 @@ public class ConfigScreen extends Screen {
         }
 
         context.drawTextWithShadow(this.textRenderer, "Нажми R чтобы закрыть", x + 110, y + height - 20, 0x888888);
-        super.render(context, mouseX, mouseY, delta);
+        
+        // ВАЖНО: убрали super.render(...), чтобы не вызывать размытие
     }
 
     @Override
