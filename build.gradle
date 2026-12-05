@@ -1,6 +1,6 @@
 plugins {
-    // Актуальный ID плагина для обфусцированных версий (1.21.1 и старше)
-    id 'net.fabricmc.fabric-loom-remap' version '1.13.4'
+    // Возвращаем рабочую версию, которая уже собиралась
+    id 'fabric-loom' version '1.7-SNAPSHOT'
     id 'maven-publish'
 }
 
