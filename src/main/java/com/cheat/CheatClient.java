@@ -12,6 +12,7 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.Box;
@@ -23,7 +24,6 @@ import org.lwjgl.glfw.GLFW;
 
 public class CheatClient implements ClientModInitializer {
     
-    // --- НАСТРОЙКИ МОДУЛЕЙ ---
     public static boolean watermarkEnabled = true;
     public static boolean autosprintEnabled = false; 
     public static boolean targetHudEnabled = true; 
@@ -32,14 +32,12 @@ public class CheatClient implements ClientModInitializer {
     public static boolean targetEspEnabled = true;
     public static int targetEspMode = 0; 
 
-    // --- НАСТРОЙКИ KILLAURA ---
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f; 
     public static int killAuraCps = 10;       
     private static LivingEntity killAuraTarget = null;
     private static long lastAttackTime = 0;
 
-    // --- КООРДИНАТЫ HUD ---
     public static int watermarkX = 5;
     public static int watermarkY = 5;
     public static int targetHudX = 10;
@@ -108,7 +106,6 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
-            // --- 1. ОБЫЧНЫЙ ESP ---
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
@@ -162,7 +159,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- 2. TARGET ESP ---
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -203,7 +199,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- 3. ВОДЯНОЙ ЗНАК ---
             if (watermarkEnabled) {
                 String t1 = "Cheat Client";
                 String t2 = "| " + client.getCurrentFps() + " FPS";
@@ -214,7 +209,6 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, t2, watermarkX + 6 + client.textRenderer.getWidth(t1) + 4, watermarkY + 3, 0xFFFFFF);
             }
 
-            // --- 4. TARGET HUD ---
             if (targetHudEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -253,37 +247,49 @@ public class CheatClient implements ClientModInitializer {
             long currentTime = System.currentTimeMillis();
             long delay = 1000L / killAuraCps;
             
+            // Вычисляем углы цели
+            Vec3d targetPos = killAuraTarget.getEyePos();
+            Vec3d playerPos = client.player.getEyePos();
+            double dx = targetPos.x - playerPos.x;
+            double dy = targetPos.y - playerPos.y;
+            double dz = targetPos.z - playerPos.z;
+            double distance = Math.sqrt(dx * dx + dz * dz);
+            
+            float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
+            float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, distance)));
+
+            // ПЛАВНЫЙ ПОВОРОТ ГОЛОВЫ (Для вида от 3-го лица)
+            float headYawDelta = MathHelper.wrapDegrees(targetYaw - client.player.headYaw);
+            client.player.headYaw += MathHelper.clamp(headYawDelta * 0.5f, -15.0f, 15.0f);
+            
+            float bodyYawDelta = MathHelper.wrapDegrees(targetYaw - client.player.bodyYaw);
+            client.player.bodyYaw += MathHelper.clamp(bodyYawDelta * 0.2f, -10.0f, 10.0f);
+
+            // Удар с заданным CPS
             if (currentTime - lastAttackTime >= delay) {
                 if (client.player.getAttackCooldownProgress(0.5f) >= 0.9f) {
                     
-                    // ВЫЧИСЛЯЕМ УГЛЫ ДО ЦЕЛИ
-                    Vec3d targetPos = killAuraTarget.getEyePos();
-                    Vec3d playerPos = client.player.getEyePos();
-                    double dx = targetPos.x - playerPos.x;
-                    double dy = targetPos.y - playerPos.y;
-                    double dz = targetPos.z - playerPos.z;
-                    double distance = Math.sqrt(dx * dx + dz * dz);
-                    
-                    float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
-                    float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, distance)));
-
-                    // СОХРАНЯЕМ ТЕКУЩИЙ ПОВОРОТ КАМЕРЫ (чтобы камера не дергалась)
                     float originalYaw = client.player.getYaw();
                     float originalPitch = client.player.getPitch();
 
-                    // МГНОВЕННО ПОВОРАЧИВАЕМ ПЕРСОНАЖА НА ЦЕЛЬ
+                    // SILENT AIM: Отправляем серверу пакет поворота на цель
+                    client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
+                    
+                    // Меняем локально (чтобы attackEntity применился)
                     client.player.setYaw(targetYaw);
                     client.player.setPitch(targetPitch);
 
-                    // БЬЕМ
                     client.interactionManager.attackEntity(client.player, killAuraTarget);
                     client.player.swingHand(Hand.MAIN_HAND);
                     
-                    lastAttackTime = currentTime;
-
-                    // ВОЗВРАЩАЕМ КАМЕРУ ОБРАТНО
+                    // Возвращаем локальную камеру обратно (чтобы от 1-го лица не дергалось)
                     client.player.setYaw(originalYaw);
                     client.player.setPitch(originalPitch);
+
+                    // Отправляем серверу пакет возврата
+                    client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(originalYaw, originalPitch, client.player.isOnGround()));
+
+                    lastAttackTime = currentTime;
                 }
             }
         }
@@ -304,18 +310,32 @@ public class CheatClient implements ClientModInitializer {
         return bestTarget;
     }
 
+    // --- ИСПРАВЛЕННАЯ ПРОЕКЦИЯ (Не растягивается) ---
     private float[] project2D(Vec3d pos, MinecraftClient client) {
         Camera camera = client.gameRenderer.getCamera();
         Vec3d camPos = camera.getPos();
-        Matrix4f viewMatrix = new Matrix4f().rotateX((float) Math.toRadians(-camera.getPitch())).rotateY((float) Math.toRadians(-camera.getYaw() + 180.0f));
+
+        double x = pos.x - camPos.x;
+        double y = pos.y - camPos.y;
+        double z = pos.z - camPos.z;
+
+        // Матрица поворота (используем точные значения камеры)
+        Matrix4f viewMatrix = new Matrix4f().rotateX((float) Math.toRadians(camera.getPitch())).rotateY((float) Math.toRadians(camera.getYaw() + 180.0f));
         Matrix4f projMatrix = client.gameRenderer.getBasicProjectionMatrix((float) client.options.getFov().getValue());
-        Vector4f vec = new Vector4f((float)(pos.x - camPos.x), (float)(pos.y - camPos.y), (float)(pos.z - camPos.z), 1.0f);
+
+        Vector4f vec = new Vector4f((float)x, (float)y, (float)z, 1.0f);
         vec.mul(viewMatrix);
         vec.mul(projMatrix);
+
+        // Если точка за камерой — отменяем
         if (vec.w() <= 0.1f) return null;
+
         float screenX = (vec.x() / vec.w() * 0.5f + 0.5f) * client.getWindow().getScaledWidth();
         float screenY = (1.0f - (vec.y() / vec.w() * 0.5f + 0.5f)) * client.getWindow().getScaledHeight();
+
+        // Защита от гигантских боксов
         if (screenX < -1000 || screenX > client.getWindow().getScaledWidth() + 1000 || screenY < -1000 || screenY > client.getWindow().getScaledHeight() + 1000) return null;
+
         return new float[]{screenX, screenY};
     }
 
@@ -351,4 +371,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                                               }
+                                }
