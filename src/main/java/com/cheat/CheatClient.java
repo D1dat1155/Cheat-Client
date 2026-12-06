@@ -14,7 +14,9 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.BlockItem;
+import net.minecraft.item.Items;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
@@ -40,6 +42,7 @@ public class CheatClient implements ClientModInitializer {
     public static boolean targetEspEnabled = true;
     public static int targetEspMode = 0; 
 
+    // Block Overlay & Jump Circle
     public static boolean blockOverlayEnabled = true;
     public static int overlayColor = 0xFFFF9B30;
     public static int overlayAlpha = 80;
@@ -49,11 +52,36 @@ public class CheatClient implements ClientModInitializer {
     public static int jumpTimer = 0; 
     public static Vec3d jumpStartPos = new Vec3d(0, 0, 0);
 
+    // KillAura
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f; 
     public static int killAuraCps = 10;       
     private static LivingEntity killAuraTarget = null;
     private static long lastAttackTime = 0;
+
+    // --- AUTO TOTEM ---
+    public static boolean autoTotemEnabled = false;
+    public static float autoTotemHealth = 10.0f; // Порог ХП (10 = 5 сердец)
+    private static long lastTotemSwap = 0;
+
+    // --- KEYBINDS (БИНДЫ) ---
+    public static int bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
+    public static int bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
+    public static int bindAutoTotem = GLFW.GLFW_KEY_UNKNOWN;
+    
+    // Чтобы бинды не зажимались намертво
+    private static boolean prevKeyKillAura = false;
+    private static boolean prevKeyScaffold = false;
+    private static boolean prevKeyTotem = false;
+
+    // --- УВЕДОМЛЕНИЯ ---
+    public static String notificationText = "";
+    public static long notificationEndTime = 0;
+
+    public static void sendNotification(String text) {
+        notificationText = text;
+        notificationEndTime = System.currentTimeMillis() + 2000; // 2 секунды
+    }
 
     public static int watermarkX = 5;
     public static int watermarkY = 5;
@@ -104,6 +132,15 @@ public class CheatClient implements ClientModInitializer {
             if (scaffoldEnabled && client.player != null && client.world != null) {
                 updateScaffold(client);
             }
+
+            if (autoTotemEnabled && client.player != null) {
+                updateAutoTotem(client);
+            }
+
+            // --- ОБРАБОТКА БИНДОВ ---
+            if (client.currentScreen == null) {
+                handleBinds(client);
+            }
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
@@ -135,7 +172,20 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
-            // --- ИДЕАЛЬНЫЙ 3D BLOCK OVERLAY ---
+            // --- УВЕДОМЛЕНИЯ ---
+            if (System.currentTimeMillis() < notificationEndTime) {
+                String text = "§b[D1dat] §f" + notificationText;
+                int width = client.textRenderer.getWidth(text);
+                int x = (client.getWindow().getScaledWidth() - width) / 2;
+                int y = client.getWindow().getScaledHeight() - 65; // Над хотбаром
+                
+                // Задний фон
+                drawContext.fill(x - 4, y - 2, x + width + 4, y + 10, 0x90000000);
+                // Текст
+                drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
+            }
+
+            // --- 3D BLOCK OVERLAY ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
@@ -157,25 +207,19 @@ public class CheatClient implements ClientModInitializer {
 
                 if (valid) {
                     int outlineColor = 0xFF000000 | (overlayColor & 0x00FFFFFF);
-                    
-                    // Рисуем ВСЕ 12 ребер куба линиями
-                    // Низ
                     drawLine2D(drawContext, pts[0], pts[1], outlineColor);
                     drawLine2D(drawContext, pts[1], pts[2], outlineColor);
                     drawLine2D(drawContext, pts[2], pts[3], outlineColor);
                     drawLine2D(drawContext, pts[3], pts[0], outlineColor);
-                    // Верх
                     drawLine2D(drawContext, pts[4], pts[5], outlineColor);
                     drawLine2D(drawContext, pts[5], pts[6], outlineColor);
                     drawLine2D(drawContext, pts[6], pts[7], outlineColor);
                     drawLine2D(drawContext, pts[7], pts[4], outlineColor);
-                    // Вертикали
                     drawLine2D(drawContext, pts[0], pts[4], outlineColor);
                     drawLine2D(drawContext, pts[1], pts[5], outlineColor);
                     drawLine2D(drawContext, pts[2], pts[6], outlineColor);
                     drawLine2D(drawContext, pts[3], pts[7], outlineColor);
 
-                    // Заливка (2D)
                     float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
                     for (float[] p : pts) {
                         minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
@@ -186,16 +230,15 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- НАСТОЯЩИЙ 3D JUMP CIRCLE (Эллипс на земле) ---
+            // --- 3D JUMP CIRCLE ---
             if (jumpCircleEnabled && jumpTimer > 0) {
                 float progress = (20f - jumpTimer) / 20f;
-                float radius = 0.1f + (progress * 1.5f); // Радиус растет от 0.1 до 1.6 блоков
+                float radius = 0.1f + (progress * 1.5f); 
                 int alpha = (int) ((1.0f - progress) * 255);
                 int currentColor = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
 
                 float[] prevPoint = null;
-                // Рисуем 3D-кольцо, проходя по кругу и проецируя точки на экран
-                for (int i = 0; i <= 360; i += 15) { // Шаг 15 градусов, чтобы не лагало
+                for (int i = 0; i <= 360; i += 15) { 
                     double angle = Math.toRadians(i);
                     double px = jumpStartPos.x + Math.cos(angle) * radius;
                     double pz = jumpStartPos.z + Math.sin(angle) * radius;
@@ -213,7 +256,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // ... (ESP и остальное без изменений)
+            // --- ESP ---
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
@@ -267,6 +310,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- Target ESP ---
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -307,6 +351,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- Watermark & Target HUD ---
             if (watermarkEnabled) {
                 String t1 = "D1dat Client";
                 String t2 = "| " + client.getCurrentFps() + " FPS";
@@ -346,6 +391,57 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
         });
+    }
+
+    // --- ЛОГИКА БИНДОВ ---
+    private void handleBinds(MinecraftClient client) {
+        if (bindKillAura != GLFW.GLFW_KEY_UNKNOWN) {
+            boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindKillAura);
+            if (isPressed && !prevKeyKillAura) {
+                killAuraEnabled = !killAuraEnabled;
+                sendNotification("KillAura: " + (killAuraEnabled ? "ВКЛ" : "ВЫКЛ"));
+            }
+            prevKeyKillAura = isPressed;
+        }
+
+        if (bindScaffold != GLFW.GLFW_KEY_UNKNOWN) {
+            boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindScaffold);
+            if (isPressed && !prevKeyScaffold) {
+                scaffoldEnabled = !scaffoldEnabled;
+                sendNotification("Scaffold: " + (scaffoldEnabled ? "ВКЛ" : "ВЫКЛ"));
+            }
+            prevKeyScaffold = isPressed;
+        }
+
+        if (bindAutoTotem != GLFW.GLFW_KEY_UNKNOWN) {
+            boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindAutoTotem);
+            if (isPressed && !prevKeyTotem) {
+                autoTotemEnabled = !autoTotemEnabled;
+                sendNotification("AutoTotem: " + (autoTotemEnabled ? "ВКЛ" : "ВЫКЛ"));
+            }
+            prevKeyTotem = isPressed;
+        }
+    }
+
+    // --- ЛОГИКА АВТО ТОТЕМА ---
+    private void updateAutoTotem(MinecraftClient client) {
+        if (client.player.getHealth() <= autoTotemHealth) {
+            if (client.player.getOffHandStack().getItem() == Items.TOTEM_OF_UNDYING) return; // Уже в руке
+
+            long time = System.currentTimeMillis();
+            if (time - lastTotemSwap < 200) return; // Задержка
+
+            // Ищем тотем в инвентаре (0-35 слоты инвентаря)
+            for (int i = 0; i < 36; i++) {
+                if (client.player.getInventory().getStack(i).getItem() == Items.TOTEM_OF_UNDYING) {
+                    // Меняем местами с оффхендом (слот 40)
+                    int slot = i < 9 ? i + 36 : i; // В меню инвентаря хотбар это 36-44
+                    client.interactionManager.clickSlot(client.player.playerScreenHandler.syncId, slot, 40, SlotActionType.SWAP, client.player);
+                    lastTotemSwap = time;
+                    break;
+                }
+            }
+        }
     }
 
     private void drawLine2D(net.minecraft.client.gui.DrawContext context, float[] p1, float[] p2, int color) {
@@ -461,12 +557,10 @@ public class CheatClient implements ClientModInitializer {
 
             if (currentTime - lastAttackTime >= delay) {
                 if (client.player.getAttackCooldownProgress(0.5f) >= 0.9f) {
-                    
                     float originalYaw = client.player.getYaw();
                     float originalPitch = client.player.getPitch();
 
                     client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
-                    
                     client.player.setYaw(targetYaw);
                     client.player.setPitch(targetPitch);
 
@@ -475,7 +569,6 @@ public class CheatClient implements ClientModInitializer {
                     
                     client.player.setYaw(originalYaw);
                     client.player.setPitch(originalPitch);
-
                     client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(originalYaw, originalPitch, client.player.isOnGround()));
 
                     lastAttackTime = currentTime;
@@ -557,4 +650,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                              }
+            }
