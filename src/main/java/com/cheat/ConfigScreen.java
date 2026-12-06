@@ -6,10 +6,10 @@ import net.minecraft.text.Text;
 
 public class ConfigScreen extends Screen {
 
-    private int currentCategory = 2; // 2 = Combat, открываем сразу там
+    private int currentCategory = 2; // Открываем на Combat
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
-    private boolean isKillAuraSettingsOpen = false; // Флаг для подменю KillAura
+    private boolean isKillAuraSettingsOpen = false;
     
     private boolean isDraggingTargetHud = false;
     private double dragOffsetX = 0;
@@ -24,7 +24,6 @@ public class ConfigScreen extends Screen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // Затемнение фона
         context.fill(0, 0, this.width, this.height, 0x80000000);
 
         int width = 400;
@@ -32,15 +31,11 @@ public class ConfigScreen extends Screen {
         int x = (this.width - width) / 2;
         int y = (this.height - height) / 2;
 
-        // Главное окно
         context.fill(x, y, x + width, y + height, 0xFF151515);
         context.drawBorder(x, y, width, height, 0xFF9B30FF);
-        
-        // Левая панель
         context.fill(x, y, x + 100, y + height, 0xFF1A1A1A);
         context.drawTextWithShadow(this.textRenderer, "Cheat Client", x + 10, y + 10, 0xFF9B30FF);
 
-        // Отрисовка вкладок слева
         for (int i = 0; i < categories.length; i++) {
             int catY = y + 25 + (i * 16);
             boolean isHovered = mouseX >= x && mouseX <= x + 100 && mouseY >= catY && mouseY <= catY + 16;
@@ -52,50 +47,36 @@ public class ConfigScreen extends Screen {
             } else if (isHovered) {
                 context.fill(x, catY, x + 100, catY + 16, 0x15FFFFFF);
             }
-
             int textColor = isSelected ? 0xFF9B30FF : (isHovered ? 0xFFFFFF : 0xAAAAAA);
             context.drawTextWithShadow(this.textRenderer, categories[i], x + 10, catY + 4, textColor);
         }
 
-        // Заголовок справа
         String title = isKillAuraSettingsOpen ? "KillAura Settings" : categories[currentCategory] + " Settings";
         context.drawTextWithShadow(this.textRenderer, title, x + 110, y + 10, 0xFFFFFF);
 
-        // --- ОТРИСОВКА КОНТЕНТА ---
         if (isKillAuraSettingsOpen) {
-            // Меню настроек KillAura
-            drawSetting(context, "Range", CheatClient.killAuraRange + "", x + 120, y + 40, mouseX, mouseY, 0);
-            drawSetting(context, "CPS", CheatClient.killAuraCps + "", x + 120, y + 70, mouseX, mouseY, 1);
+            drawSetting(context, "Range", CheatClient.killAuraRange + "", x + 120, y + 40, mouseX, mouseY);
+            drawSetting(context, "CPS", CheatClient.killAuraCps + "", x + 120, y + 70, mouseX, mouseY);
             
-            // Кнопка назад
             boolean backHover = mouseX >= x + 120 && mouseX <= x + 200 && mouseY >= y + 110 && mouseY <= y + 130;
             context.fill(x + 120, y + 110, x + 200, y + 130, backHover ? 0xFF9B30FF : 0xFF333333);
             context.drawTextWithShadow(this.textRenderer, "Назад", x + 145, y + 116, 0xFFFFFF);
-
         } else {
-            // Обычные вкладки
             if (currentCategory == 0) { // Render
                 drawToggle(context, "Watermark", x + 120, y + 40, x + 310, y + 38, CheatClient.watermarkEnabled, mouseX, mouseY);
                 drawToggle(context, "Target HUD", x + 120, y + 60, x + 310, y + 58, CheatClient.targetHudEnabled, mouseX, mouseY);
             } else if (currentCategory == 1) { // Movement
                 drawToggle(context, "Autosprint", x + 120, y + 40, x + 310, y + 38, CheatClient.autosprintEnabled, mouseX, mouseY);
             } else if (currentCategory == 2) { // Combat
-                // Кнопка [1] Настройки
-                int btnX = x + 120;
-                int btnY = y + 40;
+                int btnX = x + 120; int btnY = y + 40;
                 boolean hover = mouseX >= btnX && mouseX <= btnX + 150 && mouseY >= btnY && mouseY <= btnY + 20;
                 context.fill(btnX, btnY, btnX + 150, btnY + 20, hover ? 0xFF9B30FF : 0xFF333333);
-                context.drawTextWithShadow(this.textRenderer, "[1] Настройки KillAura", btnX + 5, btnY + 6, 0xFFFFFF);
-
-                // Текущие значения
+                context.drawTextWithShadow(this.textRenderer, "1. Настройки KillAura", btnX + 5, btnY + 6, 0xFFFFFF);
                 context.drawTextWithShadow(this.textRenderer, "Range: " + CheatClient.killAuraRange + " | CPS: " + CheatClient.killAuraCps, btnX, btnY + 25, 0xAAAAAA);
-
-                // Тогл включения
                 drawToggle(context, "KillAura", x + 120, y + 80, x + 310, y + 78, CheatClient.killAuraEnabled, mouseX, mouseY);
             } else if (currentCategory == 7) { // ESP
                 drawToggle(context, "Entity ESP", x + 120, y + 30, x + 310, y + 28, CheatClient.espEnabled, mouseX, mouseY);
                 drawModeButton(context, "ESP Mode: ", CheatClient.espMode, x + 120, y + 50, mouseX, mouseY, 0);
-                
                 drawToggle(context, "Target ESP", x + 120, y + 100, x + 310, y + 98, CheatClient.targetEspEnabled, mouseX, mouseY);
                 drawModeButton(context, "Target Mode: ", CheatClient.targetEspMode, x + 120, y + 120, mouseX, mouseY, 1);
             }
@@ -103,7 +84,6 @@ public class ConfigScreen extends Screen {
 
         context.drawTextWithShadow(this.textRenderer, "Нажми R чтобы закрыть", x + 110, y + height - 20, 0x888888);
 
-        // Dummy Target HUD (Отрисовка фейкового худ для перетаскивания)
         if (CheatClient.targetHudEnabled) {
             int tw = 120; int th = 40;
             context.fill(CheatClient.targetHudX + 2, CheatClient.targetHudY, CheatClient.targetHudX + tw - 2, CheatClient.targetHudY + th, 0x90151515);
@@ -115,8 +95,6 @@ public class ConfigScreen extends Screen {
             context.fill(CheatClient.targetHudX + 40, CheatClient.targetHudY + 18, CheatClient.targetHudX + 90, CheatClient.targetHudY + 24, 0xFF00FF00);
         }
     }
-
-    // --- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ОТРИСОВКИ ---
 
     private void drawToggle(DrawContext context, String name, int textX, int textY, int toggleX, int toggleY, boolean state, int mouseX, int mouseY) {
         boolean isHovered = mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= toggleY && mouseY <= toggleY + 14;
@@ -130,87 +108,44 @@ public class ConfigScreen extends Screen {
     private void drawModeButton(DrawContext context, String prefix, int currentMode, int btnX, int btnY, int mouseX, int mouseY, int type) {
         boolean hover = mouseX >= btnX && mouseX <= btnX + 150 && mouseY >= btnY && mouseY <= btnY + 20;
         context.fill(btnX, btnY, btnX + 150, btnY + 20, hover ? 0xFF9B30FF : 0xFF333333);
-        
         String modeName = "";
         if (type == 0) {
-            modeName = switch (currentMode) {
-                case 0 -> "3D Box";
-                case 1 -> "Marker";
-                case 2 -> "HP Bar";
-                case 3 -> "Scanner";
-                default -> "Unknown";
-            };
+            modeName = switch (currentMode) { case 0 -> "3D Box"; case 1 -> "Marker"; case 2 -> "HP Bar"; case 3 -> "Scanner"; default -> "Unknown"; };
         } else {
-            modeName = switch (currentMode) {
-                case 0 -> "Spirits";
-                case 1 -> "Pulse";
-                case 2 -> "Ring";
-                default -> "Unknown";
-            };
+            modeName = switch (currentMode) { case 0 -> "Spirits"; case 1 -> "Pulse"; case 2 -> "Ring"; default -> "Unknown"; };
         }
         context.drawTextWithShadow(this.textRenderer, prefix + modeName, btnX + 5, btnY + 6, 0xFFFFFF);
     }
 
-    // Метод для отрисовки настроек (Range / CPS) с кнопками +/-
-    private void drawSetting(DrawContext context, String name, String value, int x, int y, int mouseX, int mouseY, int type) {
+    private void drawSetting(DrawContext context, String name, String value, int x, int y, int mouseX, int mouseY) {
         context.drawTextWithShadow(this.textRenderer, name + ": " + value, x, y + 5, 0xFFFFFF);
-        
-        // Кнопка [-]
         boolean minusHover = mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y && mouseY <= y + 20;
         context.fill(x + 80, y, x + 100, y + 20, minusHover ? 0xFF9B30FF : 0xFF333333);
         context.drawTextWithShadow(this.textRenderer, "-", x + 87, y + 6, 0xFFFFFF);
-        
-        // Кнопка [+]
         boolean plusHover = mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y && mouseY <= y + 20;
         context.fill(x + 110, y, x + 130, y + 20, plusHover ? 0xFF9B30FF : 0xFF333333);
         context.drawTextWithShadow(this.textRenderer, "+", x + 117, y + 6, 0xFFFFFF);
     }
 
-    // --- ОБРАБОТКА КЛИКОВ ---
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int x = (this.width - 400) / 2;
         int y = (this.height - 250) / 2;
 
-        // Клики по вкладкам
         for (int i = 0; i < categories.length; i++) {
             int catY = y + 25 + (i * 16);
             if (mouseX >= x && mouseX <= x + 100 && mouseY >= catY && mouseY <= catY + 16) {
-                currentCategory = i;
-                isKillAuraSettingsOpen = false; // Закрываем подменю при смене вкладки
-                return true;
+                currentCategory = i; isKillAuraSettingsOpen = false; return true;
             }
         }
 
-        // --- ЛОГИКА ПОДМЕНЮ KILLAURA ---
         if (isKillAuraSettingsOpen) {
-            // Кнопка назад
-            if (mouseX >= x + 120 && mouseX <= x + 200 && mouseY >= y + 110 && mouseY <= y + 130) {
-                isKillAuraSettingsOpen = false;
-                return true;
-            }
-            
-            // Настройка Range (Тип 0)
-            if (mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y + 40 && mouseY <= y + 60) { // Минус
-                CheatClient.killAuraRange = Math.max(1.0f, CheatClient.killAuraRange - 0.5f);
-                return true;
-            }
-            if (mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y + 40 && mouseY <= y + 60) { // Плюс
-                CheatClient.killAuraRange = Math.min(6.0f, CheatClient.killAuraRange + 0.5f);
-                return true;
-            }
-
-            // Настройка CPS (Тип 1)
-            if (mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y + 70 && mouseY <= y + 90) { // Минус
-                CheatClient.killAuraCps = Math.max(1, CheatClient.killAuraCps - 1);
-                return true;
-            }
-            if (mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y + 70 && mouseY <= y + 90) { // Плюс
-                CheatClient.killAuraCps = Math.min(20, CheatClient.killAuraCps + 1);
-                return true;
-            }
+            if (mouseX >= x + 120 && mouseX <= x + 200 && mouseY >= y + 110 && mouseY <= y + 130) { isKillAuraSettingsOpen = false; return true; }
+            if (mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.killAuraRange = Math.max(1.0f, CheatClient.killAuraRange - 0.5f); return true; }
+            if (mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.killAuraRange = Math.min(6.0f, CheatClient.killAuraRange + 0.5f); return true; }
+            if (mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y + 70 && mouseY <= y + 90) { CheatClient.killAuraCps = Math.max(1, CheatClient.killAuraCps - 1); return true; }
+            if (mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y + 70 && mouseY <= y + 90) { CheatClient.killAuraCps = Math.min(20, CheatClient.killAuraCps + 1); return true; }
         } else {
-            // Обычные тоглы (когда подменю закрыто)
             int toggleX = x + 310;
             if (mouseX >= toggleX && mouseX <= toggleX + 40) {
                 if (currentCategory == 0 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled; return true; }
@@ -219,37 +154,19 @@ public class ConfigScreen extends Screen {
                 if (currentCategory == 7 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.espEnabled = !CheatClient.espEnabled; return true; }
                 if (currentCategory == 7 && mouseY >= y + 98 && mouseY <= y + 112) { CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled; return true; }
             }
-
-            // Кнопка открытия подменю KillAura
-            if (currentCategory == 2 && mouseX >= x + 120 && mouseX <= x + 270 && mouseY >= y + 40 && mouseY <= y + 60) {
-                isKillAuraSettingsOpen = true;
-                return true;
-            }
-            
-            // Тогл KillAura
-            if (currentCategory == 2 && mouseX >= x + 310 && mouseX <= x + 350 && mouseY >= y + 78 && mouseY <= y + 92) {
-                CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled;
-                return true;
-            }
-
-            // Кнопки смены режима ESP
+            if (currentCategory == 2 && mouseX >= x + 120 && mouseX <= x + 270 && mouseY >= y + 40 && mouseY <= y + 60) { isKillAuraSettingsOpen = true; return true; }
+            if (currentCategory == 2 && mouseX >= x + 310 && mouseX <= x + 350 && mouseY >= y + 78 && mouseY <= y + 92) { CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled; return true; }
             if (currentCategory == 7 && mouseX >= x + 120 && mouseX <= x + 270) {
                 if (mouseY >= y + 50 && mouseY <= y + 70) { CheatClient.espMode = (CheatClient.espMode + 1) % 4; return true; }
                 if (mouseY >= y + 120 && mouseY <= y + 140) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; return true; }
             }
         }
 
-        // Перетаскивание Target HUD
         if (CheatClient.targetHudEnabled && button == 0) {
-            if (mouseX >= CheatClient.targetHudX && mouseX <= CheatClient.targetHudX + 120 &&
-                mouseY >= CheatClient.targetHudY && mouseY <= CheatClient.targetHudY + 40) {
-                isDraggingTargetHud = true;
-                dragOffsetX = mouseX - CheatClient.targetHudX;
-                dragOffsetY = mouseY - CheatClient.targetHudY;
-                return true;
+            if (mouseX >= CheatClient.targetHudX && mouseX <= CheatClient.targetHudX + 120 && mouseY >= CheatClient.targetHudY && mouseY <= CheatClient.targetHudY + 40) {
+                isDraggingTargetHud = true; dragOffsetX = mouseX - CheatClient.targetHudX; dragOffsetY = mouseY - CheatClient.targetHudY; return true;
             }
         }
-
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
@@ -270,7 +187,5 @@ public class ConfigScreen extends Screen {
     }
 
     @Override
-    public boolean shouldPause() {
-        return false;
-    }
-            }
+    public boolean shouldPause() { return false; }
+                    }
