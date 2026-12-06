@@ -48,6 +48,11 @@ public class CheatClient implements ClientModInitializer {
     public static int targetEspMode = 0; 
     public static boolean playerOutlineEnabled = true; 
 
+    // --- ГРАФИКА ---
+    public static boolean weatherEnabled = false;
+    public static boolean fogEnabled = false;
+    public static int fogColor = 0x40FF00FF; // Полупрозрачный фиолетовый
+
     // GIGA HAT
     public static boolean gigaHatEnabled = true;
     public static int gigaHatColor = 0x809B30FF;
@@ -124,8 +129,16 @@ public class CheatClient implements ClientModInitializer {
             }
             if (hitTicks > 0) hitTicks--;
 
-            // --- ОБВОДКА ИГРОКОВ (ИСПРАВЛЕНО) ---
+            // --- ПРИМЕНЕНИЕ ЭФФЕКТОВ ---
             if (client.world != null) {
+                // Погода (Дождь/Снег)
+                if (weatherEnabled) {
+                    client.world.setRainGradient(1.0f);
+                } else if (client.world.getRainGradient(1.0f) > 0 && !client.world.isRaining()) {
+                    client.world.setRainGradient(0.0f);
+                }
+
+                // Обводка игроков
                 for (PlayerEntity p : client.world.getPlayers()) {
                     if (p != client.player) {
                         p.setGlowing(playerOutlineEnabled);
@@ -178,6 +191,12 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
+            // --- ОВЕРЛЕЙ ТУМАНА ---
+            if (fogEnabled) {
+                // Накладываем цветной фильтр на весь экран
+                drawContext.fill(0, 0, client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight(), fogColor);
+            }
+
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
@@ -193,12 +212,12 @@ public class CheatClient implements ClientModInitializer {
             if (scaffoldEnabled) activeModules.add("Scaffold");
             if (autoTotemEnabled) activeModules.add("AutoTotem");
             if (espEnabled) activeModules.add("ESP");
-            if (targetEspEnabled) activeModules.add("TargetESP");
             if (playerOutlineEnabled) activeModules.add("Outline");
-            if (gigaHatEnabled) activeModules.add("GigaHat");
+            if (weatherEnabled) activeModules.add("Погода");
+            if (fogEnabled) activeModules.add("Туман");
 
             int moduleY = activeModulesY;
-            drawContext.drawTextWithShadow(client.textRenderer, "Active:", activeModulesX, moduleY - 12, 0xFF9B30FF);
+            drawContext.drawTextWithShadow(client.textRenderer, "Активно:", activeModulesX, moduleY - 12, 0xFF9B30FF);
             for (String mod : activeModules) {
                 drawContext.drawTextWithShadow(client.textRenderer, "> " + mod, activeModulesX, moduleY, 0xFFFFFF);
                 moduleY += 10;
@@ -294,7 +313,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- TARGET ESP (ВОЗВРАЩЕНО) ---
+            // --- TARGET ESP ---
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -475,9 +494,7 @@ public class CheatClient implements ClientModInitializer {
     private void updateScaffold(MinecraftClient client) {
         long currentTime = System.currentTimeMillis();
         if (currentTime - lastScaffoldPlace < 80) return; 
-
-        BlockPos playerPos = client.player.getBlockPos();
-        BlockPos targetPos = playerPos.down();
+        BlockPos playerPos = client.player.getBlockPos(); BlockPos targetPos = playerPos.down();
 
         if (scaffoldMode == 0) { 
             if (!client.world.getBlockState(targetPos).isAir() || client.player.getVelocity().y >= 0) return;
@@ -607,4 +624,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-        }
+                        }
