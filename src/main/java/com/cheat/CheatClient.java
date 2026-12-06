@@ -13,10 +13,14 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.BlockItem;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
@@ -27,6 +31,7 @@ public class CheatClient implements ClientModInitializer {
     
     public static boolean watermarkEnabled = true;
     public static boolean autosprintEnabled = false; 
+    public static boolean scaffoldEnabled = false; // НОВЫЙ МОДУЛЬ
     public static boolean targetHudEnabled = true; 
     public static boolean espEnabled = true; 
     public static int espMode = 0; 
@@ -48,6 +53,7 @@ public class CheatClient implements ClientModInitializer {
     public static long lastHitTime = 0;
     public static int hitTicks = 0;
 
+    private static long lastScaffoldPlace = 0;
     private static KeyBinding guiKey;
 
     @Override
@@ -57,12 +63,12 @@ public class CheatClient implements ClientModInitializer {
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            // ПЕРЕХВАТ ГЛАВНОГО МЕНЮ
             if (client.currentScreen != null && client.currentScreen.getClass() == TitleScreen.class) {
                 client.setScreen(new CustomTitleScreen());
             }
 
             while (guiKey.wasPressed()) client.setScreen(new ConfigScreen());
+            
             if (autosprintEnabled && client.player != null && client.currentScreen == null) {
                 if (client.options.forwardKey.isPressed()) client.player.setSprinting(true);
             }
@@ -70,6 +76,11 @@ public class CheatClient implements ClientModInitializer {
 
             if (killAuraEnabled && client.player != null && client.world != null) {
                 updateKillAura(client);
+            }
+
+            // ВЫЗОВ СКАФФОЛДА
+            if (scaffoldEnabled && client.player != null && client.world != null) {
+                updateScaffold(client);
             }
         });
 
@@ -206,7 +217,7 @@ public class CheatClient implements ClientModInitializer {
             }
 
             if (watermarkEnabled) {
-                String t1 = "Cheat Client";
+                String t1 = "D1dat Client";
                 String t2 = "| " + client.getCurrentFps() + " FPS";
                 int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
                 drawContext.fill(watermarkX, watermarkY, watermarkX + w, watermarkY + 14, 0x90000000);
@@ -244,6 +255,82 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
         });
+    }
+
+    // --- ЛОГИКА СКАФФОЛДА ---
+    private void updateScaffold(MinecraftClient client) {
+        long currentTime = System.currentTimeMillis();
+        if (currentTime - lastScaffoldPlace < 80) return; // Скорость установки (задержка)
+
+        BlockPos playerPos = client.player.getBlockPos();
+        BlockPos targetPos = playerPos.down();
+
+        // Если под ногами воздух и мы падаем
+        if (client.world.getBlockState(targetPos).isAir() && client.player.getVelocity().y < 0) {
+            // Ищем блок в хотбаре
+            int slot = -1;
+            for (int i = 0; i < 9; i++) {
+                if (client.player.getInventory().getStack(i).getItem() instanceof BlockItem) {
+                    slot = i;
+                    break;
+                }
+            }
+            if (slot == -1) return;
+
+            // Ищем соседний блок, к которому можно прикрепить
+            BlockPos neighbor = null;
+            Direction face = null;
+            for (Direction dir : Direction.values()) {
+                if (dir == Direction.UP) continue; 
+                BlockPos n = targetPos.offset(dir);
+                if (!client.world.getBlockState(n).isAir()) {
+                    neighbor = n;
+                    face = dir.getOpposite();
+                    break;
+                }
+            }
+
+            if (neighbor != null) {
+                // Координаты точки, куда мы будем "кликать"
+                Vec3d hitVec = new Vec3d(
+                    neighbor.getX() + 0.5 + face.getOffsetX() * 0.5,
+                    neighbor.getY() + 0.5 + face.getOffsetY() * 0.5,
+                    neighbor.getZ() + 0.5 + face.getOffsetZ() * 0.5
+                );
+                
+                // Считаем углы для Silent Aim
+                Vec3d eyePos = client.player.getEyePos();
+                double dx = hitVec.x - eyePos.x;
+                double dy = hitVec.y - eyePos.y;
+                double dz = hitVec.z - eyePos.z;
+                double dist = Math.sqrt(dx * dx + dz * dz);
+                float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
+                float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
+
+                float oldYaw = client.player.getYaw();
+                float oldPitch = client.player.getPitch();
+                int oldSlot = client.player.getInventory().selectedSlot;
+
+                // Применяем поворот и слот
+                client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
+                client.player.setYaw(targetYaw);
+                client.player.setPitch(targetPitch);
+                client.player.getInventory().selectedSlot = slot;
+
+                // Ставим блок
+                BlockHitResult hitResult = new BlockHitResult(hitVec, face, neighbor, false);
+                client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, hitResult);
+                client.player.swingHand(Hand.MAIN_HAND);
+
+                // Возвращаем всё обратно
+                client.player.setYaw(oldYaw);
+                client.player.setPitch(oldPitch);
+                client.player.getInventory().selectedSlot = oldSlot;
+                client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
+                
+                lastScaffoldPlace = currentTime;
+            }
+        }
     }
 
     private void updateKillAura(MinecraftClient client) {
@@ -366,4 +453,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                                }
+                                                                                   }
