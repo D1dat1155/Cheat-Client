@@ -6,7 +6,7 @@ import net.minecraft.text.Text;
 
 public class ConfigScreen extends Screen {
 
-    private int currentCategory = 2; // Открываем на Combat
+    private int currentCategory = 2; 
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
     private boolean isKillAuraSettingsOpen = false;
@@ -62,19 +62,19 @@ public class ConfigScreen extends Screen {
             context.fill(x + 120, y + 110, x + 200, y + 130, backHover ? 0xFF9B30FF : 0xFF333333);
             context.drawTextWithShadow(this.textRenderer, "Назад", x + 145, y + 116, 0xFFFFFF);
         } else {
-            if (currentCategory == 0) { // Render
+            if (currentCategory == 0) { 
                 drawToggle(context, "Watermark", x + 120, y + 40, x + 310, y + 38, CheatClient.watermarkEnabled, mouseX, mouseY);
                 drawToggle(context, "Target HUD", x + 120, y + 60, x + 310, y + 58, CheatClient.targetHudEnabled, mouseX, mouseY);
-            } else if (currentCategory == 1) { // Movement
+            } else if (currentCategory == 1) { 
                 drawToggle(context, "Autosprint", x + 120, y + 40, x + 310, y + 38, CheatClient.autosprintEnabled, mouseX, mouseY);
-            } else if (currentCategory == 2) { // Combat
+            } else if (currentCategory == 2) { 
                 int btnX = x + 120; int btnY = y + 40;
                 boolean hover = mouseX >= btnX && mouseX <= btnX + 150 && mouseY >= btnY && mouseY <= btnY + 20;
                 context.fill(btnX, btnY, btnX + 150, btnY + 20, hover ? 0xFF9B30FF : 0xFF333333);
                 context.drawTextWithShadow(this.textRenderer, "1. Настройки KillAura", btnX + 5, btnY + 6, 0xFFFFFF);
                 context.drawTextWithShadow(this.textRenderer, "Range: " + CheatClient.killAuraRange + " | CPS: " + CheatClient.killAuraCps, btnX, btnY + 25, 0xAAAAAA);
                 drawToggle(context, "KillAura", x + 120, y + 80, x + 310, y + 78, CheatClient.killAuraEnabled, mouseX, mouseY);
-            } else if (currentCategory == 7) { // ESP
+            } else if (currentCategory == 7) { 
                 drawToggle(context, "Entity ESP", x + 120, y + 30, x + 310, y + 28, CheatClient.espEnabled, mouseX, mouseY);
                 drawModeButton(context, "ESP Mode: ", CheatClient.espMode, x + 120, y + 50, mouseX, mouseY, 0);
                 drawToggle(context, "Target ESP", x + 120, y + 100, x + 310, y + 98, CheatClient.targetEspEnabled, mouseX, mouseY);
@@ -188,4 +188,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                    }
+                                   }
