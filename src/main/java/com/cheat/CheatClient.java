@@ -42,8 +42,10 @@ public class CheatClient implements ClientModInitializer {
     public static boolean targetEspEnabled = true;
     public static int targetEspMode = 0; 
 
-    // GIGA HAT
+    // GIGA HAT SETTINGS
     public static boolean gigaHatEnabled = true;
+    public static int gigaHatColor = 0x809B30FF; // По умолчанию фиолетовый
+    public static int gigaHatMode = 0; // 0 - Конус, 1 - Цилиндр
 
     // Block Overlay & Jump Circle
     public static boolean blockOverlayEnabled = true;
@@ -177,50 +179,62 @@ public class CheatClient implements ClientModInitializer {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
                 int x = (client.getWindow().getScaledWidth() - width) / 2;
-                int y = client.getWindow().getScaledHeight() - 65;
-                
+                int y = (client.getWindow().getScaledHeight() - 65);
                 drawContext.fill(x - 4, y - 2, x + width + 4, y + 10, 0x90000000);
                 drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
             }
 
-            // --- GIGA HAT ---
+            // --- ОПТИМИЗИРОВАННЫЙ GIGA HAT (КАРКАС) ---
             if (gigaHatEnabled && client.player != null) {
-                Vec3d headPos = client.player.getLerpedPos(tickDelta).add(0, client.player.getHeight() + 0.1, 0);
-                int segments = 12; // Количество полигонов (чем больше, тем ровнее)
-                float radiusBottom = 0.5f;
-                float radiusTop = 0.3f;
+                Vec3d playerPos = client.player.getLerpedPos(tickDelta);
+                double headY = playerPos.y + client.player.getHeight() + 0.1;
+                int segments = 12; // Количество сторон
+                int rings = 6; // Количество горизонтальных колец
+                float bottomRadius = 0.45f;
                 float height = 0.6f;
-                int hatColor = 0x809B30FF; // Фиолетовый полупрозрачный
 
-                for (int i = 0; i < segments; i++) {
-                    double angle1 = (i / (double) segments) * Math.PI * 2;
-                    double angle2 = ((i + 1) / (double) segments) * Math.PI * 2;
+                for (int r = 0; r <= rings; r++) {
+                    float progress = (float) r / rings;
+                    // Если режим 0 (Конус) - сужается кверху. Если 1 (Цилиндр) - прямой.
+                    float currentRadius = gigaHatMode == 0 ? bottomRadius * (1.0f - progress) : bottomRadius;
+                    double currentY = headY + (height * progress);
 
-                    // Координаты низа
-                    Vec3d b1 = headPos.add(Math.cos(angle1) * radiusBottom, 0, Math.sin(angle1) * radiusBottom);
-                    Vec3d b2 = headPos.add(Math.cos(angle2) * radiusBottom, 0, Math.sin(angle2) * radiusBottom);
-                    
-                    // Координаты верха
-                    Vec3d t1 = headPos.add(Math.cos(angle1) * radiusTop, height, Math.sin(angle1) * radiusTop);
-                    Vec3d t2 = headPos.add(Math.cos(angle2) * radiusTop, height, Math.sin(angle2) * radiusTop);
-
-                    // Проецируем на экран
-                    float[] pb1 = project2D(b1, client);
-                    float[] pb2 = project2D(b2, client);
-                    float[] pt1 = project2D(t1, client);
-                    float[] pt2 = project2D(t2, client);
-
-                    // Если все точки перед камерой, рисуем
-                    if (pb1 != null && pb2 != null && pt1 != null && pt2 != null) {
-                        // Рисуем стороны цилиндра
-                        drawLine2D(drawContext, pb1, pt1, hatColor);
-                        drawLine2D(drawContext, pb2, pt2, hatColor);
-                        drawLine2D(drawContext, pt1, pt2, hatColor);
-                        drawLine2D(drawContext, pb1, pb2, hatColor);
+                    // Рисуем горизонтальные кольца
+                    float[] prevPoint = null;
+                    for (int i = 0; i <= segments; i++) {
+                        double angle = (i / (double) segments) * Math.PI * 2;
+                        double px = playerPos.x + Math.cos(angle) * currentRadius;
+                        double pz = playerPos.z + Math.sin(angle) * currentRadius;
                         
-                        // Заливка треугольников (для эффекта стекла)
-                        drawTriangle(drawContext, pb1, pt1, pt2, hatColor);
-                        drawTriangle(drawContext, pb1, pb2, pt2, hatColor);
+                        float[] p2d = project2D(new Vec3d(px, currentY, pz), client);
+                        if (p2d != null) {
+                            if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, gigaHatColor);
+                            prevPoint = p2d;
+                        } else {
+                            prevPoint = null;
+                        }
+                    }
+                }
+                
+                // Рисуем вертикальные линии (соединяем кольца)
+                for (int i = 0; i < segments; i++) {
+                    double angle = (i / (double) segments) * Math.PI * 2;
+                    float[] prevPoint = null;
+                    for (int r = 0; r <= rings; r++) {
+                        float progress = (float) r / rings;
+                        float currentRadius = gigaHatMode == 0 ? bottomRadius * (1.0f - progress) : bottomRadius;
+                        double currentY = headY + (height * progress);
+                        
+                        double px = playerPos.x + Math.cos(angle) * currentRadius;
+                        double pz = playerPos.z + Math.sin(angle) * currentRadius;
+                        float[] p2d = project2D(new Vec3d(px, currentY, pz), client);
+                        
+                        if (p2d != null) {
+                            if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, gigaHatColor);
+                            prevPoint = p2d;
+                        } else {
+                            prevPoint = null;
+                        }
                     }
                 }
             }
@@ -286,9 +300,7 @@ public class CheatClient implements ClientModInitializer {
                     float[] p2d = project2D(p3d, client);
 
                     if (p2d != null) {
-                        if (prevPoint != null) {
-                            drawLine2D(drawContext, prevPoint, p2d, currentColor);
-                        }
+                        if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, currentColor);
                         prevPoint = p2d;
                     } else {
                         prevPoint = null;
@@ -350,7 +362,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- TARGET HUD И ОСТАЛЬНОЕ ---
+            // --- ВОДЯНОЙ ЗНАК И TARGET HUD ---
             if (watermarkEnabled) {
                 String t1 = "D1dat Client";
                 String t2 = "| " + client.getCurrentFps() + " FPS";
@@ -392,43 +404,10 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- ОПТИМИЗИРОВАННАЯ ЗАЛИВКА ТРЕУГОЛЬНИКОВ ДЛЯ GIGA HAT ---
-    private void drawTriangle(net.minecraft.client.gui.DrawContext context, float[] p1, float[] p2, float[] p3, int color) {
-        int x1 = (int)p1[0], y1 = (int)p1[1];
-        int x2 = (int)p2[0], y2 = (int)p2[1];
-        int x3 = (int)p3[0], y3 = (int)p3[1];
-
-        int minY = Math.min(y1, Math.min(y2, y3));
-        int maxY = Math.max(y1, Math.max(y2, y3));
-
-        for (int y = minY; y <= maxY; y++) {
-            int minX = Integer.MAX_VALUE;
-            int maxX = Integer.MIN_VALUE;
-
-            int[] res1 = intersect(y, y1, y2, x1, x2);
-            int[] res2 = intersect(y, y2, y3, x2, x3);
-            int[] res3 = intersect(y, y3, y1, x3, x1);
-
-            if (res1 != null) { minX = Math.min(minX, res1[0]); maxX = Math.max(maxX, res1[1]); }
-            if (res2 != null) { minX = Math.min(minX, res2[0]); maxX = Math.max(maxX, res2[1]); }
-            if (res3 != null) { minX = Math.min(minX, res3[0]); maxX = Math.max(maxX, res3[1]); }
-
-            if (minX <= maxX) {
-                context.fill(minX, y, maxX + 1, y + 1, color);
-            }
-        }
-    }
-
-    private int[] intersect(int y, int y1, int y2, int x1, int x2) {
-        if (y < Math.min(y1, y2) || y > Math.max(y1, y2)) return null;
-        if (y1 == y2) return new int[]{Math.min(x1, x2), Math.max(x1, x2)};
-        float t = (float)(y - y1) / (y2 - y1);
-        int x = (int)(x1 + t * (x2 - x1));
-        return new int[]{x, x};
-    }
-
+    // ... (остальные методы без изменений, они не трогались)
+    // handleBinds, updateAutoTotem, drawLine2D, updateScaffold, updateKillAura, findBestTarget, project2D, drawDiamond, drawLine, drawCircle
+    
     private void handleBinds(MinecraftClient client) {
-        // ... (как было)
         if (bindKillAura > 0) {
             boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindKillAura);
             if (isPressed && !prevKeyKillAura) {
@@ -455,7 +434,6 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // ... (Остальные методы updateAutoTotem, drawLine2D, updateScaffold, updateKillAura, findBestTarget, project2D, drawDiamond, drawLine, drawCircle)
     private void updateAutoTotem(MinecraftClient client) {
         if (client.player.getHealth() <= autoTotemHealth) {
             if (client.player.getOffHandStack().getItem() == Items.TOTEM_OF_UNDYING) return;
@@ -658,4 +636,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                                           }
+        }
