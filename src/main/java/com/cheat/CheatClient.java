@@ -109,7 +109,6 @@ public class CheatClient implements ClientModInitializer {
                             float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
                             boolean valid = true;
                             
-                            // Берем 8 углов бокса
                             Vec3d[] corners = {
                                 new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
                                 new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
@@ -119,8 +118,7 @@ public class CheatClient implements ClientModInitializer {
                             
                             for (Vec3d corner : corners) {
                                 float[] p = project2D(corner, client);
-                                // Если хоть один угол не проецируется (за камерой), отменяем отрисовку бокса
-                                if (p == null) { valid = false; break; }
+                                if (p == null) { valid = false; break; } // Если хоть один угол за камерой — пропускаем
                                 minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
                                 maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
                             }
@@ -131,7 +129,6 @@ public class CheatClient implements ClientModInitializer {
                                 drawContext.fill((int)minX, (int)minY, (int)maxX, (int)maxY, (color & 0x00FFFFFF) | 0x30000000);
                             }
                         } else {
-                            // Для маркеров/хп берем центр моба
                             float[] screenPos = project2D(lerpedPos.add(0, entity.getHeight() / 2, 0), client);
                             if (screenPos != null) {
                                 float x = screenPos[0];
@@ -246,19 +243,18 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- ИДЕАЛЬНАЯ ПРОЕКЦИЯ НА ОСНОВЕ МАТРИЦ MINECRAFT ---
+    // --- ЧЕСТНАЯ ПРОЕКЦИЯ КАК В ПОПУЛЯРНЫХ ЧИТАХ ---
     private float[] project2D(Vec3d pos, MinecraftClient client) {
         Camera camera = client.gameRenderer.getCamera();
         Vec3d camPos = camera.getPos();
 
-        // Создаем матрицу вида (поворот камеры)
+        // Правильная матрица вида (с учетом поворота камеры)
         Matrix4f viewMatrix = new Matrix4f().rotateX((float) Math.toRadians(-camera.getPitch()))
                 .rotateY((float) Math.toRadians(-camera.getYaw() + 180.0f));
 
-        // Создаем матрицу проекции (FOV)
+        // Матрица проекции (FOV)
         Matrix4f projMatrix = client.gameRenderer.getBasicProjectionMatrix((float) client.options.getFov().getValue());
 
-        // Координаты относительно камеры
         Vector4f vec = new Vector4f(
             (float)(pos.x - camPos.x),
             (float)(pos.y - camPos.y),
@@ -266,18 +262,16 @@ public class CheatClient implements ClientModInitializer {
             1.0f
         );
 
-        // Умножаем на матрицы
         vec.mul(viewMatrix);
         vec.mul(projMatrix);
 
-        // Если точка за камерой или слишком близко к ней — возвращаем null
+        // Точка за камерой или слишком близко
         if (vec.w() <= 0.1f) return null;
 
-        // Переводим в экранные координаты
         float screenX = (vec.x() / vec.w() * 0.5f + 0.5f) * client.getWindow().getScaledWidth();
         float screenY = (1.0f - (vec.y() / vec.w() * 0.5f + 0.5f)) * client.getWindow().getScaledHeight();
 
-        // Защита от гигантских координат (если моб за спиной)
+        // Жесткая отсечка, чтобы бокс не растягивался на весь экран
         if (screenX < -1000 || screenX > client.getWindow().getScaledWidth() + 1000 ||
             screenY < -1000 || screenY > client.getWindow().getScaledHeight() + 1000) {
             return null;
@@ -318,4 +312,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                                                   }
+            }
