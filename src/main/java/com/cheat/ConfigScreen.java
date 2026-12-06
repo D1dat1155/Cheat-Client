@@ -7,7 +7,7 @@ import net.minecraft.text.Text;
 public class ConfigScreen extends Screen {
 
     // 0: Render, 1: Movement, 2: Combat, 3: Misc, 4: Player, 5: Keybinds, 6: Active, 7: ESP
-    private int currentCategory = 7; // Открываем сразу на ESP для удобства
+    private int currentCategory = 7; // Открываем сразу на ESP
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
     private boolean isDraggingTargetHud = false;
@@ -180,4 +180,4 @@ public class ConfigScreen extends Screen {
     public boolean shouldPause() {
         return false;
     }
-            }
+}
