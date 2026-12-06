@@ -82,7 +82,7 @@ public class ConfigScreen extends Screen {
                 drawModeButton(context, "Режим: ", CheatClient.espMode, modX + 10, modY + 40, mouseX, mouseY, 0);
             } else if (isTargetEspSettingsOpen) {
                 drawSubMenu(context, "Настройки Target ESP", modX, modY, mouseX, mouseY);
-                drawModeButton(context, "Режим: ", CheatClient.targetEspMode, modX + 10, modY + 40, mouseX, mouseY, 1);
+                drawModeButton(context, "Визуал: ", CheatClient.targetEspMode, modX + 10, modY + 40, mouseX, mouseY, 1);
             } else {
                 if (currentCategory == 0) { // Бой
                     drawCardWithSettings(context, "KillAura", "Атака ближних врагов", modX, modY, CheatClient.killAuraEnabled, mouseX, mouseY, CheatClient.bindKillAura);
@@ -117,8 +117,8 @@ public class ConfigScreen extends Screen {
             context.drawTextWithShadow(this.textRenderer, "> Scaffold", CheatClient.activeModulesX, ay + 10, 0xFFFFFF);
         } else if (currentTab == 2) {
             // ГРАФИКА
-            drawCard(context, "Погода (Дождь/Снег)", "Включает осадки", x + 130, y + 40, CheatClient.weatherEnabled, mouseX, mouseY);
-            drawCard(context, "Туман", "Фиолетовый фильтр", x + 130, y + 85, CheatClient.fogEnabled, mouseX, mouseY);
+            drawCard(context, "Погода (Дождь)", "Включает осадки", x + 130, y + 40, CheatClient.weatherEnabled, mouseX, mouseY);
+            drawCard(context, "Туман (Виньетка)", "Красивое затемнение", x + 130, y + 85, CheatClient.fogEnabled, mouseX, mouseY);
             drawCard(context, "Свечение игроков", "Видно от 3-го лица", x + 130, y + 130, CheatClient.playerOutlineEnabled, mouseX, mouseY);
         }
 
@@ -181,7 +181,7 @@ public class ConfigScreen extends Screen {
         context.fill(x, y, x + 150, y + 20, mouseX >= x && mouseX <= x + 150 && mouseY >= y && mouseY <= y + 20 ? 0xFF9B30FF : 0xFF333333);
         String modeName = "";
         if (type == 0) modeName = switch (mode) { case 0 -> "3D Бокс"; case 1 -> "Маркер"; case 2 -> "Полоска HP"; case 3 -> "Сканер"; default -> "Неизвестно"; };
-        else if (type == 1) modeName = switch (mode) { case 0 -> "Духи"; case 1 -> "Пульс"; case 2 -> "Кольцо"; default -> "Неизвестно"; };
+        else if (type == 1) modeName = switch (mode) { case 0 -> "Духи"; case 1 -> "Спираль"; case 2 -> "Кольцо"; case 3 -> "Аура"; default -> "Неизвестно"; };
         else if (type == 2) modeName = switch (mode) { case 0 -> "Обычный"; case 1 -> "Башня"; case 2 -> "Вперед"; default -> "Неизвестно"; };
         context.drawTextWithShadow(this.textRenderer, prefix + modeName, x + 5, y + 6, 0xFFFFFF);
     }
@@ -225,7 +225,7 @@ public class ConfigScreen extends Screen {
                 if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 40 && mouseY <= modY + 60) { CheatClient.espMode = (CheatClient.espMode + 1) % 4; return true; }
             } else if (isTargetEspSettingsOpen) {
                 if (mouseX >= modX + 200 && mouseX <= modX + 260 && mouseY >= modY + 10 && mouseY <= modY + 25) { isTargetEspSettingsOpen = false; return true; }
-                if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 40 && mouseY <= modY + 60) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; return true; }
+                if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 40 && mouseY <= modY + 60) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 4; return true; }
             } else {
                 if (currentCategory == 0) {
                     if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled; return true; }
@@ -301,4 +301,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                    }
+                        }
