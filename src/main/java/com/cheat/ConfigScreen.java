@@ -9,7 +9,6 @@ public class ConfigScreen extends Screen {
     private int currentCategory = 0; 
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
-    // Флаги подменю
     private boolean isKillAuraSettingsOpen = false;
     private boolean isScaffoldSettingsOpen = false;
     private boolean isOverlaySettingsOpen = false;
@@ -72,36 +71,33 @@ public class ConfigScreen extends Screen {
             drawModeButton(context, "Режим: ", CheatClient.scaffoldMode, x + 120, y + 40, mouseX, mouseY, 2);
             drawBackButton(context, x + 120, y + 110, mouseX, mouseY);
         } else if (isOverlaySettingsOpen) {
-            // Настройка цвета и прозрачности для Block Overlay
-            drawColorButton(context, "Red", ((CheatClient.overlayColor >> 16) & 0xFF), x + 120, y + 30, mouseX, mouseY, 0);
-            drawColorButton(context, "Green", ((CheatClient.overlayColor >> 8) & 0xFF), x + 120, y + 55, mouseX, mouseY, 1);
-            drawColorButton(context, "Blue", (CheatClient.overlayColor & 0xFF), x + 120, y + 80, mouseX, mouseY, 2);
-            drawColorButton(context, "Alpha", CheatClient.overlayAlpha, x + 120, y + 105, mouseX, mouseY, 3);
+            drawColorButton(context, "Red", ((CheatClient.overlayColor >> 16) & 0xFF), x + 120, y + 30, mouseX, mouseY);
+            drawColorButton(context, "Green", ((CheatClient.overlayColor >> 8) & 0xFF), x + 120, y + 55, mouseX, mouseY);
+            drawColorButton(context, "Blue", (CheatClient.overlayColor & 0xFF), x + 120, y + 80, mouseX, mouseY);
+            drawColorButton(context, "Alpha", CheatClient.overlayAlpha, x + 120, y + 105, mouseX, mouseY);
             drawBackButton(context, x + 120, y + 140, mouseX, mouseY);
         } else if (isJumpCircleSettingsOpen) {
-            // Настройка цвета для Jump Circle
-            drawColorButton(context, "Red", ((CheatClient.jumpCircleColor >> 16) & 0xFF), x + 120, y + 30, mouseX, mouseY, 4);
-            drawColorButton(context, "Green", ((CheatClient.jumpCircleColor >> 8) & 0xFF), x + 120, y + 55, mouseX, mouseY, 5);
-            drawColorButton(context, "Blue", (CheatClient.jumpCircleColor & 0xFF), x + 120, y + 80, mouseX, mouseY, 6);
+            drawColorButton(context, "Red", ((CheatClient.jumpCircleColor >> 16) & 0xFF), x + 120, y + 30, mouseX, mouseY);
+            drawColorButton(context, "Green", ((CheatClient.jumpCircleColor >> 8) & 0xFF), x + 120, y + 55, mouseX, mouseY);
+            drawColorButton(context, "Blue", (CheatClient.jumpCircleColor & 0xFF), x + 120, y + 80, mouseX, mouseY);
             drawBackButton(context, x + 120, y + 110, mouseX, mouseY);
         } else {
-            if (currentCategory == 0) { // Render
+            if (currentCategory == 0) { 
                 drawToggle(context, "Watermark", x + 120, y + 40, x + 310, y + 38, CheatClient.watermarkEnabled, mouseX, mouseY);
                 drawToggle(context, "Target HUD", x + 120, y + 60, x + 310, y + 58, CheatClient.targetHudEnabled, mouseX, mouseY);
                 drawToggle(context, "Block Overlay", x + 120, y + 80, x + 310, y + 78, CheatClient.blockOverlayEnabled, mouseX, mouseY);
                 drawToggle(context, "Jump Circle", x + 120, y + 100, x + 310, y + 98, CheatClient.jumpCircleEnabled, mouseX, mouseY);
 
-                // Кнопки настроек визуала
                 drawSmallBtn(context, "1. Overlay", x + 120, y + 125, mouseX, mouseY);
                 drawSmallBtn(context, "2. JumpCircle", x + 220, y + 125, mouseX, mouseY);
-            } else if (currentCategory == 1) { // Movement
+            } else if (currentCategory == 1) { 
                 drawToggle(context, "Autosprint", x + 120, y + 40, x + 310, y + 38, CheatClient.autosprintEnabled, mouseX, mouseY);
                 drawToggle(context, "Scaffold", x + 120, y + 60, x + 310, y + 58, CheatClient.scaffoldEnabled, mouseX, mouseY);
                 drawSmallBtn(context, "2. Scaffold Settings", x + 120, y + 90, mouseX, mouseY);
-            } else if (currentCategory == 2) { // Combat
+            } else if (currentCategory == 2) { 
                 drawSmallBtn(context, "1. KillAura Settings", x + 120, y + 40, mouseX, mouseY);
                 drawToggle(context, "KillAura", x + 120, y + 80, x + 310, y + 78, CheatClient.killAuraEnabled, mouseX, mouseY);
-            } else if (currentCategory == 7) { // ESP
+            } else if (currentCategory == 7) { 
                 drawToggle(context, "Entity ESP", x + 120, y + 30, x + 310, y + 28, CheatClient.espEnabled, mouseX, mouseY);
                 drawModeButton(context, "ESP Mode: ", CheatClient.espMode, x + 120, y + 50, mouseX, mouseY, 0);
                 drawToggle(context, "Target ESP", x + 120, y + 100, x + 310, y + 98, CheatClient.targetEspEnabled, mouseX, mouseY);
@@ -121,7 +117,6 @@ public class ConfigScreen extends Screen {
         }
     }
 
-    // Вспомогательные методы отрисовки
     private void drawToggle(DrawContext context, String name, int textX, int textY, int toggleX, int toggleY, boolean state, int mouseX, int mouseY) {
         boolean isHovered = mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= toggleY && mouseY <= toggleY + 14;
         context.drawTextWithShadow(this.textRenderer, name, textX, textY, isHovered ? 0xFFFFAA : 0xFFFFFF);
@@ -143,7 +138,7 @@ public class ConfigScreen extends Screen {
         context.drawTextWithShadow(this.textRenderer, "Назад", x + 35, y + 6, 0xFFFFFF);
     }
 
-    private void drawColorButton(DrawContext context, String name, int value, int x, int y, int mouseX, int mouseY, int type) {
+    private void drawColorButton(DrawContext context, String name, int value, int x, int y, int mouseX, int mouseY) {
         context.drawTextWithShadow(this.textRenderer, name + ": " + value, x, y + 5, 0xFFFFFF);
         boolean minusHover = mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y && mouseY <= y + 20;
         context.fill(x + 80, y, x + 100, y + 20, minusHover ? 0xFF9B30FF : 0xFF333333);
@@ -191,25 +186,26 @@ public class ConfigScreen extends Screen {
             }
         }
 
+        // --- ИСПРАВЛЕННЫЕ КООРДИНАТЫ КЛИКОВ ---
         if (isKillAuraSettingsOpen) {
             if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 110 && mouseY <= y + 130) { isKillAuraSettingsOpen = false; return true; }
-            if (mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.killAuraRange = Math.max(1.0f, CheatClient.killAuraRange - 0.5f); return true; }
-            if (mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.killAuraRange = Math.min(6.0f, CheatClient.killAuraRange + 0.5f); return true; }
-            if (mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y + 70 && mouseY <= y + 90) { CheatClient.killAuraCps = Math.max(1, CheatClient.killAuraCps - 1); return true; }
-            if (mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y + 70 && mouseY <= y + 90) { CheatClient.killAuraCps = Math.min(20, CheatClient.killAuraCps + 1); return true; }
+            if (mouseX >= x + 200 && mouseX <= x + 220 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.killAuraRange = Math.max(1.0f, CheatClient.killAuraRange - 0.5f); return true; }
+            if (mouseX >= x + 230 && mouseX <= x + 250 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.killAuraRange = Math.min(6.0f, CheatClient.killAuraRange + 0.5f); return true; }
+            if (mouseX >= x + 200 && mouseX <= x + 220 && mouseY >= y + 70 && mouseY <= y + 90) { CheatClient.killAuraCps = Math.max(1, CheatClient.killAuraCps - 1); return true; }
+            if (mouseX >= x + 230 && mouseX <= x + 250 && mouseY >= y + 70 && mouseY <= y + 90) { CheatClient.killAuraCps = Math.min(20, CheatClient.killAuraCps + 1); return true; }
         } else if (isScaffoldSettingsOpen) {
             if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 110 && mouseY <= y + 130) { isScaffoldSettingsOpen = false; return true; }
             if (mouseX >= x + 120 && mouseX <= x + 270 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.scaffoldMode = (CheatClient.scaffoldMode + 1) % 3; return true; }
         } else if (isOverlaySettingsOpen) {
             if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 140 && mouseY <= y + 160) { isOverlaySettingsOpen = false; return true; }
-            // Клики по цветам Overlay
-            if (mouseX >= x + 80 && mouseX <= x + 100) {
+            
+            if (mouseX >= x + 200 && mouseX <= x + 220) {
                 if (mouseY >= y + 30 && mouseY <= y + 50) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFF00FFFF) | (Math.max(0, ((CheatClient.overlayColor >> 16) & 0xFF) - 10) << 16); return true; }
                 if (mouseY >= y + 55 && mouseY <= y + 75) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFFFF00FF) | (Math.max(0, ((CheatClient.overlayColor >> 8) & 0xFF) - 10) << 8); return true; }
                 if (mouseY >= y + 80 && mouseY <= y + 100) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFFFFFF00) | Math.max(0, (CheatClient.overlayColor & 0xFF) - 10); return true; }
                 if (mouseY >= y + 105 && mouseY <= y + 125) { CheatClient.overlayAlpha = Math.max(0, CheatClient.overlayAlpha - 10); return true; }
             }
-            if (mouseX >= x + 110 && mouseX <= x + 130) {
+            if (mouseX >= x + 230 && mouseX <= x + 250) {
                 if (mouseY >= y + 30 && mouseY <= y + 50) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFF00FFFF) | (Math.min(255, ((CheatClient.overlayColor >> 16) & 0xFF) + 10) << 16); return true; }
                 if (mouseY >= y + 55 && mouseY <= y + 75) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFFFF00FF) | (Math.min(255, ((CheatClient.overlayColor >> 8) & 0xFF) + 10) << 8); return true; }
                 if (mouseY >= y + 80 && mouseY <= y + 100) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFFFFFF00) | Math.min(255, (CheatClient.overlayColor & 0xFF) + 10); return true; }
@@ -217,13 +213,13 @@ public class ConfigScreen extends Screen {
             }
         } else if (isJumpCircleSettingsOpen) {
             if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 110 && mouseY <= y + 130) { isJumpCircleSettingsOpen = false; return true; }
-            // Клики по цветам JumpCircle
-            if (mouseX >= x + 80 && mouseX <= x + 100) {
+            
+            if (mouseX >= x + 200 && mouseX <= x + 220) {
                 if (mouseY >= y + 30 && mouseY <= y + 50) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFF00FFFF) | (Math.max(0, ((CheatClient.jumpCircleColor >> 16) & 0xFF) - 10) << 16); return true; }
                 if (mouseY >= y + 55 && mouseY <= y + 75) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFFFF00FF) | (Math.max(0, ((CheatClient.jumpCircleColor >> 8) & 0xFF) - 10) << 8); return true; }
                 if (mouseY >= y + 80 && mouseY <= y + 100) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFFFFFF00) | Math.max(0, (CheatClient.jumpCircleColor & 0xFF) - 10); return true; }
             }
-            if (mouseX >= x + 110 && mouseX <= x + 130) {
+            if (mouseX >= x + 230 && mouseX <= x + 250) {
                 if (mouseY >= y + 30 && mouseY <= y + 50) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFF00FFFF) | (Math.min(255, ((CheatClient.jumpCircleColor >> 16) & 0xFF) + 10) << 16); return true; }
                 if (mouseY >= y + 55 && mouseY <= y + 75) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFFFF00FF) | (Math.min(255, ((CheatClient.jumpCircleColor >> 8) & 0xFF) + 10) << 8); return true; }
                 if (mouseY >= y + 80 && mouseY <= y + 100) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFFFFFF00) | Math.min(255, (CheatClient.jumpCircleColor & 0xFF) + 10); return true; }
@@ -279,4 +275,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                }
+                             }
