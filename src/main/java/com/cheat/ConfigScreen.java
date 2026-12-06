@@ -10,6 +10,7 @@ public class ConfigScreen extends Screen {
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
     private boolean isKillAuraSettingsOpen = false;
+    private boolean isScaffoldSettingsOpen = false;
     
     private boolean isDraggingTargetHud = false;
     private double dragOffsetX = 0;
@@ -51,7 +52,7 @@ public class ConfigScreen extends Screen {
             context.drawTextWithShadow(this.textRenderer, categories[i], x + 10, catY + 4, textColor);
         }
 
-        String title = isKillAuraSettingsOpen ? "KillAura Settings" : categories[currentCategory] + " Settings";
+        String title = isKillAuraSettingsOpen ? "KillAura Settings" : (isScaffoldSettingsOpen ? "Scaffold Settings" : categories[currentCategory] + " Settings");
         context.drawTextWithShadow(this.textRenderer, title, x + 110, y + 10, 0xFFFFFF);
 
         if (isKillAuraSettingsOpen) {
@@ -61,13 +62,26 @@ public class ConfigScreen extends Screen {
             boolean backHover = mouseX >= x + 120 && mouseX <= x + 200 && mouseY >= y + 110 && mouseY <= y + 130;
             context.fill(x + 120, y + 110, x + 200, y + 130, backHover ? 0xFF9B30FF : 0xFF333333);
             context.drawTextWithShadow(this.textRenderer, "Назад", x + 145, y + 116, 0xFFFFFF);
+        } else if (isScaffoldSettingsOpen) {
+            // Кнопка выбора режима
+            drawModeButton(context, "Режим: ", CheatClient.scaffoldMode, x + 120, y + 40, mouseX, mouseY, 2);
+
+            boolean backHover = mouseX >= x + 120 && mouseX <= x + 200 && mouseY >= y + 110 && mouseY <= y + 130;
+            context.fill(x + 120, y + 110, x + 200, y + 130, backHover ? 0xFF9B30FF : 0xFF333333);
+            context.drawTextWithShadow(this.textRenderer, "Назад", x + 145, y + 116, 0xFFFFFF);
         } else {
             if (currentCategory == 0) { 
                 drawToggle(context, "Watermark", x + 120, y + 40, x + 310, y + 38, CheatClient.watermarkEnabled, mouseX, mouseY);
                 drawToggle(context, "Target HUD", x + 120, y + 60, x + 310, y + 58, CheatClient.targetHudEnabled, mouseX, mouseY);
             } else if (currentCategory == 1) { 
                 drawToggle(context, "Autosprint", x + 120, y + 40, x + 310, y + 38, CheatClient.autosprintEnabled, mouseX, mouseY);
-                drawToggle(context, "Scaffold", x + 120, y + 60, x + 310, y + 58, CheatClient.scaffoldEnabled, mouseX, mouseY); // НОВЫЙ ТОГЛ
+                drawToggle(context, "Scaffold", x + 120, y + 60, x + 310, y + 58, CheatClient.scaffoldEnabled, mouseX, mouseY);
+                
+                // Кнопка настроек скаффолда
+                int btnX = x + 120; int btnY = y + 90;
+                boolean hover = mouseX >= btnX && mouseX <= btnX + 150 && mouseY >= btnY && mouseY <= btnY + 20;
+                context.fill(btnX, btnY, btnX + 150, btnY + 20, hover ? 0xFF9B30FF : 0xFF333333);
+                context.drawTextWithShadow(this.textRenderer, "2. Настройки Scaffold", btnX + 5, btnY + 6, 0xFFFFFF);
             } else if (currentCategory == 2) { 
                 int btnX = x + 120; int btnY = y + 40;
                 boolean hover = mouseX >= btnX && mouseX <= btnX + 150 && mouseY >= btnY && mouseY <= btnY + 20;
@@ -112,8 +126,10 @@ public class ConfigScreen extends Screen {
         String modeName = "";
         if (type == 0) {
             modeName = switch (currentMode) { case 0 -> "3D Box"; case 1 -> "Marker"; case 2 -> "HP Bar"; case 3 -> "Scanner"; default -> "Unknown"; };
-        } else {
+        } else if (type == 1) {
             modeName = switch (currentMode) { case 0 -> "Spirits"; case 1 -> "Pulse"; case 2 -> "Ring"; default -> "Unknown"; };
+        } else if (type == 2) {
+            modeName = switch (currentMode) { case 0 -> "Normal"; case 1 -> "Tower"; case 2 -> "Forward"; default -> "Unknown"; };
         }
         context.drawTextWithShadow(this.textRenderer, prefix + modeName, btnX + 5, btnY + 6, 0xFFFFFF);
     }
@@ -136,7 +152,7 @@ public class ConfigScreen extends Screen {
         for (int i = 0; i < categories.length; i++) {
             int catY = y + 25 + (i * 16);
             if (mouseX >= x && mouseX <= x + 100 && mouseY >= catY && mouseY <= catY + 16) {
-                currentCategory = i; isKillAuraSettingsOpen = false; return true;
+                currentCategory = i; isKillAuraSettingsOpen = false; isScaffoldSettingsOpen = false; return true;
             }
         }
 
@@ -146,16 +162,20 @@ public class ConfigScreen extends Screen {
             if (mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.killAuraRange = Math.min(6.0f, CheatClient.killAuraRange + 0.5f); return true; }
             if (mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y + 70 && mouseY <= y + 90) { CheatClient.killAuraCps = Math.max(1, CheatClient.killAuraCps - 1); return true; }
             if (mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y + 70 && mouseY <= y + 90) { CheatClient.killAuraCps = Math.min(20, CheatClient.killAuraCps + 1); return true; }
+        } else if (isScaffoldSettingsOpen) {
+            if (mouseX >= x + 120 && mouseX <= x + 200 && mouseY >= y + 110 && mouseY <= y + 130) { isScaffoldSettingsOpen = false; return true; }
+            if (mouseX >= x + 120 && mouseX <= x + 270 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.scaffoldMode = (CheatClient.scaffoldMode + 1) % 3; return true; }
         } else {
             int toggleX = x + 310;
             if (mouseX >= toggleX && mouseX <= toggleX + 40) {
                 if (currentCategory == 0 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled; return true; }
                 if (currentCategory == 0 && mouseY >= y + 58 && mouseY <= y + 72) { CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled; return true; }
                 if (currentCategory == 1 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled; return true; }
-                if (currentCategory == 1 && mouseY >= y + 58 && mouseY <= y + 72) { CheatClient.scaffoldEnabled = !CheatClient.scaffoldEnabled; return true; } // ОБРАБОТКА КЛИКА
+                if (currentCategory == 1 && mouseY >= y + 58 && mouseY <= y + 72) { CheatClient.scaffoldEnabled = !CheatClient.scaffoldEnabled; return true; }
                 if (currentCategory == 7 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.espEnabled = !CheatClient.espEnabled; return true; }
                 if (currentCategory == 7 && mouseY >= y + 98 && mouseY <= y + 112) { CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled; return true; }
             }
+            if (currentCategory == 1 && mouseX >= x + 120 && mouseX <= x + 270 && mouseY >= y + 90 && mouseY <= y + 110) { isScaffoldSettingsOpen = true; return true; }
             if (currentCategory == 2 && mouseX >= x + 120 && mouseX <= x + 270 && mouseY >= y + 40 && mouseY <= y + 60) { isKillAuraSettingsOpen = true; return true; }
             if (currentCategory == 2 && mouseX >= x + 310 && mouseX <= x + 350 && mouseY >= y + 78 && mouseY <= y + 92) { CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled; return true; }
             if (currentCategory == 7 && mouseX >= x + 120 && mouseX <= x + 270) {
