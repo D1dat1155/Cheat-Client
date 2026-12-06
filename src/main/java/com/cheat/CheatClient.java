@@ -9,13 +9,14 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
 public class CheatClient implements ClientModInitializer {
@@ -92,7 +93,6 @@ public class CheatClient implements ClientModInitializer {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.player == null || client.world == null || client.options.hudHidden) return;
 
-            // ИСПРАВЛЕНИЕ: извлекаем float из RenderTickCounter
             float tickDelta = tickCounter.getTickDelta(false);
 
             // --- 1. ОБЫЧНЫЙ ESP ---
@@ -102,49 +102,53 @@ public class CheatClient implements ClientModInitializer {
                         if (client.player.distanceTo(entity) > 128) continue;
 
                         Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
-                        float[] screenPos = project2D(lerpedPos.add(0, entity.getHeight() / 2, 0), client);
                         
-                        if (screenPos != null) {
-                            float x = screenPos[0];
-                            float y = screenPos[1];
+                        if (espMode == 0) { // 3D Бокс
+                            Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
+                            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE;
+                            float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+                            boolean valid = true;
+                            
+                            // Берем 8 углов бокса
+                            Vec3d[] corners = {
+                                new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
+                                new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
+                                new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
+                                new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
+                            };
+                            
+                            for (Vec3d corner : corners) {
+                                float[] p = project2D(corner, client);
+                                // Если хоть один угол не проецируется (за камерой), отменяем отрисовку бокса
+                                if (p == null) { valid = false; break; }
+                                minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
+                                maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
+                            }
+                            
+                            if (valid) {
+                                int color = entity instanceof net.minecraft.entity.player.PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
+                                drawContext.drawBorder((int)minX, (int)minY, (int)(maxX - minX), (int)(maxY - minY), color);
+                                drawContext.fill((int)minX, (int)minY, (int)maxX, (int)maxY, (color & 0x00FFFFFF) | 0x30000000);
+                            }
+                        } else {
+                            // Для маркеров/хп берем центр моба
+                            float[] screenPos = project2D(lerpedPos.add(0, entity.getHeight() / 2, 0), client);
+                            if (screenPos != null) {
+                                float x = screenPos[0];
+                                float y = screenPos[1];
 
-                            if (espMode == 0) { 
-                                Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
-                                float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE;
-                                float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-                                boolean valid = true;
-                                
-                                Vec3d[] corners = {
-                                    new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
-                                    new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
-                                    new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
-                                    new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
-                                };
-                                
-                                for (Vec3d corner : corners) {
-                                    float[] p = project2D(corner, client);
-                                    if (p != null) {
-                                        minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
-                                        maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
-                                    } else { valid = false; break; }
+                                if (espMode == 1) { // Маркер
+                                    drawDiamond(drawContext, x, y - 20, 4, 0xFFFF00FF);
+                                    drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int)x - 10, (int)y - 35, 0xFFFF00FF);
+                                } else if (espMode == 2) { // Полоска ХП
+                                    float hp = ((LivingEntity)entity).getHealth() / ((LivingEntity)entity).getMaxHealth();
+                                    int w = 40; int h = 6;
+                                    drawContext.fill((int)x - w/2, (int)y - 25, (int)x + w/2, (int)y - 25 + h, 0xFF333333);
+                                    drawContext.fill((int)x - w/2, (int)y - 25, (int)x - w/2 + (int)(w * hp), (int)y - 25 + h, 0xFF00FF00);
+                                    drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int)x - (client.textRenderer.getWidth(entity.getName())/2), (int)y - 40, 0xFFFFFF);
+                                } else if (espMode == 3) { // Сканер
+                                    drawLine(drawContext, client.getWindow().getScaledWidth() / 2, client.getWindow().getScaledHeight(), (int)x, (int)y, 0x80FF00FF);
                                 }
-                                
-                                if (valid) {
-                                    int color = entity instanceof net.minecraft.entity.player.PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
-                                    drawContext.drawBorder((int)minX, (int)minY, (int)(maxX - minX), (int)(maxY - minY), color);
-                                    drawContext.fill((int)minX, (int)minY, (int)maxX, (int)maxY, (color & 0x00FFFFFF) | 0x30000000);
-                                }
-                            } else if (espMode == 1) { 
-                                drawDiamond(drawContext, x, y - 20, 4, 0xFFFF00FF);
-                                drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int)x - 10, (int)y - 35, 0xFFFF00FF);
-                            } else if (espMode == 2) { 
-                                float hp = ((LivingEntity)entity).getHealth() / ((LivingEntity)entity).getMaxHealth();
-                                int w = 40; int h = 6;
-                                drawContext.fill((int)x - w/2, (int)y - 25, (int)x + w/2, (int)y - 25 + h, 0xFF333333);
-                                drawContext.fill((int)x - w/2, (int)y - 25, (int)x - w/2 + (int)(w * hp), (int)y - 25 + h, 0xFF00FF00);
-                                drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int)x - (client.textRenderer.getWidth(entity.getName())/2), (int)y - 40, 0xFFFFFF);
-                            } else if (espMode == 3) { 
-                                drawLine(drawContext, client.getWindow().getScaledWidth() / 2, client.getWindow().getScaledHeight(), (int)x, (int)y, 0x80FF00FF);
                             }
                         }
                     }
@@ -166,7 +170,7 @@ public class CheatClient implements ClientModInitializer {
                         float alpha = 1.0f - (timeSince / 5000.0f);
                         int alphaInt = (int)(alpha * 255) << 24;
 
-                        if (targetEspMode == 0) { 
+                        if (targetEspMode == 0) { // Духи
                             for (int i = 0; i < 4; i++) {
                                 double angle = (time % 2000) / 2000.0 * Math.PI * 2 + (i * Math.PI / 2);
                                 double radius = 0.8; 
@@ -185,11 +189,11 @@ public class CheatClient implements ClientModInitializer {
                                     drawContext.fill((int)(sPos[0]) - 6, (int)(sPos[1]) - 2, (int)(sPos[0]) + 6, (int)(sPos[1]) + 2, color);
                                 }
                             }
-                        } else if (targetEspMode == 1) { 
+                        } else if (targetEspMode == 1) { // Пульс
                             float pulse = (float) (Math.sin(time / 150.0) * 8) + 10;
                             int color = (alphaInt | 0xFF00FF);
                             drawContext.drawBorder((int)(x - pulse), (int)(y - pulse), (int)(pulse * 2), (int)(pulse * 2), color);
-                        } else if (targetEspMode == 2) { 
+                        } else if (targetEspMode == 2) { // Кольцо
                             float progress = (time % 1000) / 1000f;
                             int radius = (int)(progress * 50);
                             int color = (int)((1.0f - progress) * alpha * 255) << 24 | 0x00FF00;
@@ -242,38 +246,44 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
+    // --- ИДЕАЛЬНАЯ ПРОЕКЦИЯ НА ОСНОВЕ МАТРИЦ MINECRAFT ---
     private float[] project2D(Vec3d pos, MinecraftClient client) {
         Camera camera = client.gameRenderer.getCamera();
         Vec3d camPos = camera.getPos();
-        
-        double x = pos.x - camPos.x;
-        double y = pos.y - camPos.y;
-        double z = pos.z - camPos.z;
 
-        double yaw = Math.toRadians(-camera.getYaw());
-        double x1 = x * Math.cos(yaw) - z * Math.sin(yaw);
-        double z1 = x * Math.sin(yaw) + z * Math.cos(yaw);
-        double y1 = y;
+        // Создаем матрицу вида (поворот камеры)
+        Matrix4f viewMatrix = new Matrix4f().rotateX((float) Math.toRadians(-camera.getPitch()))
+                .rotateY((float) Math.toRadians(-camera.getYaw() + 180.0f));
 
-        double pitch = Math.toRadians(-camera.getPitch());
-        double y2 = y1 * Math.cos(pitch) - z1 * Math.sin(pitch);
-        double z2 = y1 * Math.sin(pitch) + z1 * Math.cos(pitch);
-        double x2 = x1;
+        // Создаем матрицу проекции (FOV)
+        Matrix4f projMatrix = client.gameRenderer.getBasicProjectionMatrix((float) client.options.getFov().getValue());
 
-        if (z2 <= 0.1) return null;
+        // Координаты относительно камеры
+        Vector4f vec = new Vector4f(
+            (float)(pos.x - camPos.x),
+            (float)(pos.y - camPos.y),
+            (float)(pos.z - camPos.z),
+            1.0f
+        );
 
-        double fov = client.options.getFov().getValue();
-        double fovRad = Math.toRadians(fov);
-        double f = 1.0 / Math.tan(fovRad / 2.0);
-        double aspect = (double) client.getWindow().getScaledWidth() / client.getWindow().getScaledHeight();
+        // Умножаем на матрицы
+        vec.mul(viewMatrix);
+        vec.mul(projMatrix);
 
-        double screenX = (x2 * f / aspect) / z2;
-        double screenY = (y2 * f) / z2;
+        // Если точка за камерой или слишком близко к ней — возвращаем null
+        if (vec.w() <= 0.1f) return null;
 
-        float finalX = (float) ((screenX + 1.0) * 0.5 * client.getWindow().getScaledWidth());
-        float finalY = (float) ((1.0 - screenY) * 0.5 * client.getWindow().getScaledHeight());
+        // Переводим в экранные координаты
+        float screenX = (vec.x() / vec.w() * 0.5f + 0.5f) * client.getWindow().getScaledWidth();
+        float screenY = (1.0f - (vec.y() / vec.w() * 0.5f + 0.5f)) * client.getWindow().getScaledHeight();
 
-        return new float[]{finalX, finalY};
+        // Защита от гигантских координат (если моб за спиной)
+        if (screenX < -1000 || screenX > client.getWindow().getScaledWidth() + 1000 ||
+            screenY < -1000 || screenY > client.getWindow().getScaledHeight() + 1000) {
+            return null;
+        }
+
+        return new float[]{screenX, screenY};
     }
 
     private void drawDiamond(net.minecraft.client.gui.DrawContext context, float x, float y, int size, int color) {
@@ -308,4 +318,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                                                               }
+                                                   }
