@@ -13,6 +13,7 @@ import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Items;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
@@ -42,8 +43,9 @@ public class CheatClient implements ClientModInitializer {
     public static boolean targetHudEnabled = true; 
     public static boolean espEnabled = true; 
     public static int espMode = 0; 
-    public static boolean targetEspEnabled = true;
-    public static int targetEspMode = 0; 
+    
+    // НОВЫЙ МОДУЛЬ: ОБВОДКА ИГРОКОВ
+    public static boolean playerOutlineEnabled = true; 
 
     // GIGA HAT
     public static boolean gigaHatEnabled = true;
@@ -96,7 +98,7 @@ public class CheatClient implements ClientModInitializer {
     public static int targetHudX = 10;
     public static int targetHudY = 60;
     public static int activeModulesX = 10;
-    public static int activeModulesY = 100; // Позиция для списка модулей
+    public static int activeModulesY = 100; 
 
     public static LivingEntity targetEntity = null;
     public static long lastHitTime = 0;
@@ -122,6 +124,15 @@ public class CheatClient implements ClientModInitializer {
                 if (client.options.forwardKey.isPressed()) client.player.setSprinting(true);
             }
             if (hitTicks > 0) hitTicks--;
+
+            // --- ЛОГИКА ОБВОДКИ ИГРОКОВ (Player Outline) ---
+            if (client.world != null && client.player != null) {
+                for (PlayerEntity player : client.world.getPlayers()) {
+                    if (player != client.player) {
+                        player.setGlowing(playerOutlineEnabled);
+                    }
+                }
+            }
 
             if (jumpCircleEnabled && client.player != null) {
                 if (!client.player.isOnGround() && client.player.getVelocity().y > 0) {
@@ -190,12 +201,13 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
             }
 
-            // --- ACTIVE MODULES LIST (Активные модули) ---
+            // --- ACTIVE MODULES LIST ---
             List<String> activeModules = new ArrayList<>();
             if (killAuraEnabled) activeModules.add("KillAura");
             if (scaffoldEnabled) activeModules.add("Scaffold");
             if (autoTotemEnabled) activeModules.add("AutoTotem");
             if (espEnabled) activeModules.add("ESP");
+            if (playerOutlineEnabled) activeModules.add("PlayerOutline");
             if (gigaHatEnabled) activeModules.add("GigaHat");
 
             int moduleY = activeModulesY;
@@ -639,4 +651,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-        }
+                    }
