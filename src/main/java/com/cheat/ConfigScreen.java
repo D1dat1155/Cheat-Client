@@ -6,7 +6,7 @@ import net.minecraft.text.Text;
 
 public class ConfigScreen extends Screen {
 
-    private int currentCategory = 2; 
+    private int currentCategory = 1; 
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
     private boolean isKillAuraSettingsOpen = false;
@@ -16,7 +16,7 @@ public class ConfigScreen extends Screen {
     private double dragOffsetY = 0;
 
     public ConfigScreen() {
-        super(Text.literal("Cheat Client"));
+        super(Text.literal("D1dat Client"));
     }
 
     @Override
@@ -34,7 +34,7 @@ public class ConfigScreen extends Screen {
         context.fill(x, y, x + width, y + height, 0xFF151515);
         context.drawBorder(x, y, width, height, 0xFF9B30FF);
         context.fill(x, y, x + 100, y + height, 0xFF1A1A1A);
-        context.drawTextWithShadow(this.textRenderer, "Cheat Client", x + 10, y + 10, 0xFF9B30FF);
+        context.drawTextWithShadow(this.textRenderer, "D1dat Client", x + 10, y + 10, 0xFF9B30FF);
 
         for (int i = 0; i < categories.length; i++) {
             int catY = y + 25 + (i * 16);
@@ -67,6 +67,7 @@ public class ConfigScreen extends Screen {
                 drawToggle(context, "Target HUD", x + 120, y + 60, x + 310, y + 58, CheatClient.targetHudEnabled, mouseX, mouseY);
             } else if (currentCategory == 1) { 
                 drawToggle(context, "Autosprint", x + 120, y + 40, x + 310, y + 38, CheatClient.autosprintEnabled, mouseX, mouseY);
+                drawToggle(context, "Scaffold", x + 120, y + 60, x + 310, y + 58, CheatClient.scaffoldEnabled, mouseX, mouseY); // НОВЫЙ ТОГЛ
             } else if (currentCategory == 2) { 
                 int btnX = x + 120; int btnY = y + 40;
                 boolean hover = mouseX >= btnX && mouseX <= btnX + 150 && mouseY >= btnY && mouseY <= btnY + 20;
@@ -151,6 +152,7 @@ public class ConfigScreen extends Screen {
                 if (currentCategory == 0 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled; return true; }
                 if (currentCategory == 0 && mouseY >= y + 58 && mouseY <= y + 72) { CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled; return true; }
                 if (currentCategory == 1 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled; return true; }
+                if (currentCategory == 1 && mouseY >= y + 58 && mouseY <= y + 72) { CheatClient.scaffoldEnabled = !CheatClient.scaffoldEnabled; return true; } // ОБРАБОТКА КЛИКА
                 if (currentCategory == 7 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.espEnabled = !CheatClient.espEnabled; return true; }
                 if (currentCategory == 7 && mouseY >= y + 98 && mouseY <= y + 112) { CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled; return true; }
             }
@@ -188,4 +190,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                                   }
+}
