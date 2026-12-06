@@ -16,7 +16,6 @@ public class ConfigManager {
     public static void save() {
         ConfigData data = new ConfigData();
         
-        // --- СОХРАНЕНИЕ НАСТРОЕК ---
         data.killAuraEnabled = CheatClient.killAuraEnabled;
         data.killAuraRange = CheatClient.killAuraRange;
         data.killAuraCps = CheatClient.killAuraCps;
@@ -44,7 +43,6 @@ public class ConfigManager {
         data.autosprintEnabled = CheatClient.autosprintEnabled;
         data.targetHudEnabled = CheatClient.targetHudEnabled;
 
-        // --- СОХРАНЕНИЕ ПОЗИЦИЙ HUD ---
         data.watermarkX = CheatClient.watermarkX; data.watermarkY = CheatClient.watermarkY;
         data.targetHudX = CheatClient.targetHudX; data.targetHudY = CheatClient.targetHudY;
         data.arrayListX = CheatClient.arrayListX; data.arrayListY = CheatClient.arrayListY;
@@ -52,7 +50,6 @@ public class ConfigManager {
         data.positionX = CheatClient.positionX; data.positionY = CheatClient.positionY;
         data.armorX = CheatClient.armorX; data.armorY = CheatClient.armorY;
 
-        // --- СОХРАНЕНИЕ БИНДОВ ---
         data.bindKillAura = CheatClient.bindKillAura;
         data.bindScaffold = CheatClient.bindScaffold;
         data.bindAutoTotem = CheatClient.bindAutoTotem;
@@ -70,7 +67,6 @@ public class ConfigManager {
             ConfigData data = GSON.fromJson(reader, ConfigData.class);
             if (data == null) return;
 
-            // --- ЗАГРУЗКА НАСТРОЕК ---
             CheatClient.killAuraEnabled = data.killAuraEnabled;
             CheatClient.killAuraRange = data.killAuraRange;
             CheatClient.killAuraCps = data.killAuraCps;
@@ -98,7 +94,6 @@ public class ConfigManager {
             CheatClient.autosprintEnabled = data.autosprintEnabled;
             CheatClient.targetHudEnabled = data.targetHudEnabled;
 
-            // --- ЗАГРУЗКА ПОЗИЦИЙ HUD ---
             CheatClient.watermarkX = data.watermarkX; CheatClient.watermarkY = data.watermarkY;
             CheatClient.targetHudX = data.targetHudX; CheatClient.targetHudY = data.targetHudY;
             CheatClient.arrayListX = data.arrayListX; CheatClient.arrayListY = data.arrayListY;
@@ -106,7 +101,6 @@ public class ConfigManager {
             CheatClient.positionX = data.positionX; CheatClient.positionY = data.positionY;
             CheatClient.armorX = data.armorX; CheatClient.armorY = data.armorY;
 
-            // --- ЗАГРУЗКА БИНДОВ ---
             CheatClient.bindKillAura = data.bindKillAura;
             CheatClient.bindScaffold = data.bindScaffold;
             CheatClient.bindAutoTotem = data.bindAutoTotem;
@@ -116,7 +110,6 @@ public class ConfigManager {
         }
     }
 
-    // Класс, в который Gson будет сохранять данные
     static class ConfigData {
         boolean killAuraEnabled; float killAuraRange; int killAuraCps;
         boolean scaffoldEnabled; int scaffoldMode;
