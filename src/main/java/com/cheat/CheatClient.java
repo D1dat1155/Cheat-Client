@@ -11,7 +11,6 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
@@ -69,7 +68,7 @@ public class CheatClient implements ClientModInitializer {
             return net.minecraft.util.ActionResult.PASS;
         });
 
-        // Команды чата (.wm, .thud, .esp)
+        // Команды чата
         ClientSendMessageEvents.ALLOW_CHAT.register((message) -> {
             if (message.startsWith(".wm ")) {
                 String[] parts = message.split(" ");
@@ -107,34 +106,32 @@ public class CheatClient implements ClientModInitializer {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
                         double dist = client.player.distanceTo(entity);
-                        if (dist > 128) continue; // Не рисуем слишком далеко
+                        if (dist > 128) continue;
 
-                        // Проекция 3D координат на 2D экран
                         float[] screenPos = project2D(entity.getPos(), client);
                         if (screenPos != null) {
                             float x = screenPos[0];
                             float y = screenPos[1];
 
-                            if (espMode == 0) { // ДУХИ (3D-подобный бокс)
+                            if (espMode == 0) { // ДУХИ
                                 Box box = entity.getBoundingBox();
                                 float[] min = project2D(new Vec3d(box.minX, box.minY, box.minZ), client);
                                 float[] max = project2D(new Vec3d(box.maxX, box.maxY, box.maxZ), client);
                                 if (min != null && max != null) {
                                     drawBox(drawContext, min[0], max[1], max[0] - min[0], min[1] - max[1], 0x60FF00FF, 0xFFFF00FF);
                                 }
-                            } else if (espMode == 1) { // МАРКЕР (Ромбик над головой)
+                            } else if (espMode == 1) { // МАРКЕР
                                 drawDiamond(drawContext, x, y - 20, 4, 0xFFFF00FF);
                                 drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int)x - 10, (int)y - 35, 0xFFFF00FF);
-                            } else if (espMode == 2) { // ДУХИ 2 (Плоский бокс с хп)
+                            } else if (espMode == 2) { // ДУХИ 2
                                 float hp = ((LivingEntity)entity).getHealth() / ((LivingEntity)entity).getMaxHealth();
                                 int w = 30;
                                 int h = 40;
                                 drawContext.fill((int)x - w/2, (int)y - h, (int)x + w/2, (int)y, 0x40151515);
                                 drawContext.drawBorder((int)x - w/2, (int)y - h, w, h, 0xFFFF00FF);
-                                // Полоска ХП
                                 drawContext.fill((int)x - w/2, (int)y - 2, (int)x + w/2, (int)y, 0xFF333333);
                                 drawContext.fill((int)x - w/2, (int)y - 2, (int)x - w/2 + (int)(w * hp), (int)y, 0xFF00FF00);
-                            } else if (espMode == 3) { // СКАНЕР (Линии от низа экрана)
+                            } else if (espMode == 3) { // СКАНЕР
                                 drawLine(drawContext, client.getWindow().getScaledWidth() / 2, client.getWindow().getScaledHeight(), (int)x, (int)y, 0x80FF00FF);
                             }
                         }
@@ -194,7 +191,9 @@ public class CheatClient implements ClientModInitializer {
         Vec3d cameraPos = client.gameRenderer.getCamera().getPos();
         Matrix4f modelView = new Matrix4f().rotateX((float) Math.toRadians(-client.gameRenderer.getCamera().getPitch()))
                 .rotateY((float) Math.toRadians(-client.gameRenderer.getCamera().getYaw()));
-        Matrix4f projection = client.gameRenderer.getBasicProjectionMatrix(client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight());
+        
+        // ИСПРАВЛЕНО: используем FOV игрока вместо ширины/высоты экрана
+        Matrix4f projection = client.gameRenderer.getBasicProjectionMatrix((float) client.options.getFov().getValue());
 
         Vector4f vector = new Vector4f((float)(pos.x - cameraPos.x), (float)(pos.y - cameraPos.y), (float)(pos.z - cameraPos.z), 1.0f);
         vector.mul(modelView);
@@ -235,4 +234,4 @@ public class CheatClient implements ClientModInitializer {
             if (e2 < dx) { err += dx; y1 += sy; }
         }
     }
-}
+                }
