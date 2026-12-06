@@ -47,6 +47,7 @@ public class CheatClient implements ClientModInitializer {
     public static boolean jumpCircleEnabled = true;
     public static int jumpCircleColor = 0xFF9B30FF;
     public static int jumpTimer = 0; 
+    public static Vec3d jumpStartPos = new Vec3d(0, 0, 0); // Позиция, где был прыжок
 
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f; 
@@ -84,9 +85,13 @@ public class CheatClient implements ClientModInitializer {
             }
             if (hitTicks > 0) hitTicks--;
 
+            // ЛОГИКА JUMP CIRCLE (С сохранением позиции)
             if (jumpCircleEnabled && client.player != null) {
                 if (!client.player.isOnGround() && client.player.getVelocity().y > 0) {
-                    if (jumpTimer <= 0) jumpTimer = 20; 
+                    if (jumpTimer <= 0) {
+                        jumpTimer = 20; // Запускаем анимацию на 20 тиков (~1 сек)
+                        jumpStartPos = client.player.getPos(); // ЗАПОМИНАЕМ МЕСТО ПРЫЖКА
+                    }
                 }
                 if (jumpTimer > 0) jumpTimer--;
             } else {
@@ -131,13 +136,12 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
-            // --- НАСТОЯЩИЙ 3D BLOCK OVERLAY ---
+            // --- ОПТИМИЗИРОВАННЫЙ 3D BLOCK OVERLAY ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
                 Box box = new Box(pos);
                 
-                // 8 углов блока
                 Vec3d[] corners = {
                     new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
                     new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
@@ -154,23 +158,19 @@ public class CheatClient implements ClientModInitializer {
 
                 if (valid) {
                     int outlineColor = 0xFF000000 | (overlayColor & 0x00FFFFFF);
-                    // Рисуем нижнюю часть
-                    drawLine2D(drawContext, pts[0], pts[1], outlineColor);
-                    drawLine2D(drawContext, pts[1], pts[2], outlineColor);
-                    drawLine2D(drawContext, pts[2], pts[3], outlineColor);
-                    drawLine2D(drawContext, pts[3], pts[0], outlineColor);
-                    // Рисуем верхнюю часть
-                    drawLine2D(drawContext, pts[4], pts[5], outlineColor);
-                    drawLine2D(drawContext, pts[5], pts[6], outlineColor);
-                    drawLine2D(drawContext, pts[6], pts[7], outlineColor);
-                    drawLine2D(drawContext, pts[7], pts[4], outlineColor);
-                    // Рисуем вертикальные линии
+                    
+                    // Нижний квадрат
+                    drawContext.drawBorder((int)pts[0][0], (int)pts[0][1], (int)(pts[2][0] - pts[0][0]), (int)(pts[2][1] - pts[0][1]), outlineColor);
+                    // Верхний квадрат
+                    drawContext.drawBorder((int)pts[4][0], (int)pts[4][1], (int)(pts[6][0] - pts[4][0]), (int)(pts[6][1] - pts[4][1]), outlineColor);
+                    
+                    // 4 вертикальные линии
                     drawLine2D(drawContext, pts[0], pts[4], outlineColor);
                     drawLine2D(drawContext, pts[1], pts[5], outlineColor);
                     drawLine2D(drawContext, pts[2], pts[6], outlineColor);
                     drawLine2D(drawContext, pts[3], pts[7], outlineColor);
 
-                    // Легкая заливка (по 2D рамке) для красоты
+                    // Заливка
                     float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
                     for (float[] p : pts) {
                         minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
@@ -181,26 +181,26 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- ОПТИМИЗИРОВАННЫЙ JUMP CIRCLE (Кольцо) ---
-            if (jumpCircleEnabled && jumpTimer > 0 && client.player != null) {
-                Vec3d footPos = new Vec3d(client.player.getX(), client.player.getY() + 0.05, client.player.getZ());
+            // --- JUMP CIRCLE (Теперь остается на земле) ---
+            if (jumpCircleEnabled && jumpTimer > 0) {
+                // Берем сохраненную позицию прыжка
+                Vec3d footPos = new Vec3d(jumpStartPos.x, jumpStartPos.y + 0.05, jumpStartPos.z);
                 float[] screenPos = project2D(footPos, client);
 
                 if (screenPos != null) {
                     float progress = (20f - jumpTimer) / 20f;
-                    int radius = (int) (progress * 50); // Радиус до 50
+                    int radius = (int) (progress * 50); 
                     int alpha = (int) ((1.0f - progress) * 255);
 
                     int currentColor = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
                     
-                    // Рисуем только кольцо (толщиной 3 пикселя), это ОЧЕНЬ быстро
                     for (int i = 0; i < 3; i++) {
                         drawCircle(drawContext, (int) screenPos[0], (int) screenPos[1], radius - i, currentColor);
                     }
                 }
             }
 
-            // ... (ESP, TargetESP, Watermark, TargetHud остаются как были, они ниже)
+            // ... (ESP, TargetESP, Watermark, TargetHud остаются как были)
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
@@ -545,4 +545,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                               }
+                                                                                                                            }
