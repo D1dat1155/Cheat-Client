@@ -44,8 +44,15 @@ public class CheatClient implements ClientModInitializer {
 
     // GIGA HAT SETTINGS
     public static boolean gigaHatEnabled = true;
-    public static int gigaHatColor = 0x809B30FF; // По умолчанию фиолетовый
-    public static int gigaHatMode = 0; // 0 - Конус, 1 - Цилиндр
+    public static int gigaHatColor = 0x809B30FF;
+    public static int gigaHatMode = 0; 
+
+    // SWING ANIMATIONS
+    public static boolean swingAnimEnabled = true;
+    public static int swingAnimMode = 0; // 0 - Slash, 1 - Cross
+    public static int swingAnimColor = 0xFFFF0000; // Красный
+    public static int swingTimer = 0;
+    public static int maxSwingTimer = 10;
 
     // Block Overlay & Jump Circle
     public static boolean blockOverlayEnabled = true;
@@ -77,6 +84,7 @@ public class CheatClient implements ClientModInitializer {
     private static boolean prevKeyKillAura = false;
     private static boolean prevKeyScaffold = false;
     private static boolean prevKeyTotem = false;
+    private static boolean wasSwinging = false; // Для отслеживания взмаха
 
     // УВЕДОМЛЕНИЯ
     public static String notificationText = "";
@@ -117,6 +125,17 @@ public class CheatClient implements ClientModInitializer {
             }
             if (hitTicks > 0) hitTicks--;
 
+            // --- ЛОГИКА SWING ANIMATION ---
+            if (swingAnimEnabled && client.player != null) {
+                // Если игрок взмахивает рукой (удар)
+                if (client.player.handSwinging && !wasSwinging) {
+                    swingTimer = maxSwingTimer;
+                }
+                wasSwinging = client.player.handSwinging;
+                
+                if (swingTimer > 0) swingTimer--;
+            }
+
             if (jumpCircleEnabled && client.player != null) {
                 if (!client.player.isOnGround() && client.player.getVelocity().y > 0) {
                     if (jumpTimer <= 0) {
@@ -151,6 +170,7 @@ public class CheatClient implements ClientModInitializer {
                 targetEntity = livingEntity;
                 lastHitTime = System.currentTimeMillis();
                 hitTicks = 10;
+                if (swingAnimEnabled) swingTimer = maxSwingTimer; // Триггер при ударе
             }
             return net.minecraft.util.ActionResult.PASS;
         });
@@ -175,6 +195,33 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
+            // --- ОТРИСОВКА SWING ANIMATION ---
+            if (swingAnimEnabled && swingTimer > 0) {
+                float progress = 1.0f - ((float)swingTimer / maxSwingTimer); // От 0 до 1
+                int centerX = client.getWindow().getScaledWidth() / 2;
+                int centerY = client.getWindow().getScaledHeight() / 2;
+                int alpha = (int)((1.0f - progress) * 255);
+                int color = (alpha << 24) | (swingAnimColor & 0x00FFFFFF);
+
+                if (swingAnimMode == 0) { // SLASH (Дуга)
+                    int radius = (int)(progress * 60);
+                    // Рисуем дугу (разрез) от верхнего правого до нижнего левого угла
+                    for (int i = 45; i < 135; i += 5) {
+                        double angle = Math.toRadians(i);
+                        int px = centerX + (int)(Math.cos(angle) * radius);
+                        int py = centerY + (int)(Math.sin(angle) * radius);
+                        drawContext.fill(px, py, px + 3, py + 3, color); // Толщина линии
+                    }
+                } else if (swingAnimMode == 1) { // CROSS (Звезда/Взрыв)
+                    int size = (int)(progress * 40);
+                    // Рисуем крест
+                    drawLine2D(drawContext, new float[]{centerX - size, centerY}, new float[]{centerX + size, centerY}, color);
+                    drawLine2D(drawContext, new float[]{centerX, centerY - size}, new float[]{centerX, centerY + size}, color);
+                    drawLine2D(drawContext, new float[]{centerX - size/2, centerY - size/2}, new float[]{centerX + size/2, centerY + size/2}, color);
+                    drawLine2D(drawContext, new float[]{centerX - size/2, centerY + size/2}, new float[]{centerX + size/2, centerY - size/2}, color);
+                }
+            }
+
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
@@ -184,22 +231,20 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
             }
 
-            // --- ОПТИМИЗИРОВАННЫЙ GIGA HAT (КАРКАС) ---
+            // --- GIGA HAT ---
             if (gigaHatEnabled && client.player != null) {
                 Vec3d playerPos = client.player.getLerpedPos(tickDelta);
                 double headY = playerPos.y + client.player.getHeight() + 0.1;
-                int segments = 12; // Количество сторон
-                int rings = 6; // Количество горизонтальных колец
+                int segments = 12; 
+                int rings = 6; 
                 float bottomRadius = 0.45f;
                 float height = 0.6f;
 
                 for (int r = 0; r <= rings; r++) {
                     float progress = (float) r / rings;
-                    // Если режим 0 (Конус) - сужается кверху. Если 1 (Цилиндр) - прямой.
                     float currentRadius = gigaHatMode == 0 ? bottomRadius * (1.0f - progress) : bottomRadius;
                     double currentY = headY + (height * progress);
 
-                    // Рисуем горизонтальные кольца
                     float[] prevPoint = null;
                     for (int i = 0; i <= segments; i++) {
                         double angle = (i / (double) segments) * Math.PI * 2;
@@ -216,7 +261,6 @@ public class CheatClient implements ClientModInitializer {
                     }
                 }
                 
-                // Рисуем вертикальные линии (соединяем кольца)
                 for (int i = 0; i < segments; i++) {
                     double angle = (i / (double) segments) * Math.PI * 2;
                     float[] prevPoint = null;
@@ -284,7 +328,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- 3D JUMP CIRCLE ---
+            // --- JUMP CIRCLE ---
             if (jumpCircleEnabled && jumpTimer > 0) {
                 float progress = (20f - jumpTimer) / 20f;
                 float radius = 0.1f + (progress * 1.5f); 
@@ -404,9 +448,7 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // ... (остальные методы без изменений, они не трогались)
-    // handleBinds, updateAutoTotem, drawLine2D, updateScaffold, updateKillAura, findBestTarget, project2D, drawDiamond, drawLine, drawCircle
-    
+    // ... (остальные методы handleBinds, updateAutoTotem, drawLine2D, updateScaffold, updateKillAura, findBestTarget, project2D, drawDiamond, drawLine, drawCircle остаются такими же)
     private void handleBinds(MinecraftClient client) {
         if (bindKillAura > 0) {
             boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindKillAura);
@@ -636,4 +678,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-        }
+                }
