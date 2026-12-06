@@ -99,9 +99,6 @@ public class ConfigScreen extends Screen {
                     drawCard(context, "GigaHat", "Крутая шляпа", modX, modY + 135, CheatClient.gigaHatEnabled, mouseX, mouseY);
                     drawCard(context, "Jump Circle", "Круг при прыжке", modX, modY + 180, CheatClient.jumpCircleEnabled, mouseX, mouseY);
                     drawCard(context, "Block Overlay", "Обводка блока", modX, modY + 225, CheatClient.blockOverlayEnabled, mouseX, mouseY);
-                    
-                    // HUD Элементы (на второй странице визуала)
-                    if (mouseX >= modX + 300 && mouseX <= modX + 400) { /* Для прокрутки, но пока просто впихнем ниже */ }
                 }
             }
         } else if (currentTab == 1) {
@@ -267,12 +264,6 @@ public class ConfigScreen extends Screen {
                     if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 147 && mouseY <= modY + 159) { CheatClient.gigaHatEnabled = !CheatClient.gigaHatEnabled; return true; }
                     if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 192 && mouseY <= modY + 204) { CheatClient.jumpCircleEnabled = !CheatClient.jumpCircleEnabled; return true; }
                     if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 237 && mouseY <= modY + 249) { CheatClient.blockOverlayEnabled = !CheatClient.blockOverlayEnabled; return true; }
-                    
-                    // Тумблеры HUD
-                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 282 && mouseY <= modY + 294) { CheatClient.arrayListEnabled = !CheatClient.arrayListEnabled; return true; }
-                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 327 && mouseY <= modY + 339) { CheatClient.keybindsHudEnabled = !CheatClient.keybindsHudEnabled; return true; }
-                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 372 && mouseY <= modY + 384) { CheatClient.positionHudEnabled = !CheatClient.positionHudEnabled; return true; }
-                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 417 && mouseY <= modY + 429) { CheatClient.compassEnabled = !CheatClient.compassEnabled; return true; }
                 }
             }
         } else if (currentTab == 1) {
@@ -330,4 +321,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                                   }
+    }
