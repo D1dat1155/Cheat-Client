@@ -37,7 +37,14 @@ import java.util.Random;
 
 public class CheatClient implements ClientModInitializer {
     
+    // --- НАСТРОЙКИ HUD ---
     public static boolean watermarkEnabled = true;
+    public static boolean arrayListEnabled = true;
+    public static boolean keybindsHudEnabled = true;
+    public static boolean positionHudEnabled = true;
+    public static boolean compassEnabled = true;
+
+    // --- ОСТАЛЬНЫЕ МОДУЛИ ---
     public static boolean autosprintEnabled = false; 
     public static boolean scaffoldEnabled = false; 
     public static int scaffoldMode = 0;
@@ -99,8 +106,12 @@ public class CheatClient implements ClientModInitializer {
     public static int watermarkY = 10;
     public static int targetHudX = 10;
     public static int targetHudY = 60;
-    public static int activeModulesX = 10;
-    public static int activeModulesY = 120; 
+    public static int arrayListX = 10;
+    public static int arrayListY = 120;
+    public static int keybindsX = 10;
+    public static int keybindsY = 200;
+    public static int positionX = 10;
+    public static int positionY = 260;
 
     public static LivingEntity targetEntity = null;
     public static long lastHitTime = 0;
@@ -174,6 +185,7 @@ public class CheatClient implements ClientModInitializer {
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
 
+            // --- ТУМАН ---
             if (fogEnabled) {
                 int width = client.getWindow().getScaledWidth();
                 int height = client.getWindow().getScaledHeight();
@@ -184,6 +196,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- УВЕДОМЛЕНИЯ ---
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
@@ -193,6 +206,28 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
             }
 
+            // --- КОМПАС (СВЕРХУ) ---
+            if (compassEnabled) {
+                int cx = client.getWindow().getScaledWidth() / 2;
+                int cy = 10;
+                drawContext.fill(cx - 100, cy, cx + 100, cy + 14, 0x90000000);
+                drawContext.drawBorder(cx - 100, cy, 200, 14, 0xFF9B30FF);
+                
+                String[] dirs = {"Ю", "ЮЗ", "З", "СЗ", "С", "СВ", "В", "ЮВ"};
+                float[] angles = {0, 45, 90, 135, 180, 225, 270, 315};
+                float pYaw = MathHelper.wrapDegrees(client.player.getYaw());
+
+                for (int i = 0; i < dirs.length; i++) {
+                    float diff = MathHelper.wrapDegrees(angles[i] - pYaw);
+                    if (Math.abs(diff) < 90) {
+                        int x = cx + (int)(diff * 1.5f);
+                        drawContext.drawCenteredTextWithShadow(client.textRenderer, dirs[i], x, cy + 3, 0xFFFFFF);
+                    }
+                }
+                drawContext.fill(cx, cy, cx + 1, cy + 14, 0xFFFF0000); // Красная метка по центру
+            }
+
+            // --- ACTIVE MODULES (ARRAYLIST) ---
             List<String> activeModules = new ArrayList<>();
             if (killAuraEnabled) activeModules.add("KillAura");
             if (scaffoldEnabled) activeModules.add("Scaffold");
@@ -200,14 +235,52 @@ public class CheatClient implements ClientModInitializer {
             if (espEnabled) activeModules.add("ESP");
             if (targetEspEnabled) activeModules.add("TargetESP");
             if (playerOutlineEnabled) activeModules.add("Outline");
+            if (gigaHatEnabled) activeModules.add("GigaHat");
+            if (weatherEnabled) activeModules.add("Weather");
+            if (fogEnabled) activeModules.add("Fog");
 
-            int moduleY = activeModulesY;
-            drawContext.drawTextWithShadow(client.textRenderer, "Активно:", activeModulesX, moduleY - 12, 0xFF9B30FF);
-            for (String mod : activeModules) {
-                drawContext.drawTextWithShadow(client.textRenderer, "> " + mod, activeModulesX, moduleY, 0xFFFFFF);
-                moduleY += 10;
+            if (arrayListEnabled) {
+                int ay = arrayListY;
+                drawContext.fill(arrayListX, ay - 12, arrayListX + 80, ay - 2, 0xFF9B30FF);
+                drawContext.drawTextWithShadow(client.textRenderer, "Active", arrayListX + 5, ay - 10, 0xFFFFFF);
+                for (String mod : activeModules) {
+                    int w = client.textRenderer.getWidth(mod) + 10;
+                    drawContext.fill(arrayListX, ay, arrayListX + w, ay + 10, 0x90000000);
+                    drawContext.fill(arrayListX, ay, arrayListX + 2, ay + 10, 0xFF9B30FF);
+                    drawContext.drawTextWithShadow(client.textRenderer, "• " + mod, arrayListX + 4, ay, 0xFFFFFF);
+                    ay += 10;
+                }
             }
 
+            // --- KEYBINDS HUD ---
+            if (keybindsHudEnabled) {
+                List<String> bindsList = new ArrayList<>();
+                if (bindKillAura != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("KillAura: " + InputUtil.fromKeyCode(bindKillAura, 0).getLocalizedText().getString());
+                if (bindScaffold != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("Scaffold: " + InputUtil.fromKeyCode(bindScaffold, 0).getLocalizedText().getString());
+                if (bindAutoTotem != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("AutoTotem: " + InputUtil.fromKeyCode(bindAutoTotem, 0).getLocalizedText().getString());
+
+                if (!bindsList.isEmpty()) {
+                    int ky = keybindsY;
+                    drawContext.fill(keybindsX, ky - 12, keybindsX + 80, ky - 2, 0xFF9B30FF);
+                    drawContext.drawTextWithShadow(client.textRenderer, "Keybinds", keybindsX + 5, ky - 10, 0xFFFFFF);
+                    for (String bind : bindsList) {
+                        int w = client.textRenderer.getWidth(bind) + 10;
+                        drawContext.fill(keybindsX, ky, keybindsX + w, ky + 10, 0x90000000);
+                        drawContext.drawTextWithShadow(client.textRenderer, bind, keybindsX + 4, ky, 0xFFFFFF);
+                        ky += 10;
+                    }
+                }
+            }
+
+            // --- POSITION HUD ---
+            if (positionHudEnabled) {
+                String posText = String.format("%.0f / %.0f / %.0f", client.player.getX(), client.player.getY(), client.player.getZ());
+                drawContext.fill(positionX, positionY - 2, positionX + 70, positionY + 20, 0x90000000);
+                drawContext.drawTextWithShadow(client.textRenderer, "Position", positionX + 4, positionY, 0xAAAAAA);
+                drawContext.drawTextWithShadow(client.textRenderer, posText, positionX + 4, positionY + 10, 0xFFFFFF);
+            }
+
+            // --- GIGA HAT ---
             if (gigaHatEnabled && client.player != null) {
                 Vec3d playerPos = client.player.getLerpedPos(tickDelta);
                 double headY = playerPos.y + client.player.getHeight() + 0.1;
@@ -243,6 +316,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- ESP ---
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
@@ -291,6 +365,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- TARGET ESP ---
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -352,6 +427,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- BLOCK OVERLAY ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
@@ -385,6 +461,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- JUMP CIRCLE ---
             if (jumpCircleEnabled && jumpTimer > 0) {
                 float progress = (20f - jumpTimer) / 20f;
                 float radius = 0.1f + (progress * 1.5f); 
@@ -401,6 +478,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- WATERMARK ---
             if (watermarkEnabled) {
                 String t1 = "D1dat Client"; String t2 = "| " + client.getCurrentFps() + " FPS";
                 int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
@@ -410,6 +488,7 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, t2, watermarkX + 6 + client.textRenderer.getWidth(t1) + 4, watermarkY + 3, 0xFFFFFF);
             }
 
+            // --- TARGET HUD ---
             if (targetHudEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -630,4 +709,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                }
+    }
