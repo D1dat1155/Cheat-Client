@@ -40,14 +40,13 @@ public class CheatClient implements ClientModInitializer {
     public static boolean targetEspEnabled = true;
     public static int targetEspMode = 0; 
 
-    // --- НОВЫЕ МОДУЛИ ---
     public static boolean blockOverlayEnabled = true;
-    public static int overlayColor = 0xFFFF9B30; // Оранжевый по умолчанию
-    public static int overlayAlpha = 80; // Прозрачность заливки (0-255)
+    public static int overlayColor = 0xFFFF9B30;
+    public static int overlayAlpha = 80;
 
     public static boolean jumpCircleEnabled = true;
-    public static int jumpCircleColor = 0xFF9B30FF; // Фиолетовый
-    public static int jumpTimer = 0; // Таймер анимации прыжка
+    public static int jumpCircleColor = 0xFF9B30FF;
+    public static int jumpTimer = 0; 
 
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f; 
@@ -85,11 +84,9 @@ public class CheatClient implements ClientModInitializer {
             }
             if (hitTicks > 0) hitTicks--;
 
-            // Логика Jump Circle
             if (jumpCircleEnabled && client.player != null) {
-                // Если игрок в воздухе и летит вверх
                 if (!client.player.isOnGround() && client.player.getVelocity().y > 0) {
-                    if (jumpTimer <= 0) jumpTimer = 20; // Запускаем анимацию на 20 тиков
+                    if (jumpTimer <= 0) jumpTimer = 20; 
                 }
                 if (jumpTimer > 0) jumpTimer--;
             } else {
@@ -115,7 +112,6 @@ public class CheatClient implements ClientModInitializer {
         });
 
         ClientSendMessageEvents.ALLOW_CHAT.register((message) -> {
-            // ... (Команды чата оставим как были)
             if (message.startsWith(".wm ")) {
                 String[] p = message.split(" ");
                 if (p.length == 3) try { watermarkX = Integer.parseInt(p[1]); watermarkY = Integer.parseInt(p[2]); } catch (Exception ignored) {}
@@ -124,11 +120,6 @@ public class CheatClient implements ClientModInitializer {
             if (message.startsWith(".thud ")) {
                 String[] p = message.split(" ");
                 if (p.length == 3) try { targetHudX = Integer.parseInt(p[1]); targetHudY = Integer.parseInt(p[2]); } catch (Exception ignored) {}
-                return false;
-            }
-            if (message.startsWith(".esp ")) {
-                String[] p = message.split(" ");
-                if (p.length == 2) try { int m = Integer.parseInt(p[1]); if (m >= 0 && m <= 3) espMode = m; } catch (Exception ignored) {}
                 return false;
             }
             return true;
@@ -140,59 +131,76 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
-            // --- BLOCK OVERLAY ---
+            // --- НАСТОЯЩИЙ 3D BLOCK OVERLAY ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
                 Box box = new Box(pos);
-
-                float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE;
-                float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-                boolean valid = true;
-
+                
+                // 8 углов блока
                 Vec3d[] corners = {
                     new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
                     new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
                     new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
                     new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
                 };
-
-                for (Vec3d corner : corners) {
-                    float[] p = project2D(corner, client);
-                    if (p == null) { valid = false; break; }
-                    minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
-                    maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
+                
+                float[][] pts = new float[8][];
+                boolean valid = true;
+                for (int i = 0; i < 8; i++) {
+                    pts[i] = project2D(corners[i], client);
+                    if (pts[i] == null) { valid = false; break; }
                 }
 
                 if (valid) {
-                    // Рисуем заливку (с настройкой прозрачности)
+                    int outlineColor = 0xFF000000 | (overlayColor & 0x00FFFFFF);
+                    // Рисуем нижнюю часть
+                    drawLine2D(drawContext, pts[0], pts[1], outlineColor);
+                    drawLine2D(drawContext, pts[1], pts[2], outlineColor);
+                    drawLine2D(drawContext, pts[2], pts[3], outlineColor);
+                    drawLine2D(drawContext, pts[3], pts[0], outlineColor);
+                    // Рисуем верхнюю часть
+                    drawLine2D(drawContext, pts[4], pts[5], outlineColor);
+                    drawLine2D(drawContext, pts[5], pts[6], outlineColor);
+                    drawLine2D(drawContext, pts[6], pts[7], outlineColor);
+                    drawLine2D(drawContext, pts[7], pts[4], outlineColor);
+                    // Рисуем вертикальные линии
+                    drawLine2D(drawContext, pts[0], pts[4], outlineColor);
+                    drawLine2D(drawContext, pts[1], pts[5], outlineColor);
+                    drawLine2D(drawContext, pts[2], pts[6], outlineColor);
+                    drawLine2D(drawContext, pts[3], pts[7], outlineColor);
+
+                    // Легкая заливка (по 2D рамке) для красоты
+                    float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+                    for (float[] p : pts) {
+                        minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
+                        maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
+                    }
                     int fillColor = (overlayAlpha << 24) | (overlayColor & 0x00FFFFFF);
                     drawContext.fill((int)minX, (int)minY, (int)maxX, (int)maxY, fillColor);
-                    // Рисуем контур
-                    drawContext.drawBorder((int)minX, (int)minY, (int)(maxX - minX), (int)(maxY - minY), overlayColor);
                 }
             }
 
-            // --- JUMP CIRCLE ---
+            // --- ОПТИМИЗИРОВАННЫЙ JUMP CIRCLE (Кольцо) ---
             if (jumpCircleEnabled && jumpTimer > 0 && client.player != null) {
-                // Позиция под ногами
                 Vec3d footPos = new Vec3d(client.player.getX(), client.player.getY() + 0.05, client.player.getZ());
                 float[] screenPos = project2D(footPos, client);
 
                 if (screenPos != null) {
-                    float progress = (20f - jumpTimer) / 20f; // От 0 до 1
-                    int radius = (int) (progress * 60); // Радиус растет до 60
-                    int alpha = (int) ((1.0f - progress) * 255); // Прозрачность падает
+                    float progress = (20f - jumpTimer) / 20f;
+                    int radius = (int) (progress * 50); // Радиус до 50
+                    int alpha = (int) ((1.0f - progress) * 255);
 
                     int currentColor = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
                     
-                    // Рисуем "карточку" (заполненный круг с обводкой)
-                    drawFilledCircle(drawContext, (int) screenPos[0], (int) screenPos[1], radius, currentColor);
-                    drawCircle(drawContext, (int) screenPos[0], (int) screenPos[1], radius, (255 << 24) | (jumpCircleColor & 0x00FFFFFF));
+                    // Рисуем только кольцо (толщиной 3 пикселя), это ОЧЕНЬ быстро
+                    for (int i = 0; i < 3; i++) {
+                        drawCircle(drawContext, (int) screenPos[0], (int) screenPos[1], radius - i, currentColor);
+                    }
                 }
             }
 
-            // --- ESP И ОСТАЛЬНОЕ ---
+            // ... (ESP, TargetESP, Watermark, TargetHud остаются как были, они ниже)
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
@@ -247,7 +255,6 @@ public class CheatClient implements ClientModInitializer {
             }
 
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
-                // ... (логика Target ESP)
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
                     Vec3d lerpedPos = targetEntity.getLerpedPos(tickDelta);
@@ -288,7 +295,6 @@ public class CheatClient implements ClientModInitializer {
             }
 
             if (watermarkEnabled) {
-                // ... (водяной знак)
                 String t1 = "D1dat Client";
                 String t2 = "| " + client.getCurrentFps() + " FPS";
                 int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
@@ -299,7 +305,6 @@ public class CheatClient implements ClientModInitializer {
             }
 
             if (targetHudEnabled && targetEntity != null && targetEntity.isAlive()) {
-                // ... (Target HUD)
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
                     float alpha = 1.0f - (timeSince / 5000.0f);
@@ -330,21 +335,21 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // ... (Остальные методы updateScaffold, updateKillAura, findBestTarget, project2D, drawDiamond, drawLine, drawCircle остаются без изменений, как в прошлом сообщении).
-    // ДОБАВЛЯЕМ ТОЛЬКО МЕТОД ДЛЯ ЗАЛИВКИ КРУГА:
-    
-    private void drawFilledCircle(net.minecraft.client.gui.DrawContext context, int cx, int cy, int r, int color) {
-        if (r <= 0) return;
-        for (int y = -r; y <= r; y++) {
-            for (int x = -r; x <= r; x++) {
-                if (x * x + y * y <= r * r) {
-                    context.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, color);
-                }
-            }
+    private void drawLine2D(net.minecraft.client.gui.DrawContext context, float[] p1, float[] p2, int color) {
+        int x1 = (int) p1[0], y1 = (int) p1[1], x2 = (int) p2[0], y2 = (int) p2[1];
+        int dx = Math.abs(x2 - x1); int dy = Math.abs(y2 - y1);
+        int sx = x1 < x2 ? 1 : -1; int sy = y1 < y2 ? 1 : -1;
+        int err = dx - dy;
+        while (true) {
+            context.fill(x1, y1, x1 + 1, y1 + 1, color);
+            if (x1 == x2 && y1 == y2) break;
+            int e2 = 2 * err;
+            if (e2 > -dy) { err -= dy; x1 += sx; }
+            if (e2 < dx) { err += dx; y1 += sy; }
         }
     }
 
-    // ... (метод updateScaffold)
+    // ... (Остальные методы updateScaffold, updateKillAura, findBestTarget, project2D, drawDiamond, drawLine, drawCircle остаются без изменений)
     private void updateScaffold(MinecraftClient client) {
         long currentTime = System.currentTimeMillis();
         if (currentTime - lastScaffoldPlace < 80) return; 
@@ -419,7 +424,6 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // ... (метод updateKillAura)
     private void updateKillAura(MinecraftClient client) {
         killAuraTarget = findBestTarget(client);
 
@@ -526,6 +530,7 @@ public class CheatClient implements ClientModInitializer {
     }
 
     private void drawCircle(net.minecraft.client.gui.DrawContext context, int cx, int cy, int r, int color) {
+        if (r <= 0) return;
         int x = r, y = 0, err = 1 - r;
         while (x >= y) {
             context.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, color);
@@ -540,4 +545,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                                        }
+                               }
