@@ -2,18 +2,21 @@ package com.cheat;
 
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
+import org.lwjgl.glfw.GLFW;
 
 public class ConfigScreen extends Screen {
 
-    private int currentCategory = 0; 
+    private int currentCategory = 1; // Открываем на Movement
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
     private boolean isKillAuraSettingsOpen = false;
     private boolean isScaffoldSettingsOpen = false;
-    private boolean isOverlaySettingsOpen = false;
-    private boolean isJumpCircleSettingsOpen = false;
+    private boolean isTotemSettingsOpen = false;
     
+    // Для биндов
+    private int waitingForBind = -1; // 0 - KillAura, 1 - Scaffold, 2 - Totem
     private boolean isDraggingTargetHud = false;
     private double dragOffsetX = 0;
     private double dragOffsetY = 0;
@@ -57,8 +60,7 @@ public class ConfigScreen extends Screen {
         String title = "Settings";
         if (isKillAuraSettingsOpen) title = "KillAura Settings";
         else if (isScaffoldSettingsOpen) title = "Scaffold Settings";
-        else if (isOverlaySettingsOpen) title = "Block Overlay Settings";
-        else if (isJumpCircleSettingsOpen) title = "Jump Circle Settings";
+        else if (isTotemSettingsOpen) title = "AutoTotem Settings";
         else title = categories[currentCategory] + " Settings";
         
         context.drawTextWithShadow(this.textRenderer, title, x + 110, y + 10, 0xFFFFFF);
@@ -70,34 +72,34 @@ public class ConfigScreen extends Screen {
         } else if (isScaffoldSettingsOpen) {
             drawModeButton(context, "Режим: ", CheatClient.scaffoldMode, x + 120, y + 40, mouseX, mouseY, 2);
             drawBackButton(context, x + 120, y + 110, mouseX, mouseY);
-        } else if (isOverlaySettingsOpen) {
-            drawColorButton(context, "Red", ((CheatClient.overlayColor >> 16) & 0xFF), x + 120, y + 30, mouseX, mouseY);
-            drawColorButton(context, "Green", ((CheatClient.overlayColor >> 8) & 0xFF), x + 120, y + 55, mouseX, mouseY);
-            drawColorButton(context, "Blue", (CheatClient.overlayColor & 0xFF), x + 120, y + 80, mouseX, mouseY);
-            drawColorButton(context, "Alpha", CheatClient.overlayAlpha, x + 120, y + 105, mouseX, mouseY);
-            drawBackButton(context, x + 120, y + 140, mouseX, mouseY);
-        } else if (isJumpCircleSettingsOpen) {
-            drawColorButton(context, "Red", ((CheatClient.jumpCircleColor >> 16) & 0xFF), x + 120, y + 30, mouseX, mouseY);
-            drawColorButton(context, "Green", ((CheatClient.jumpCircleColor >> 8) & 0xFF), x + 120, y + 55, mouseX, mouseY);
-            drawColorButton(context, "Blue", (CheatClient.jumpCircleColor & 0xFF), x + 120, y + 80, mouseX, mouseY);
-            drawBackButton(context, x + 120, y + 110, mouseX, mouseY);
+        } else if (isTotemSettingsOpen) {
+            drawSetting(context, "Health", CheatClient.autoTotemHealth + "", x + 120, y + 40, mouseX, mouseY);
+            drawBackButton(context, x + 120, y + 80, mouseX, mouseY);
         } else {
-            if (currentCategory == 0) { 
-                drawToggle(context, "Watermark", x + 120, y + 40, x + 310, y + 38, CheatClient.watermarkEnabled, mouseX, mouseY);
-                drawToggle(context, "Target HUD", x + 120, y + 60, x + 310, y + 58, CheatClient.targetHudEnabled, mouseX, mouseY);
-                drawToggle(context, "Block Overlay", x + 120, y + 80, x + 310, y + 78, CheatClient.blockOverlayEnabled, mouseX, mouseY);
-                drawToggle(context, "Jump Circle", x + 120, y + 100, x + 310, y + 98, CheatClient.jumpCircleEnabled, mouseX, mouseY);
+            if (currentCategory == 1) { // Movement
+                drawToggle(context, "Autosprint", x + 120, y + 30, x + 310, y + 28, CheatClient.autosprintEnabled, mouseX, mouseY);
+                drawToggle(context, "Scaffold", x + 120, y + 50, x + 310, y + 48, CheatClient.scaffoldEnabled, mouseX, mouseY);
+                drawSmallBtn(context, "Настройки", x + 120, y + 75, mouseX, mouseY);
+                drawBindBtn(context, "Бинд", CheatClient.bindScaffold, x + 220, y + 75, mouseX, mouseY, 1);
 
-                drawSmallBtn(context, "1. Overlay", x + 120, y + 125, mouseX, mouseY);
-                drawSmallBtn(context, "2. JumpCircle", x + 220, y + 125, mouseX, mouseY);
-            } else if (currentCategory == 1) { 
-                drawToggle(context, "Autosprint", x + 120, y + 40, x + 310, y + 38, CheatClient.autosprintEnabled, mouseX, mouseY);
-                drawToggle(context, "Scaffold", x + 120, y + 60, x + 310, y + 58, CheatClient.scaffoldEnabled, mouseX, mouseY);
-                drawSmallBtn(context, "2. Scaffold Settings", x + 120, y + 90, mouseX, mouseY);
-            } else if (currentCategory == 2) { 
-                drawSmallBtn(context, "1. KillAura Settings", x + 120, y + 40, mouseX, mouseY);
-                drawToggle(context, "KillAura", x + 120, y + 80, x + 310, y + 78, CheatClient.killAuraEnabled, mouseX, mouseY);
-            } else if (currentCategory == 7) { 
+            } else if (currentCategory == 2) { // Combat
+                drawToggle(context, "KillAura", x + 120, y + 30, x + 310, y + 28, CheatClient.killAuraEnabled, mouseX, mouseY);
+                drawSmallBtn(context, "Настройки", x + 120, y + 55, mouseX, mouseY);
+                drawBindBtn(context, "Бинд", CheatClient.bindKillAura, x + 220, y + 55, mouseX, mouseY, 0);
+
+                drawToggle(context, "AutoTotem", x + 120, y + 90, x + 310, y + 88, CheatClient.autoTotemEnabled, mouseX, mouseY);
+                drawSmallBtn(context, "Настройки", x + 120, y + 115, mouseX, mouseY);
+                drawBindBtn(context, "Бинд", CheatClient.bindAutoTotem, x + 220, y + 115, mouseX, mouseY, 2);
+                
+            } else if (currentCategory == 0) { // Render
+                drawToggle(context, "Watermark", x + 120, y + 30, x + 310, y + 28, CheatClient.watermarkEnabled, mouseX, mouseY);
+                drawToggle(context, "Target HUD", x + 120, y + 50, x + 310, y + 48, CheatClient.targetHudEnabled, mouseX, mouseY);
+                drawToggle(context, "Block Overlay", x + 120, y + 70, x + 310, y + 68, CheatClient.blockOverlayEnabled, mouseX, mouseY);
+                drawToggle(context, "Jump Circle", x + 120, y + 90, x + 310, y + 88, CheatClient.jumpCircleEnabled, mouseX, mouseY);
+
+                drawSmallBtn(context, "1. Overlay", x + 120, y + 115, mouseX, mouseY);
+                drawSmallBtn(context, "2. JumpCircle", x + 220, y + 115, mouseX, mouseY);
+            } else if (currentCategory == 7) { // ESP
                 drawToggle(context, "Entity ESP", x + 120, y + 30, x + 310, y + 28, CheatClient.espEnabled, mouseX, mouseY);
                 drawModeButton(context, "ESP Mode: ", CheatClient.espMode, x + 120, y + 50, mouseX, mouseY, 0);
                 drawToggle(context, "Target ESP", x + 120, y + 100, x + 310, y + 98, CheatClient.targetEspEnabled, mouseX, mouseY);
@@ -107,13 +109,10 @@ public class ConfigScreen extends Screen {
 
         context.drawTextWithShadow(this.textRenderer, "Нажми R чтобы закрыть", x + 110, y + height - 20, 0x888888);
 
-        if (CheatClient.targetHudEnabled) {
-            int tw = 120; int th = 40;
-            context.fill(CheatClient.targetHudX + 2, CheatClient.targetHudY, CheatClient.targetHudX + tw - 2, CheatClient.targetHudY + th, 0x90151515);
-            context.fill(CheatClient.targetHudX, CheatClient.targetHudY + 2, CheatClient.targetHudX + tw, CheatClient.targetHudY + th - 2, 0x90151515);
-            context.drawBorder(CheatClient.targetHudX, CheatClient.targetHudY, tw, th, 0xFF9B30FF);
-            context.fill(CheatClient.targetHudX + 5, CheatClient.targetHudY + 5, CheatClient.targetHudX + 35, CheatClient.targetHudY + 35, 0xFFAAAAAA);
-            context.drawTextWithShadow(this.textRenderer, "Target Dummy", CheatClient.targetHudX + 40, CheatClient.targetHudY + 6, 0xFFFFFF);
+        if (waitingForBind != -1) {
+            context.fill(0, 0, this.width, this.height, 0xAA000000);
+            context.drawCenteredTextWithShadow(this.textRenderer, "Нажми любую клавишу для бинда...", this.width / 2, this.height / 2 - 10, 0xFFFFFF);
+            context.drawCenteredTextWithShadow(this.textRenderer, "ESC - отмена", this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         }
     }
 
@@ -131,21 +130,18 @@ public class ConfigScreen extends Screen {
         context.fill(x, y, x + 90, y + 20, hover ? 0xFF9B30FF : 0xFF333333);
         context.drawTextWithShadow(this.textRenderer, text, x + 5, y + 6, 0xFFFFFF);
     }
+    
+    private void drawBindBtn(DrawContext context, String text, int bindKey, int x, int y, int mouseX, int mouseY, int id) {
+        String keyName = bindKey == GLFW.GLFW_KEY_UNKNOWN ? "None" : InputUtil.fromKeyCode(bindKey, 0).getLocalizedText().getString();
+        boolean hover = mouseX >= x && mouseX <= x + 90 && mouseY >= y && mouseY <= y + 20;
+        context.fill(x, y, x + 90, y + 20, hover ? 0xFF9B30FF : 0xFF333333);
+        context.drawTextWithShadow(this.textRenderer, text + ": " + keyName, x + 5, y + 6, 0xFFFFFF);
+    }
 
     private void drawBackButton(DrawContext context, int x, int y, int mouseX, int mouseY) {
         boolean backHover = mouseX >= x && mouseX <= x + 100 && mouseY >= y && mouseY <= y + 20;
         context.fill(x, y, x + 100, y + 20, backHover ? 0xFF9B30FF : 0xFF333333);
         context.drawTextWithShadow(this.textRenderer, "Назад", x + 35, y + 6, 0xFFFFFF);
-    }
-
-    private void drawColorButton(DrawContext context, String name, int value, int x, int y, int mouseX, int mouseY) {
-        context.drawTextWithShadow(this.textRenderer, name + ": " + value, x, y + 5, 0xFFFFFF);
-        boolean minusHover = mouseX >= x + 80 && mouseX <= x + 100 && mouseY >= y && mouseY <= y + 20;
-        context.fill(x + 80, y, x + 100, y + 20, minusHover ? 0xFF9B30FF : 0xFF333333);
-        context.drawTextWithShadow(this.textRenderer, "-", x + 87, y + 6, 0xFFFFFF);
-        boolean plusHover = mouseX >= x + 110 && mouseX <= x + 130 && mouseY >= y && mouseY <= y + 20;
-        context.fill(x + 110, y, x + 130, y + 20, plusHover ? 0xFF9B30FF : 0xFF333333);
-        context.drawTextWithShadow(this.textRenderer, "+", x + 117, y + 6, 0xFFFFFF);
     }
 
     private void drawModeButton(DrawContext context, String prefix, int currentMode, int btnX, int btnY, int mouseX, int mouseY, int type) {
@@ -174,6 +170,8 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (waitingForBind != -1) return true; // Ждем нажатия клавиши, клики игнорируем
+
         int x = (this.width - 400) / 2;
         int y = (this.height - 250) / 2;
 
@@ -181,12 +179,11 @@ public class ConfigScreen extends Screen {
             int catY = y + 25 + (i * 16);
             if (mouseX >= x && mouseX <= x + 100 && mouseY >= catY && mouseY <= catY + 16) {
                 currentCategory = i; 
-                isKillAuraSettingsOpen = false; isScaffoldSettingsOpen = false; isOverlaySettingsOpen = false; isJumpCircleSettingsOpen = false;
+                isKillAuraSettingsOpen = false; isScaffoldSettingsOpen = false; isTotemSettingsOpen = false;
                 return true;
             }
         }
 
-        // --- ИСПРАВЛЕННЫЕ КООРДИНАТЫ КЛИКОВ ---
         if (isKillAuraSettingsOpen) {
             if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 110 && mouseY <= y + 130) { isKillAuraSettingsOpen = false; return true; }
             if (mouseX >= x + 200 && mouseX <= x + 220 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.killAuraRange = Math.max(1.0f, CheatClient.killAuraRange - 0.5f); return true; }
@@ -196,53 +193,39 @@ public class ConfigScreen extends Screen {
         } else if (isScaffoldSettingsOpen) {
             if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 110 && mouseY <= y + 130) { isScaffoldSettingsOpen = false; return true; }
             if (mouseX >= x + 120 && mouseX <= x + 270 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.scaffoldMode = (CheatClient.scaffoldMode + 1) % 3; return true; }
-        } else if (isOverlaySettingsOpen) {
-            if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 140 && mouseY <= y + 160) { isOverlaySettingsOpen = false; return true; }
-            
-            if (mouseX >= x + 200 && mouseX <= x + 220) {
-                if (mouseY >= y + 30 && mouseY <= y + 50) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFF00FFFF) | (Math.max(0, ((CheatClient.overlayColor >> 16) & 0xFF) - 10) << 16); return true; }
-                if (mouseY >= y + 55 && mouseY <= y + 75) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFFFF00FF) | (Math.max(0, ((CheatClient.overlayColor >> 8) & 0xFF) - 10) << 8); return true; }
-                if (mouseY >= y + 80 && mouseY <= y + 100) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFFFFFF00) | Math.max(0, (CheatClient.overlayColor & 0xFF) - 10); return true; }
-                if (mouseY >= y + 105 && mouseY <= y + 125) { CheatClient.overlayAlpha = Math.max(0, CheatClient.overlayAlpha - 10); return true; }
-            }
-            if (mouseX >= x + 230 && mouseX <= x + 250) {
-                if (mouseY >= y + 30 && mouseY <= y + 50) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFF00FFFF) | (Math.min(255, ((CheatClient.overlayColor >> 16) & 0xFF) + 10) << 16); return true; }
-                if (mouseY >= y + 55 && mouseY <= y + 75) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFFFF00FF) | (Math.min(255, ((CheatClient.overlayColor >> 8) & 0xFF) + 10) << 8); return true; }
-                if (mouseY >= y + 80 && mouseY <= y + 100) { CheatClient.overlayColor = (CheatClient.overlayColor & 0xFFFFFF00) | Math.min(255, (CheatClient.overlayColor & 0xFF) + 10); return true; }
-                if (mouseY >= y + 105 && mouseY <= y + 125) { CheatClient.overlayAlpha = Math.min(255, CheatClient.overlayAlpha + 10); return true; }
-            }
-        } else if (isJumpCircleSettingsOpen) {
-            if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 110 && mouseY <= y + 130) { isJumpCircleSettingsOpen = false; return true; }
-            
-            if (mouseX >= x + 200 && mouseX <= x + 220) {
-                if (mouseY >= y + 30 && mouseY <= y + 50) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFF00FFFF) | (Math.max(0, ((CheatClient.jumpCircleColor >> 16) & 0xFF) - 10) << 16); return true; }
-                if (mouseY >= y + 55 && mouseY <= y + 75) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFFFF00FF) | (Math.max(0, ((CheatClient.jumpCircleColor >> 8) & 0xFF) - 10) << 8); return true; }
-                if (mouseY >= y + 80 && mouseY <= y + 100) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFFFFFF00) | Math.max(0, (CheatClient.jumpCircleColor & 0xFF) - 10); return true; }
-            }
-            if (mouseX >= x + 230 && mouseX <= x + 250) {
-                if (mouseY >= y + 30 && mouseY <= y + 50) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFF00FFFF) | (Math.min(255, ((CheatClient.jumpCircleColor >> 16) & 0xFF) + 10) << 16); return true; }
-                if (mouseY >= y + 55 && mouseY <= y + 75) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFFFF00FF) | (Math.min(255, ((CheatClient.jumpCircleColor >> 8) & 0xFF) + 10) << 8); return true; }
-                if (mouseY >= y + 80 && mouseY <= y + 100) { CheatClient.jumpCircleColor = (CheatClient.jumpCircleColor & 0xFFFFFF00) | Math.min(255, (CheatClient.jumpCircleColor & 0xFF) + 10); return true; }
-            }
+        } else if (isTotemSettingsOpen) {
+            if (mouseX >= x + 120 && mouseX <= x + 220 && mouseY >= y + 80 && mouseY <= y + 100) { isTotemSettingsOpen = false; return true; }
+            if (mouseX >= x + 200 && mouseX <= x + 220 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.autoTotemHealth = Math.max(1.0f, CheatClient.autoTotemHealth - 1.0f); return true; }
+            if (mouseX >= x + 230 && mouseX <= x + 250 && mouseY >= y + 40 && mouseY <= y + 60) { CheatClient.autoTotemHealth = Math.min(20.0f, CheatClient.autoTotemHealth + 1.0f); return true; }
         } else {
             int toggleX = x + 310;
             if (mouseX >= toggleX && mouseX <= toggleX + 40) {
-                if (currentCategory == 0 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled; return true; }
-                if (currentCategory == 0 && mouseY >= y + 58 && mouseY <= y + 72) { CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled; return true; }
-                if (currentCategory == 0 && mouseY >= y + 78 && mouseY <= y + 92) { CheatClient.blockOverlayEnabled = !CheatClient.blockOverlayEnabled; return true; }
-                if (currentCategory == 0 && mouseY >= y + 98 && mouseY <= y + 112) { CheatClient.jumpCircleEnabled = !CheatClient.jumpCircleEnabled; return true; }
-                if (currentCategory == 1 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled; return true; }
-                if (currentCategory == 1 && mouseY >= y + 58 && mouseY <= y + 72) { CheatClient.scaffoldEnabled = !CheatClient.scaffoldEnabled; return true; }
-                if (currentCategory == 7 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.espEnabled = !CheatClient.espEnabled; return true; }
-                if (currentCategory == 7 && mouseY >= y + 98 && mouseY <= y + 112) { CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled; return true; }
+                if (currentCategory == 0 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled; CheatClient.sendNotification("Watermark: " + (CheatClient.watermarkEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                if (currentCategory == 0 && mouseY >= y + 48 && mouseY <= y + 62) { CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled; CheatClient.sendNotification("TargetHUD: " + (CheatClient.targetHudEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                if (currentCategory == 0 && mouseY >= y + 68 && mouseY <= y + 82) { CheatClient.blockOverlayEnabled = !CheatClient.blockOverlayEnabled; CheatClient.sendNotification("BlockOverlay: " + (CheatClient.blockOverlayEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                if (currentCategory == 0 && mouseY >= y + 88 && mouseY <= y + 102) { CheatClient.jumpCircleEnabled = !CheatClient.jumpCircleEnabled; CheatClient.sendNotification("JumpCircle: " + (CheatClient.jumpCircleEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                
+                if (currentCategory == 1 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled; CheatClient.sendNotification("Autosprint: " + (CheatClient.autosprintEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                if (currentCategory == 1 && mouseY >= y + 48 && mouseY <= y + 62) { CheatClient.scaffoldEnabled = !CheatClient.scaffoldEnabled; CheatClient.sendNotification("Scaffold: " + (CheatClient.scaffoldEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                
+                if (currentCategory == 2 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled; CheatClient.sendNotification("KillAura: " + (CheatClient.killAuraEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                if (currentCategory == 2 && mouseY >= y + 88 && mouseY <= y + 102) { CheatClient.autoTotemEnabled = !CheatClient.autoTotemEnabled; CheatClient.sendNotification("AutoTotem: " + (CheatClient.autoTotemEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                
+                if (currentCategory == 7 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.espEnabled = !CheatClient.espEnabled; CheatClient.sendNotification("ESP: " + (CheatClient.espEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
+                if (currentCategory == 7 && mouseY >= y + 98 && mouseY <= y + 112) { CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled; CheatClient.sendNotification("TargetESP: " + (CheatClient.targetEspEnabled ? "ВКЛ" : "ВЫКЛ")); return true; }
             }
-            if (currentCategory == 0) {
-                if (mouseX >= x + 120 && mouseX <= x + 210 && mouseY >= y + 125 && mouseY <= y + 145) { isOverlaySettingsOpen = true; return true; }
-                if (mouseX >= x + 220 && mouseX <= x + 310 && mouseY >= y + 125 && mouseY <= y + 145) { isJumpCircleSettingsOpen = true; return true; }
+            
+            if (currentCategory == 1) {
+                if (mouseX >= x + 120 && mouseX <= x + 210 && mouseY >= y + 75 && mouseY <= y + 95) { isScaffoldSettingsOpen = true; return true; }
+                if (mouseX >= x + 220 && mouseX <= x + 310 && mouseY >= y + 75 && mouseY <= y + 95) { waitingForBind = 1; return true; }
             }
-            if (currentCategory == 1 && mouseX >= x + 120 && mouseX <= x + 210 && mouseY >= y + 90 && mouseY <= y + 110) { isScaffoldSettingsOpen = true; return true; }
-            if (currentCategory == 2 && mouseX >= x + 120 && mouseX <= x + 210 && mouseY >= y + 40 && mouseY <= y + 60) { isKillAuraSettingsOpen = true; return true; }
-            if (currentCategory == 2 && mouseX >= x + 310 && mouseX <= x + 350 && mouseY >= y + 78 && mouseY <= y + 92) { CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled; return true; }
+            if (currentCategory == 2) {
+                if (mouseX >= x + 120 && mouseX <= x + 210 && mouseY >= y + 55 && mouseY <= y + 75) { isKillAuraSettingsOpen = true; return true; }
+                if (mouseX >= x + 220 && mouseX <= x + 310 && mouseY >= y + 55 && mouseY <= y + 75) { waitingForBind = 0; return true; }
+                
+                if (mouseX >= x + 120 && mouseX <= x + 210 && mouseY >= y + 115 && mouseY <= y + 135) { isTotemSettingsOpen = true; return true; }
+                if (mouseX >= x + 220 && mouseX <= x + 310 && mouseY >= y + 115 && mouseY <= y + 135) { waitingForBind = 2; return true; }
+            }
             if (currentCategory == 7 && mouseX >= x + 120 && mouseX <= x + 270) {
                 if (mouseY >= y + 50 && mouseY <= y + 70) { CheatClient.espMode = (CheatClient.espMode + 1) % 4; return true; }
                 if (mouseY >= y + 120 && mouseY <= y + 140) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; return true; }
@@ -255,6 +238,23 @@ public class ConfigScreen extends Screen {
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (waitingForBind != -1) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                waitingForBind = -1; // Отмена
+                return true;
+            }
+            if (waitingForBind == 0) CheatClient.bindKillAura = keyCode;
+            else if (waitingForBind == 1) CheatClient.bindScaffold = keyCode;
+            else if (waitingForBind == 2) CheatClient.bindAutoTotem = keyCode;
+            
+            waitingForBind = -1;
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -275,4 +275,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                             }
+                    }
