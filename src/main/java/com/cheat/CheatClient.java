@@ -36,7 +36,6 @@ import java.util.List;
 
 public class CheatClient implements ClientModInitializer {
     
-    // --- МОДУЛИ ---
     public static boolean watermarkEnabled = true;
     public static boolean autosprintEnabled = false; 
     public static boolean scaffoldEnabled = false; 
@@ -45,20 +44,18 @@ public class CheatClient implements ClientModInitializer {
     public static boolean espEnabled = true; 
     public static int espMode = 0; 
     public static boolean targetEspEnabled = true;
-    public static int targetEspMode = 0; 
+    public static int targetEspMode = 0; // 0 - Spirits, 1 - Helix, 2 - Ring, 3 - Aura
     public static boolean playerOutlineEnabled = true; 
 
     // --- ГРАФИКА ---
     public static boolean weatherEnabled = false;
     public static boolean fogEnabled = false;
-    public static int fogColor = 0x40FF00FF; // Полупрозрачный фиолетовый
+    public static int fogColor = 0xFF9B30FF; // Цвет для виньетки
 
-    // GIGA HAT
     public static boolean gigaHatEnabled = true;
     public static int gigaHatColor = 0x809B30FF;
     public static int gigaHatMode = 0; 
 
-    // Block Overlay & Jump Circle
     public static boolean blockOverlayEnabled = true;
     public static int overlayColor = 0xFFFF9B30;
     public static int overlayAlpha = 80;
@@ -68,19 +65,16 @@ public class CheatClient implements ClientModInitializer {
     public static int jumpTimer = 0; 
     public static Vec3d jumpStartPos = new Vec3d(0, 0, 0);
 
-    // KillAura
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f; 
     public static int killAuraCps = 10;       
     private static LivingEntity killAuraTarget = null;
     private static long lastAttackTime = 0;
 
-    // AUTO TOTEM
     public static boolean autoTotemEnabled = false;
     public static float autoTotemHealth = 10.0f;
     private static long lastTotemSwap = 0;
 
-    // KEYBINDS
     public static int bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
     public static int bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
     public static int bindAutoTotem = GLFW.GLFW_KEY_UNKNOWN;
@@ -88,7 +82,6 @@ public class CheatClient implements ClientModInitializer {
     private static boolean prevKeyScaffold = false;
     private static boolean prevKeyTotem = false;
 
-    // УВЕДОМЛЕНИЯ
     public static String notificationText = "";
     public static long notificationEndTime = 0;
     public static void sendNotification(String text) {
@@ -96,7 +89,6 @@ public class CheatClient implements ClientModInitializer {
         notificationEndTime = System.currentTimeMillis() + 2000;
     }
 
-    // HUD КООРДИНАТЫ
     public static int watermarkX = 10;
     public static int watermarkY = 10;
     public static int targetHudX = 10;
@@ -129,21 +121,18 @@ public class CheatClient implements ClientModInitializer {
             }
             if (hitTicks > 0) hitTicks--;
 
-            // --- ПРИМЕНЕНИЕ ЭФФЕКТОВ ---
-            if (client.world != null) {
-                // Погода (Дождь/Снег)
+            if (client.world != null && client.player != null) {
                 if (weatherEnabled) {
                     client.world.setRainGradient(1.0f);
                 } else if (client.world.getRainGradient(1.0f) > 0 && !client.world.isRaining()) {
                     client.world.setRainGradient(0.0f);
                 }
 
-                // Обводка игроков
+                // Обводка ВСЕХ игроков, включая себя
                 for (PlayerEntity p : client.world.getPlayers()) {
-                    if (p != client.player) {
-                        p.setGlowing(playerOutlineEnabled);
-                    }
+                    p.setGlowing(playerOutlineEnabled);
                 }
+                client.player.setGlowing(playerOutlineEnabled);
             }
 
             if (jumpCircleEnabled && client.player != null) {
@@ -151,9 +140,7 @@ public class CheatClient implements ClientModInitializer {
                     if (jumpTimer <= 0) { jumpTimer = 20; jumpStartPos = client.player.getPos(); }
                 }
                 if (jumpTimer > 0) jumpTimer--;
-            } else {
-                jumpTimer = 0;
-            }
+            } else jumpTimer = 0;
 
             if (killAuraEnabled && client.player != null && client.world != null) updateKillAura(client);
             if (scaffoldEnabled && client.player != null && client.world != null) updateScaffold(client);
@@ -177,11 +164,6 @@ public class CheatClient implements ClientModInitializer {
                 if (p.length == 3) try { watermarkX = Integer.parseInt(p[1]); watermarkY = Integer.parseInt(p[2]); } catch (Exception ignored) {}
                 return false; 
             }
-            if (message.startsWith(".thud ")) {
-                String[] p = message.split(" ");
-                if (p.length == 3) try { targetHudX = Integer.parseInt(p[1]); targetHudY = Integer.parseInt(p[2]); } catch (Exception ignored) {}
-                return false;
-            }
             return true;
         });
 
@@ -190,11 +172,19 @@ public class CheatClient implements ClientModInitializer {
             if (client.player == null || client.world == null || client.options.hudHidden) return;
 
             float tickDelta = tickCounter.getTickDelta(false);
+            long time = System.currentTimeMillis();
 
-            // --- ОВЕРЛЕЙ ТУМАНА ---
+            // --- УЛУЧШЕННЫЙ ТУМАН (ВИНЬЕТКА) ---
             if (fogEnabled) {
-                // Накладываем цветной фильтр на весь экран
-                drawContext.fill(0, 0, client.getWindow().getScaledWidth(), client.getWindow().getScaledHeight(), fogColor);
+                int width = client.getWindow().getScaledWidth();
+                int height = client.getWindow().getScaledHeight();
+                // Рисуем градиент от краев к центру
+                for (int i = 0; i < 50; i++) {
+                    int alpha = (int)((50 - i) / 50.0f * 150);
+                    int color = (alpha << 24) | (fogColor & 0x00FFFFFF);
+                    drawContext.fill(i, i, width - i, height - i, 0); // Очистка не нужна, просто рисуем рамки
+                    drawContext.drawBorder(i, i, width - i * 2, height - i * 2, color);
+                }
             }
 
             if (System.currentTimeMillis() < notificationEndTime) {
@@ -206,12 +196,12 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
             }
 
-            // --- ACTIVE MODULES LIST ---
             List<String> activeModules = new ArrayList<>();
             if (killAuraEnabled) activeModules.add("KillAura");
             if (scaffoldEnabled) activeModules.add("Scaffold");
             if (autoTotemEnabled) activeModules.add("AutoTotem");
             if (espEnabled) activeModules.add("ESP");
+            if (targetEspEnabled) activeModules.add("TargetESP");
             if (playerOutlineEnabled) activeModules.add("Outline");
             if (weatherEnabled) activeModules.add("Погода");
             if (fogEnabled) activeModules.add("Туман");
@@ -236,9 +226,7 @@ public class CheatClient implements ClientModInitializer {
                     float[] prevPoint = null;
                     for (int i = 0; i <= segments; i++) {
                         double angle = (i / (double) segments) * Math.PI * 2;
-                        double px = playerPos.x + Math.cos(angle) * currentRadius;
-                        double pz = playerPos.z + Math.sin(angle) * currentRadius;
-                        float[] p2d = project2D(new Vec3d(px, currentY, pz), client);
+                        float[] p2d = project2D(new Vec3d(playerPos.x + Math.cos(angle) * currentRadius, currentY, playerPos.z + Math.sin(angle) * currentRadius), client);
                         if (p2d != null) {
                             if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, gigaHatColor);
                             prevPoint = p2d;
@@ -252,9 +240,7 @@ public class CheatClient implements ClientModInitializer {
                         float progress = (float) r / rings;
                         float currentRadius = gigaHatMode == 0 ? bottomRadius * (1.0f - progress) : bottomRadius;
                         double currentY = headY + (height * progress);
-                        double px = playerPos.x + Math.cos(angle) * currentRadius;
-                        double pz = playerPos.z + Math.sin(angle) * currentRadius;
-                        float[] p2d = project2D(new Vec3d(px, currentY, pz), client);
+                        float[] p2d = project2D(new Vec3d(playerPos.x + Math.cos(angle) * currentRadius, currentY, playerPos.z + Math.sin(angle) * currentRadius), client);
                         if (p2d != null) {
                             if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, gigaHatColor);
                             prevPoint = p2d;
@@ -269,7 +255,6 @@ public class CheatClient implements ClientModInitializer {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
                         if (client.player.distanceTo(entity) > 128) continue;
                         Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
-                        
                         if (espMode == 0) { 
                             Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
                             float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
@@ -313,48 +298,71 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- TARGET ESP ---
+            // --- УЛУЧШЕННЫЙ TARGET ESP ---
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
                     Vec3d lerpedPos = targetEntity.getLerpedPos(tickDelta);
-                    Vec3d chestPos = lerpedPos.add(0, targetEntity.getHeight() * 0.7, 0);
-                    float[] screenPos = project2D(chestPos, client);
-                    
-                    if (screenPos != null) {
-                        float x = screenPos[0]; float y = screenPos[1];
-                        long time = System.currentTimeMillis();
-                        float alpha = 1.0f - (timeSince / 5000.0f);
-                        int alphaInt = (int)(alpha * 255) << 24;
+                    float alpha = 1.0f - (timeSince / 5000.0f);
+                    int alphaInt = (int)(alpha * 255) << 24;
+                    int color = alphaInt | (0x00FFFF); // Бирюзовый
 
-                        if (targetEspMode == 0) { 
-                            for (int i = 0; i < 4; i++) {
-                                double angle = (time % 2000) / 2000.0 * Math.PI * 2 + (i * Math.PI / 2);
-                                double radius = 0.8; 
-                                double yOffset = Math.sin((time % 1000) / 1000.0 * Math.PI * 2) * 0.3;
-                                Vec3d spiritPos = new Vec3d(lerpedPos.x + Math.cos(angle) * radius, lerpedPos.y + targetEntity.getHeight() * 0.7 + yOffset, lerpedPos.z + Math.sin(angle) * radius);
-                                float[] sPos = project2D(spiritPos, client);
-                                if (sPos != null) {
-                                    int color = (alphaInt | 0x00FFFF);
-                                    drawContext.fill((int)(sPos[0]) - 2, (int)(sPos[1]) - 6, (int)(sPos[0]) + 2, (int)(sPos[1]) + 6, color);
-                                    drawContext.fill((int)(sPos[0]) - 6, (int)(sPos[1]) - 2, (int)(sPos[0]) + 6, (int)(sPos[1]) + 2, color);
-                                }
+                    if (targetEspMode == 0) { // SPIRITS
+                        for (int i = 0; i < 3; i++) {
+                            double angle = (time / 300.0) + (i * Math.PI * 2 / 3);
+                            double y = lerpedPos.y + targetEntity.getHeight() / 2 + Math.sin(time / 200.0 + i) * 0.4;
+                            float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.8, y, lerpedPos.z + Math.sin(angle) * 0.8), client);
+                            if (p != null) {
+                                drawDiamond(drawContext, p[0], p[1], 3, color);
+                                drawDiamond(drawContext, p[0], p[1], 1, 0xFFFFFFFF);
                             }
-                        } else if (targetEspMode == 1) { 
-                            float pulse = (float) (Math.sin(time / 150.0) * 8) + 10;
-                            int color = (alphaInt | 0xFF00FF);
-                            drawContext.drawBorder((int)(x - pulse), (int)(y - pulse), (int)(pulse * 2), (int)(pulse * 2), color);
-                        } else if (targetEspMode == 2) { 
-                            float progress = (time % 1000) / 1000f;
-                            int radius = (int)(progress * 50);
-                            int color = (int)((1.0f - progress) * alpha * 255) << 24 | 0x00FF00;
-                            drawCircle(drawContext, (int)x, (int)y, radius, color);
+                        }
+                    } else if (targetEspMode == 1) { // HELIX
+                        float[] prev = null;
+                        for (int i = 0; i <= 30; i++) {
+                            double angle = (time / 200.0) + (i * Math.PI / 5);
+                            double y = lerpedPos.y + (i * targetEntity.getHeight() / 30.0);
+                            float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.5, y, lerpedPos.z + Math.sin(angle) * 0.5), client);
+                            if (p != null) {
+                                if (prev != null) drawLine2D(drawContext, prev, p, color);
+                                drawContext.fill((int)p[0], (int)p[1], (int)p[0]+2, (int)p[1]+2, color);
+                                prev = p;
+                            } else prev = null;
+                        }
+                    } else if (targetEspMode == 2) { // RING
+                        float[] prev = null;
+                        for (int i = 0; i <= 360; i += 10) {
+                            double angle = Math.toRadians(i + (time % 3600) / 10.0);
+                            float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.7, lerpedPos.y + targetEntity.getHeight() * 0.6, lerpedPos.z + Math.sin(angle) * 0.7), client);
+                            if (p != null) {
+                                if (prev != null) drawLine2D(drawContext, prev, p, color);
+                                prev = p;
+                            } else prev = null;
+                        }
+                    } else if (targetEspMode == 3) { // AURA
+                        for (int ring = 0; ring < 3; ring++) {
+                            float[] prev = null;
+                            double tilt = ring * Math.PI / 3;
+                            for (int i = 0; i <= 360; i += 15) {
+                                double angle = Math.toRadians(i);
+                                double x = Math.cos(angle) * 0.8;
+                                double y = Math.sin(angle) * 0.8;
+                                // Наклоняем кольца
+                                double finalX = lerpedPos.x + x;
+                                double finalY = lerpedPos.y + targetEntity.getHeight() * 0.5 + y * Math.cos(tilt);
+                                double finalZ = lerpedPos.z + y * Math.sin(tilt);
+                                float[] p = project2D(new Vec3d(finalX, finalY, finalZ), client);
+                                if (p != null) {
+                                    if (prev != null) drawLine2D(drawContext, prev, p, color);
+                                    prev = p;
+                                } else prev = null;
+                            }
                         }
                     }
                 }
             }
 
-            // --- BLOCK OVERLAY & JUMP CIRCLE ---
+            // --- БЛОК ОВЕРЛЕЙ, ДЖАМП КРУГ, ВАТЕРМАРКА, ТАРГЕТ ХУД ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
@@ -384,8 +392,7 @@ public class CheatClient implements ClientModInitializer {
                         minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
                         maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
                     }
-                    int fillColor = (overlayAlpha << 24) | (overlayColor & 0x00FFFFFF);
-                    drawContext.fill((int)minX, (int)minY, (int)maxX, (int)maxY, fillColor);
+                    drawContext.fill((int)minX, (int)minY, (int)maxX, (int)maxY, (overlayAlpha << 24) | (overlayColor & 0x00FFFFFF));
                 }
             }
 
@@ -397,10 +404,7 @@ public class CheatClient implements ClientModInitializer {
                 float[] prevPoint = null;
                 for (int i = 0; i <= 360; i += 15) { 
                     double angle = Math.toRadians(i);
-                    double px = jumpStartPos.x + Math.cos(angle) * radius;
-                    double pz = jumpStartPos.z + Math.sin(angle) * radius;
-                    Vec3d p3d = new Vec3d(px, jumpStartPos.y + 0.05, pz);
-                    float[] p2d = project2D(p3d, client);
+                    float[] p2d = project2D(new Vec3d(jumpStartPos.x + Math.cos(angle) * radius, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(angle) * radius), client);
                     if (p2d != null) {
                         if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, currentColor);
                         prevPoint = p2d;
@@ -408,7 +412,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- ВОДЯНОЙ ЗНАК И TARGET HUD ---
             if (watermarkEnabled) {
                 String t1 = "D1dat Client"; String t2 = "| " + client.getCurrentFps() + " FPS";
                 int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
@@ -470,8 +473,7 @@ public class CheatClient implements ClientModInitializer {
                 if (client.player.getInventory().getStack(i).getItem() == Items.TOTEM_OF_UNDYING) {
                     int slot = i < 9 ? i + 36 : i; 
                     client.interactionManager.clickSlot(client.player.playerScreenHandler.syncId, slot, 40, SlotActionType.SWAP, client.player);
-                    lastTotemSwap = time;
-                    break;
+                    lastTotemSwap = time; break;
                 }
             }
         }
@@ -495,7 +497,6 @@ public class CheatClient implements ClientModInitializer {
         long currentTime = System.currentTimeMillis();
         if (currentTime - lastScaffoldPlace < 80) return; 
         BlockPos playerPos = client.player.getBlockPos(); BlockPos targetPos = playerPos.down();
-
         if (scaffoldMode == 0) { 
             if (!client.world.getBlockState(targetPos).isAir() || client.player.getVelocity().y >= 0) return;
         } else if (scaffoldMode == 1) { 
@@ -504,20 +505,15 @@ public class CheatClient implements ClientModInitializer {
             targetPos = playerPos.down().offset(client.player.getHorizontalFacing());
             if (!client.world.getBlockState(targetPos).isAir()) return;
         }
-
         int slot = -1;
-        for (int i = 0; i < 9; i++) {
-            if (client.player.getInventory().getStack(i).getItem() instanceof BlockItem) { slot = i; break; }
-        }
+        for (int i = 0; i < 9; i++) if (client.player.getInventory().getStack(i).getItem() instanceof BlockItem) { slot = i; break; }
         if (slot == -1) return;
-
         BlockPos neighbor = null; Direction face = null;
         for (Direction dir : Direction.values()) {
             if (dir == Direction.UP) continue; 
             BlockPos n = targetPos.offset(dir);
             if (!client.world.getBlockState(n).isAir()) { neighbor = n; face = dir.getOpposite(); break; }
         }
-
         if (neighbor != null) {
             Vec3d hitVec = new Vec3d(neighbor.getX() + 0.5 + face.getOffsetX() * 0.5, neighbor.getY() + 0.5 + face.getOffsetY() * 0.5, neighbor.getZ() + 0.5 + face.getOffsetZ() * 0.5);
             Vec3d eyePos = client.player.getEyePos();
@@ -525,12 +521,10 @@ public class CheatClient implements ClientModInitializer {
             double dist = Math.sqrt(dx * dx + dz * dz);
             float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
             float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
-
             float oldYaw = client.player.getYaw(); float oldPitch = client.player.getPitch(); int oldSlot = client.player.getInventory().selectedSlot;
             client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
             client.player.setYaw(targetYaw); client.player.setPitch(targetPitch); client.player.getInventory().selectedSlot = slot;
-            BlockHitResult hitResult = new BlockHitResult(hitVec, face, neighbor, false);
-            client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, hitResult);
+            client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, new BlockHitResult(hitVec, face, neighbor, false));
             client.player.swingHand(Hand.MAIN_HAND);
             client.player.setYaw(oldYaw); client.player.setPitch(oldPitch); client.player.getInventory().selectedSlot = oldSlot;
             client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
@@ -551,7 +545,6 @@ public class CheatClient implements ClientModInitializer {
             client.player.headYaw += MathHelper.clamp(headYawDelta * 0.5f, -15.0f, 15.0f);
             float bodyYawDelta = MathHelper.wrapDegrees(targetYaw - client.player.bodyYaw);
             client.player.bodyYaw += MathHelper.clamp(bodyYawDelta * 0.2f, -10.0f, 10.0f);
-
             if (currentTime - lastAttackTime >= delay) {
                 if (client.player.getAttackCooldownProgress(0.5f) >= 0.9f) {
                     float originalYaw = client.player.getYaw(); float originalPitch = client.player.getPitch();
@@ -593,6 +586,7 @@ public class CheatClient implements ClientModInitializer {
 
     private void drawDiamond(net.minecraft.client.gui.DrawContext context, float x, float y, int size, int color) {
         for (int i = 0; i <= size; i++) context.fill((int)x - i, (int)y + i, (int)x + i, (int)y + i + 1, color);
+        for (int i = 0; i <= size; i++) context.fill((int)x - i, (int)y - i, (int)x + i, (int)y - i + 1, color);
     }
 
     private void drawLine(net.minecraft.client.gui.DrawContext context, int x1, int y1, int x2, int y2, int color) {
@@ -607,21 +601,4 @@ public class CheatClient implements ClientModInitializer {
             if (e2 < dx) { err += dx; y1 += sy; }
         }
     }
-
-    private void drawCircle(net.minecraft.client.gui.DrawContext context, int cx, int cy, int r, int color) {
-        if (r <= 0) return;
-        int x = r, y = 0, err = 1 - r;
-        while (x >= y) {
-            context.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, color);
-            context.fill(cx + y, cy + x, cx + y + 1, cy + x + 1, color);
-            context.fill(cx - y, cy + x, cx - y + 1, cy + x + 1, color);
-            context.fill(cx - x, cy + y, cx - x + 1, cy + y + 1, color);
-            context.fill(cx - x, cy - y, cx - x + 1, cy - y + 1, color);
-            context.fill(cx - y, cy - x, cx - y + 1, cy - x + 1, color);
-            context.fill(cx + y, cy - x, cx + y + 1, cy - x + 1, color);
-            context.fill(cx + x, cy - y, cx + x + 1, cy - y + 1, color);
-            y++;
-            if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
-    }
-                        }
