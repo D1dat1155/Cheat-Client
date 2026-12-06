@@ -6,8 +6,7 @@ import net.minecraft.text.Text;
 
 public class ConfigScreen extends Screen {
 
-    // 0: Render, 1: Movement, 2: Combat, 3: Misc, 4: Player, 5: Keybinds, 6: Active, 7: ESP
-    private int currentCategory = 7; // Открываем сразу на ESP
+    private int currentCategory = 7; // 7 = ESP вкладка
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
     private boolean isDraggingTargetHud = false;
@@ -63,29 +62,18 @@ public class ConfigScreen extends Screen {
         } else if (currentCategory == 5) { // Keybinds
             context.drawTextWithShadow(this.textRenderer, "R - Open GUI", x + 120, y + 40, 0xAAAAAA);
         } else if (currentCategory == 7) { // ESP
-            drawToggle(context, "Target ESP", x + 120, y + 40, x + 310, y + 38, CheatClient.targetEspEnabled, mouseX, mouseY);
+            drawToggle(context, "Entity ESP", x + 120, y + 30, x + 310, y + 28, CheatClient.espEnabled, mouseX, mouseY);
+            drawModeButton(context, "ESP Mode: ", CheatClient.espMode, x + 120, y + 50, mouseX, mouseY, 0);
             
-            // Кнопка выбора режима
-            int modeX = x + 120;
-            int modeY = y + 70;
-            boolean modeHover = mouseX >= modeX && mouseX <= modeX + 150 && mouseY >= modeY && mouseY <= modeY + 20;
-            context.fill(modeX, modeY, modeX + 150, modeY + 20, modeHover ? 0xFF9B30FF : 0xFF333333);
-            String modeName = switch (CheatClient.espMode) {
-                case 0 -> "Духи";
-                case 1 -> "Маркер";
-                case 2 -> "Духи 2";
-                case 3 -> "Сканер";
-                default -> "Unknown";
-            };
-            context.drawTextWithShadow(this.textRenderer, "Режим: " + modeName, modeX + 5, modeY + 6, 0xFFFFFF);
+            drawToggle(context, "Target ESP", x + 120, y + 100, x + 310, y + 98, CheatClient.targetEspEnabled, mouseX, mouseY);
+            drawModeButton(context, "Target Mode: ", CheatClient.targetEspMode, x + 120, y + 120, mouseX, mouseY, 1);
         }
 
         context.drawTextWithShadow(this.textRenderer, "Нажми R чтобы закрыть", x + 110, y + height - 20, 0x888888);
 
-        // Dummy Target HUD для перетаскивания
+        // Dummy Target HUD
         if (CheatClient.targetHudEnabled) {
-            int tw = 120;
-            int th = 40;
+            int tw = 120; int th = 40;
             context.fill(CheatClient.targetHudX + 2, CheatClient.targetHudY, CheatClient.targetHudX + tw - 2, CheatClient.targetHudY + th, 0x90151515);
             context.fill(CheatClient.targetHudX, CheatClient.targetHudY + 2, CheatClient.targetHudX + tw, CheatClient.targetHudY + th - 2, 0x90151515);
             context.drawBorder(CheatClient.targetHudX, CheatClient.targetHudY, tw, th, 0xFF9B30FF);
@@ -93,20 +81,41 @@ public class ConfigScreen extends Screen {
             context.drawTextWithShadow(this.textRenderer, "Target Dummy", CheatClient.targetHudX + 40, CheatClient.targetHudY + 6, 0xFFFFFF);
             context.fill(CheatClient.targetHudX + 40, CheatClient.targetHudY + 18, CheatClient.targetHudX + 110, CheatClient.targetHudY + 24, 0xFF333333);
             context.fill(CheatClient.targetHudX + 40, CheatClient.targetHudY + 18, CheatClient.targetHudX + 90, CheatClient.targetHudY + 24, 0xFF00FF00);
-            context.drawTextWithShadow(this.textRenderer, "20.0 HP", CheatClient.targetHudX + 40, CheatClient.targetHudY + 27, 0xFFFFFF);
-            context.drawTextWithShadow(this.textRenderer, "5m", CheatClient.targetHudX + 95, CheatClient.targetHudY + 27, 0xFFAAAAAA);
         }
     }
 
     private void drawToggle(DrawContext context, String name, int textX, int textY, int toggleX, int toggleY, boolean state, int mouseX, int mouseY) {
-        int toggleWidth = 40;
-        int toggleHeight = 14;
-        boolean isHovered = mouseX >= toggleX && mouseX <= toggleX + toggleWidth && mouseY >= toggleY && mouseY <= toggleY + toggleHeight;
+        boolean isHovered = mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= toggleY && mouseY <= toggleY + 14;
         context.drawTextWithShadow(this.textRenderer, name, textX, textY, isHovered ? 0xFFFFAA : 0xFFFFFF);
         int toggleColor = state ? 0xFF9B30FF : 0xFF444444;
-        context.fill(toggleX, toggleY, toggleX + toggleWidth, toggleY + toggleHeight, toggleColor);
-        int circleX = state ? toggleX + toggleWidth - 12 : toggleX + 2;
-        context.fill(circleX, toggleY + 2, circleX + 10, toggleY + toggleHeight - 2, 0xFFFFFFFF);
+        context.fill(toggleX, toggleY, toggleX + 40, toggleY + 14, toggleColor);
+        int circleX = state ? toggleX + 28 : toggleX + 2;
+        context.fill(circleX, toggleY + 2, circleX + 10, toggleY + 12, 0xFFFFFFFF);
+    }
+
+    private void drawModeButton(DrawContext context, String prefix, int currentMode, int btnX, int btnY, int mouseX, int mouseY, int type) {
+        boolean hover = mouseX >= btnX && mouseX <= btnX + 150 && mouseY >= btnY && mouseY <= btnY + 20;
+        context.fill(btnX, btnY, btnX + 150, btnY + 20, hover ? 0xFF9B30FF : 0xFF333333);
+        
+        String modeName = "";
+        if (type == 0) {
+            modeName = switch (currentMode) {
+                case 0 -> "3D Box";
+                case 1 -> "Marker";
+                case 2 -> "HP Bar";
+                case 3 -> "Scanner";
+                default -> "Unknown";
+            };
+        } else {
+            modeName = switch (currentMode) {
+                case 0 -> "Spirits";
+                case 1 -> "Pulse";
+                case 2 -> "Ring";
+                default -> "Unknown";
+            };
+        }
+        
+        context.drawTextWithShadow(this.textRenderer, prefix + modeName, btnX + 5, btnY + 6, 0xFFFFFF);
     }
 
     @Override
@@ -114,7 +123,6 @@ public class ConfigScreen extends Screen {
         int x = (this.width - 400) / 2;
         int y = (this.height - 250) / 2;
 
-        // Клики по категориям
         for (int i = 0; i < categories.length; i++) {
             int catY = y + 25 + (i * 16);
             if (mouseX >= x && mouseX <= x + 100 && mouseY >= catY && mouseY <= catY + 16) {
@@ -123,31 +131,22 @@ public class ConfigScreen extends Screen {
             }
         }
 
-        // Тоглы
         int toggleX = x + 310;
-        int toggleY = y + 38;
-        if (mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= toggleY && mouseY <= toggleY + 14) {
-            if (currentCategory == 0) CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled;
-            if (currentCategory == 1) CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled;
-            if (currentCategory == 7) CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled;
-            return true;
-        }
-        if (currentCategory == 0 && mouseX >= toggleX && mouseX <= toggleX + 40 && mouseY >= toggleY + 20 && mouseY <= toggleY + 34) {
-            CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled;
-            return true;
+        if (mouseX >= toggleX && mouseX <= toggleX + 40) {
+            if (currentCategory == 0 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled; return true; }
+            if (currentCategory == 0 && mouseY >= y + 58 && mouseY <= y + 72) { CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled; return true; }
+            if (currentCategory == 1 && mouseY >= y + 38 && mouseY <= y + 52) { CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled; return true; }
+            if (currentCategory == 7 && mouseY >= y + 28 && mouseY <= y + 42) { CheatClient.espEnabled = !CheatClient.espEnabled; return true; }
+            if (currentCategory == 7 && mouseY >= y + 98 && mouseY <= y + 112) { CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled; return true; }
         }
 
-        // Кнопка смены режима ESP
         if (currentCategory == 7) {
-            int modeX = x + 120;
-            int modeY = y + 70;
-            if (mouseX >= modeX && mouseX <= modeX + 150 && mouseY >= modeY && mouseY <= modeY + 20) {
-                CheatClient.espMode = (CheatClient.espMode + 1) % 4;
-                return true;
+            if (mouseX >= x + 120 && mouseX <= x + 270) {
+                if (mouseY >= y + 50 && mouseY <= y + 70) { CheatClient.espMode = (CheatClient.espMode + 1) % 4; return true; }
+                if (mouseY >= y + 120 && mouseY <= y + 140) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; return true; }
             }
         }
 
-        // Перетаскивание Target HUD
         if (CheatClient.targetHudEnabled && button == 0) {
             if (mouseX >= CheatClient.targetHudX && mouseX <= CheatClient.targetHudX + 120 &&
                 mouseY >= CheatClient.targetHudY && mouseY <= CheatClient.targetHudY + 40) {
@@ -180,4 +179,4 @@ public class ConfigScreen extends Screen {
     public boolean shouldPause() {
         return false;
     }
-}
+                                   }
