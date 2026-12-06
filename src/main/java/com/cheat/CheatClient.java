@@ -31,7 +31,8 @@ public class CheatClient implements ClientModInitializer {
     
     public static boolean watermarkEnabled = true;
     public static boolean autosprintEnabled = false; 
-    public static boolean scaffoldEnabled = false; // НОВЫЙ МОДУЛЬ
+    public static boolean scaffoldEnabled = false; 
+    public static int scaffoldMode = 0; // 0 - Normal, 1 - Tower, 2 - Forward
     public static boolean targetHudEnabled = true; 
     public static boolean espEnabled = true; 
     public static int espMode = 0; 
@@ -78,7 +79,6 @@ public class CheatClient implements ClientModInitializer {
                 updateKillAura(client);
             }
 
-            // ВЫЗОВ СКАФФОЛДА
             if (scaffoldEnabled && client.player != null && client.world != null) {
                 updateScaffold(client);
             }
@@ -257,79 +257,80 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- ЛОГИКА СКАФФОЛДА ---
     private void updateScaffold(MinecraftClient client) {
         long currentTime = System.currentTimeMillis();
-        if (currentTime - lastScaffoldPlace < 80) return; // Скорость установки (задержка)
+        if (currentTime - lastScaffoldPlace < 80) return; 
 
         BlockPos playerPos = client.player.getBlockPos();
         BlockPos targetPos = playerPos.down();
 
-        // Если под ногами воздух и мы падаем
-        if (client.world.getBlockState(targetPos).isAir() && client.player.getVelocity().y < 0) {
-            // Ищем блок в хотбаре
-            int slot = -1;
-            for (int i = 0; i < 9; i++) {
-                if (client.player.getInventory().getStack(i).getItem() instanceof BlockItem) {
-                    slot = i;
-                    break;
-                }
+        // Логика режимов
+        if (scaffoldMode == 0) { // Normal (Обычный)
+            if (!client.world.getBlockState(targetPos).isAir() || client.player.getVelocity().y >= 0) return;
+        } else if (scaffoldMode == 1) { // Tower (Вверх)
+            if (!client.options.jumpKey.isPressed() || !client.world.getBlockState(targetPos).isAir()) return;
+        } else if (scaffoldMode == 2) { // Forward (Только прямо)
+            targetPos = playerPos.down().offset(client.player.getHorizontalFacing());
+            if (!client.world.getBlockState(targetPos).isAir()) return;
+        }
+
+        // Ищем блок в хотбаре
+        int slot = -1;
+        for (int i = 0; i < 9; i++) {
+            if (client.player.getInventory().getStack(i).getItem() instanceof BlockItem) {
+                slot = i;
+                break;
             }
-            if (slot == -1) return;
+        }
+        if (slot == -1) return;
 
-            // Ищем соседний блок, к которому можно прикрепить
-            BlockPos neighbor = null;
-            Direction face = null;
-            for (Direction dir : Direction.values()) {
-                if (dir == Direction.UP) continue; 
-                BlockPos n = targetPos.offset(dir);
-                if (!client.world.getBlockState(n).isAir()) {
-                    neighbor = n;
-                    face = dir.getOpposite();
-                    break;
-                }
+        // Ищем соседний блок, к которому можно прикрепить
+        BlockPos neighbor = null;
+        Direction face = null;
+        for (Direction dir : Direction.values()) {
+            if (dir == Direction.UP) continue; 
+            BlockPos n = targetPos.offset(dir);
+            if (!client.world.getBlockState(n).isAir()) {
+                neighbor = n;
+                face = dir.getOpposite();
+                break;
             }
+        }
 
-            if (neighbor != null) {
-                // Координаты точки, куда мы будем "кликать"
-                Vec3d hitVec = new Vec3d(
-                    neighbor.getX() + 0.5 + face.getOffsetX() * 0.5,
-                    neighbor.getY() + 0.5 + face.getOffsetY() * 0.5,
-                    neighbor.getZ() + 0.5 + face.getOffsetZ() * 0.5
-                );
-                
-                // Считаем углы для Silent Aim
-                Vec3d eyePos = client.player.getEyePos();
-                double dx = hitVec.x - eyePos.x;
-                double dy = hitVec.y - eyePos.y;
-                double dz = hitVec.z - eyePos.z;
-                double dist = Math.sqrt(dx * dx + dz * dz);
-                float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
-                float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
+        if (neighbor != null) {
+            Vec3d hitVec = new Vec3d(
+                neighbor.getX() + 0.5 + face.getOffsetX() * 0.5,
+                neighbor.getY() + 0.5 + face.getOffsetY() * 0.5,
+                neighbor.getZ() + 0.5 + face.getOffsetZ() * 0.5
+            );
+            
+            Vec3d eyePos = client.player.getEyePos();
+            double dx = hitVec.x - eyePos.x;
+            double dy = hitVec.y - eyePos.y;
+            double dz = hitVec.z - eyePos.z;
+            double dist = Math.sqrt(dx * dx + dz * dz);
+            float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
+            float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
 
-                float oldYaw = client.player.getYaw();
-                float oldPitch = client.player.getPitch();
-                int oldSlot = client.player.getInventory().selectedSlot;
+            float oldYaw = client.player.getYaw();
+            float oldPitch = client.player.getPitch();
+            int oldSlot = client.player.getInventory().selectedSlot;
 
-                // Применяем поворот и слот
-                client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
-                client.player.setYaw(targetYaw);
-                client.player.setPitch(targetPitch);
-                client.player.getInventory().selectedSlot = slot;
+            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
+            client.player.setYaw(targetYaw);
+            client.player.setPitch(targetPitch);
+            client.player.getInventory().selectedSlot = slot;
 
-                // Ставим блок
-                BlockHitResult hitResult = new BlockHitResult(hitVec, face, neighbor, false);
-                client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, hitResult);
-                client.player.swingHand(Hand.MAIN_HAND);
+            BlockHitResult hitResult = new BlockHitResult(hitVec, face, neighbor, false);
+            client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, hitResult);
+            client.player.swingHand(Hand.MAIN_HAND);
 
-                // Возвращаем всё обратно
-                client.player.setYaw(oldYaw);
-                client.player.setPitch(oldPitch);
-                client.player.getInventory().selectedSlot = oldSlot;
-                client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
-                
-                lastScaffoldPlace = currentTime;
-            }
+            client.player.setYaw(oldYaw);
+            client.player.setPitch(oldPitch);
+            client.player.getInventory().selectedSlot = oldSlot;
+            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
+            
+            lastScaffoldPlace = currentTime;
         }
     }
 
@@ -453,4 +454,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                                                                                   }
+            }
