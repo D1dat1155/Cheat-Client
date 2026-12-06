@@ -181,7 +181,7 @@ public class ConfigScreen extends Screen {
         context.fill(x, y, x + 150, y + 20, mouseX >= x && mouseX <= x + 150 && mouseY >= y && mouseY <= y + 20 ? 0xFF9B30FF : 0xFF333333);
         String modeName = "";
         if (type == 0) modeName = switch (mode) { case 0 -> "3D Бокс"; case 1 -> "Маркер"; case 2 -> "Полоска HP"; case 3 -> "Сканер"; default -> "Неизвестно"; };
-        else if (type == 1) modeName = switch (mode) { case 0 -> "Духи"; case 1 -> "Спираль"; case 2 -> "Кольцо"; case 3 -> "Аура"; default -> "Неизвестно"; };
+        else if (type == 1) modeName = switch (mode) { case 0 -> "Духи"; case 1 -> "Спираль"; case 2 -> "Сканер"; case 3 -> "Аура"; default -> "Неизвестно"; }; // Заменил "Кольцо" на "Сканер"
         else if (type == 2) modeName = switch (mode) { case 0 -> "Обычный"; case 1 -> "Башня"; case 2 -> "Вперед"; default -> "Неизвестно"; };
         context.drawTextWithShadow(this.textRenderer, prefix + modeName, x + 5, y + 6, 0xFFFFFF);
     }
@@ -301,4 +301,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                        }
+            }
