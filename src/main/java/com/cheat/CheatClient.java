@@ -224,7 +224,7 @@ public class CheatClient implements ClientModInitializer {
                         drawContext.drawCenteredTextWithShadow(client.textRenderer, dirs[i], x, cy + 3, 0xFFFFFF);
                     }
                 }
-                drawContext.fill(cx, cy, cx + 1, cy + 14, 0xFFFF0000); // Красная метка по центру
+                drawContext.fill(cx, cy, cx + 1, cy + 14, 0xFFFF0000); 
             }
 
             // --- ACTIVE MODULES (ARRAYLIST) ---
@@ -514,7 +514,6 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- НОВАЯ KILLAURA (METEOR / GRIZZLY STYLE) ---
     private void updateKillAura(MinecraftClient client) {
         killAuraTarget = findBestTarget(client);
         if (killAuraTarget == null) return;
