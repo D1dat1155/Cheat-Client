@@ -5,7 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [],
   "client": [
-    "InGameHudMixin"
+    "InGameOverlayRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
