@@ -1,0 +1,142 @@
+package com.cheat;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+
+public class ConfigManager {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final File CONFIG_FILE = new File(FabricLoader.getInstance().getConfigDir().toFile(), "d1dat_client.json");
+
+    public static void save() {
+        ConfigData data = new ConfigData();
+        
+        // --- СОХРАНЕНИЕ НАСТРОЕК ---
+        data.killAuraEnabled = CheatClient.killAuraEnabled;
+        data.killAuraRange = CheatClient.killAuraRange;
+        data.killAuraCps = CheatClient.killAuraCps;
+        data.scaffoldEnabled = CheatClient.scaffoldEnabled;
+        data.scaffoldMode = CheatClient.scaffoldMode;
+        data.autoTotemEnabled = CheatClient.autoTotemEnabled;
+        data.autoTotemHealth = CheatClient.autoTotemHealth;
+        data.espEnabled = CheatClient.espEnabled;
+        data.espMode = CheatClient.espMode;
+        data.targetEspEnabled = CheatClient.targetEspEnabled;
+        data.targetEspMode = CheatClient.targetEspMode;
+        data.playerOutlineEnabled = CheatClient.playerOutlineEnabled;
+        data.noFireEnabled = CheatClient.noFireEnabled;
+        data.armorHudEnabled = CheatClient.armorHudEnabled;
+        data.watermarkEnabled = CheatClient.watermarkEnabled;
+        data.arrayListEnabled = CheatClient.arrayListEnabled;
+        data.keybindsHudEnabled = CheatClient.keybindsHudEnabled;
+        data.positionHudEnabled = CheatClient.positionHudEnabled;
+        data.compassEnabled = CheatClient.compassEnabled;
+        data.weatherEnabled = CheatClient.weatherEnabled;
+        data.fogEnabled = CheatClient.fogEnabled;
+        data.gigaHatEnabled = CheatClient.gigaHatEnabled;
+        data.blockOverlayEnabled = CheatClient.blockOverlayEnabled;
+        data.jumpCircleEnabled = CheatClient.jumpCircleEnabled;
+        data.autosprintEnabled = CheatClient.autosprintEnabled;
+        data.targetHudEnabled = CheatClient.targetHudEnabled;
+
+        // --- СОХРАНЕНИЕ ПОЗИЦИЙ HUD ---
+        data.watermarkX = CheatClient.watermarkX; data.watermarkY = CheatClient.watermarkY;
+        data.targetHudX = CheatClient.targetHudX; data.targetHudY = CheatClient.targetHudY;
+        data.arrayListX = CheatClient.arrayListX; data.arrayListY = CheatClient.arrayListY;
+        data.keybindsX = CheatClient.keybindsX; data.keybindsY = CheatClient.keybindsY;
+        data.positionX = CheatClient.positionX; data.positionY = CheatClient.positionY;
+        data.armorX = CheatClient.armorX; data.armorY = CheatClient.armorY;
+
+        // --- СОХРАНЕНИЕ БИНДОВ ---
+        data.bindKillAura = CheatClient.bindKillAura;
+        data.bindScaffold = CheatClient.bindScaffold;
+        data.bindAutoTotem = CheatClient.bindAutoTotem;
+
+        try (FileWriter writer = new FileWriter(CONFIG_FILE)) {
+            GSON.toJson(data, writer);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    public static void load() {
+        if (!CONFIG_FILE.exists()) return;
+        try (FileReader reader = new FileReader(CONFIG_FILE)) {
+            ConfigData data = GSON.fromJson(reader, ConfigData.class);
+            if (data == null) return;
+
+            // --- ЗАГРУЗКА НАСТРОЕК ---
+            CheatClient.killAuraEnabled = data.killAuraEnabled;
+            CheatClient.killAuraRange = data.killAuraRange;
+            CheatClient.killAuraCps = data.killAuraCps;
+            CheatClient.scaffoldEnabled = data.scaffoldEnabled;
+            CheatClient.scaffoldMode = data.scaffoldMode;
+            CheatClient.autoTotemEnabled = data.autoTotemEnabled;
+            CheatClient.autoTotemHealth = data.autoTotemHealth;
+            CheatClient.espEnabled = data.espEnabled;
+            CheatClient.espMode = data.espMode;
+            CheatClient.targetEspEnabled = data.targetEspEnabled;
+            CheatClient.targetEspMode = data.targetEspMode;
+            CheatClient.playerOutlineEnabled = data.playerOutlineEnabled;
+            CheatClient.noFireEnabled = data.noFireEnabled;
+            CheatClient.armorHudEnabled = data.armorHudEnabled;
+            CheatClient.watermarkEnabled = data.watermarkEnabled;
+            CheatClient.arrayListEnabled = data.arrayListEnabled;
+            CheatClient.keybindsHudEnabled = data.keybindsHudEnabled;
+            CheatClient.positionHudEnabled = data.positionHudEnabled;
+            CheatClient.compassEnabled = data.compassEnabled;
+            CheatClient.weatherEnabled = data.weatherEnabled;
+            CheatClient.fogEnabled = data.fogEnabled;
+            CheatClient.gigaHatEnabled = data.gigaHatEnabled;
+            CheatClient.blockOverlayEnabled = data.blockOverlayEnabled;
+            CheatClient.jumpCircleEnabled = data.jumpCircleEnabled;
+            CheatClient.autosprintEnabled = data.autosprintEnabled;
+            CheatClient.targetHudEnabled = data.targetHudEnabled;
+
+            // --- ЗАГРУЗКА ПОЗИЦИЙ HUD ---
+            CheatClient.watermarkX = data.watermarkX; CheatClient.watermarkY = data.watermarkY;
+            CheatClient.targetHudX = data.targetHudX; CheatClient.targetHudY = data.targetHudY;
+            CheatClient.arrayListX = data.arrayListX; CheatClient.arrayListY = data.arrayListY;
+            CheatClient.keybindsX = data.keybindsX; CheatClient.keybindsY = data.keybindsY;
+            CheatClient.positionX = data.positionX; CheatClient.positionY = data.positionY;
+            CheatClient.armorX = data.armorX; CheatClient.armorY = data.armorY;
+
+            // --- ЗАГРУЗКА БИНДОВ ---
+            CheatClient.bindKillAura = data.bindKillAura;
+            CheatClient.bindScaffold = data.bindScaffold;
+            CheatClient.bindAutoTotem = data.bindAutoTotem;
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // Класс, в который Gson будет сохранять данные
+    static class ConfigData {
+        boolean killAuraEnabled; float killAuraRange; int killAuraCps;
+        boolean scaffoldEnabled; int scaffoldMode;
+        boolean autoTotemEnabled; float autoTotemHealth;
+        boolean espEnabled; int espMode;
+        boolean targetEspEnabled; int targetEspMode;
+        boolean playerOutlineEnabled;
+        boolean noFireEnabled; boolean armorHudEnabled;
+        boolean watermarkEnabled; boolean arrayListEnabled; boolean keybindsHudEnabled;
+        boolean positionHudEnabled; boolean compassEnabled; boolean weatherEnabled;
+        boolean fogEnabled; boolean gigaHatEnabled; boolean blockOverlayEnabled;
+        boolean jumpCircleEnabled; boolean autosprintEnabled; boolean targetHudEnabled;
+        
+        int watermarkX, watermarkY;
+        int targetHudX, targetHudY;
+        int arrayListX, arrayListY;
+        int keybindsX, keybindsY;
+        int positionX, positionY;
+        int armorX, armorY;
+
+        int bindKillAura, bindScaffold, bindAutoTotem;
+    }
+}
