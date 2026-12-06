@@ -38,7 +38,6 @@ import java.util.Random;
 
 public class CheatClient implements ClientModInitializer {
     
-    // --- НАСТРОЙКИ HUD ---
     public static boolean watermarkEnabled = true;
     public static boolean arrayListEnabled = true;
     public static boolean keybindsHudEnabled = true;
@@ -46,7 +45,7 @@ public class CheatClient implements ClientModInitializer {
     public static boolean compassEnabled = true;
     public static boolean armorHudEnabled = true;
     public static boolean noFireEnabled = true;
-    public static boolean swordAnimEnabled = true; // НОВОЕ: Анимация удара
+    public static boolean swordAnimEnabled = true; // Оставляем для совместимости с конфигом
 
     public static boolean autosprintEnabled = false; 
     public static boolean scaffoldEnabled = false; 
@@ -74,9 +73,6 @@ public class CheatClient implements ClientModInitializer {
     public static int jumpCircleColor = 0xFF9B30FF;
     public static int jumpTimer = 0; 
     public static Vec3d jumpStartPos = new Vec3d(0, 0, 0);
-    
-    // Анимация меча
-    public static int swordAnimTimer = 0;
 
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f; 
@@ -95,7 +91,6 @@ public class CheatClient implements ClientModInitializer {
     private static boolean prevKeyKillAura = false;
     private static boolean prevKeyScaffold = false;
     private static boolean prevKeyTotem = false;
-    private static boolean wasSwinging = false;
 
     public static String notificationText = "";
     public static long notificationEndTime = 0;
@@ -138,15 +133,6 @@ public class CheatClient implements ClientModInitializer {
             }
             if (hitTicks > 0) hitTicks--;
 
-            // Логика анимации удара
-            if (swordAnimEnabled && client.player != null) {
-                if (client.player.handSwinging && !wasSwinging) {
-                    swordAnimTimer = 10;
-                }
-                wasSwinging = client.player.handSwinging;
-                if (swordAnimTimer > 0) swordAnimTimer--;
-            }
-
             if (client.world != null && client.player != null) {
                 if (weatherEnabled) client.world.setRainGradient(1.0f);
                 else if (client.world.getRainGradient(1.0f) > 0 && !client.world.isRaining()) client.world.setRainGradient(0.0f);
@@ -184,25 +170,6 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
-
-            // --- АНИМАЦИЯ МЕЧА (SLASH) ---
-            if (swordAnimEnabled && swordAnimTimer > 0) {
-                float progress = 1.0f - ((float)swordAnimTimer / 10.0f);
-                int alpha = (int)((1.0f - progress) * 255);
-                int color = (alpha << 24) | 0xFF00FF; // Фиолетовый
-                
-                int centerX = client.getWindow().getScaledWidth() / 2;
-                int centerY = client.getWindow().getScaledHeight() / 2;
-                
-                // Рисуем дугу (разрез)
-                for (int i = -90; i < 90; i += 5) {
-                    double angle = Math.toRadians(i + (progress * 180));
-                    int radius = (int)(progress * 150) + 50;
-                    int x = centerX + (int)(Math.cos(angle) * radius);
-                    int y = centerY + (int)(Math.sin(angle) * radius);
-                    drawContext.fill(x, y, x + 4, y + 4, color);
-                }
-            }
 
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
@@ -242,7 +209,6 @@ public class CheatClient implements ClientModInitializer {
             if (weatherEnabled) activeModules.add("Weather");
             if (fogEnabled) activeModules.add("Fog");
             if (noFireEnabled) activeModules.add("NoFire");
-            if (swordAnimEnabled) activeModules.add("SwordAnim");
 
             if (arrayListEnabled) {
                 int ay = arrayListY;
@@ -335,13 +301,13 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- ESP (2 РЕЖИМА) ---
+            // --- ESP ---
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity living && entity != client.player && entity.isAlive()) {
                         if (client.player.distanceTo(entity) > 128) continue;
                         
-                        if (espMode == 0) { // 3D Бокс с HP и дистанцией
+                        if (espMode == 0) { // 3D Бокс
                             Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
                             Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
                             float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
@@ -375,7 +341,7 @@ public class CheatClient implements ClientModInitializer {
                                 drawContext.drawTextWithShadow(client.textRenderer, name, (int)minX, (int)minY - 20, 0xFFFFFF);
                                 drawContext.drawTextWithShadow(client.textRenderer, dist, (int)minX, (int)minY - 10, color);
                             }
-                        } else if (espMode == 1) { // Скелет (Анимированный, без полосок)
+                        } else if (espMode == 1) { // Скелет
                             drawSkeletonESP(drawContext, living, tickDelta, client);
                         }
                     }
@@ -389,9 +355,9 @@ public class CheatClient implements ClientModInitializer {
                     Vec3d lerpedPos = targetEntity.getLerpedPos(tickDelta);
                     float alpha = 1.0f - (timeSince / 5000.0f);
                     int alphaInt = (int)(alpha * 255) << 24;
-                    int color = alphaInt | (0x9B30FF); // Фиолетовый
+                    int color = alphaInt | (0x9B30FF);
 
-                    if (targetEspMode == 0) { // ДУХИ (Крестики, как на фото 2)
+                    if (targetEspMode == 0) { // ДУХИ
                         for (int i = 0; i < 4; i++) {
                             double angle = (time / 300.0) + (i * Math.PI / 2);
                             double y = lerpedPos.y + targetEntity.getHeight() / 2 + Math.sin(time / 200.0 + i) * 0.3;
@@ -400,7 +366,7 @@ public class CheatClient implements ClientModInitializer {
                                 drawCross(drawContext, p[0], p[1], 4, color);
                             }
                         }
-                    } else if (targetEspMode == 1) { // СПИРАЛЬ (Как на фото 3)
+                    } else if (targetEspMode == 1) { // СПИРАЛЬ
                         float[] prev = null;
                         for (int i = 0; i <= 30; i++) {
                             double angle = (time / 200.0) + (i * Math.PI / 5);
@@ -412,13 +378,12 @@ public class CheatClient implements ClientModInitializer {
                                 prev = p;
                             } else prev = null;
                         }
-                    } else if (targetEspMode == 2) { // МАРКЕР (Стрелочка над головой, фото 4)
+                    } else if (targetEspMode == 2) { // МАРКЕР
                         Vec3d topPos = lerpedPos.add(0, targetEntity.getHeight() + 0.3, 0);
                         float[] p = project2D(topPos, client);
                         if (p != null) {
                             drawDiamond(drawContext, p[0], p[1], 5, color);
                             drawDiamond(drawContext, p[0], p[1], 3, 0xFFFFFFFF);
-                            // Линия вниз
                             drawContext.fill((int)p[0], (int)p[1] + 5, (int)p[0] + 1, (int)p[1] + 15, color);
                         }
                     }
@@ -509,14 +474,11 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- ОТРИСОВКА СКЕЛЕТА ---
     private void drawSkeletonESP(net.minecraft.client.gui.DrawContext context, LivingEntity entity, float tickDelta, MinecraftClient client) {
         Vec3d pos = entity.getLerpedPos(tickDelta);
-        float yaw = entity.getBodyYaw() + (entity.getHeadYaw() - entity.getBodyYaw()) * 0.5f; // Усредненный поворот
-        float pitch = entity.getPitch();
+        float yaw = entity.getBodyYaw() + (entity.getHeadYaw() - entity.getBodyYaw()) * 0.5f;
         int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
 
-        // Функция для вращения локальных координат вокруг игрока
         class Rot {
             Vec3d rotate(double x, double y, double z) {
                 double rad = Math.toRadians(-yaw);
@@ -527,7 +489,6 @@ public class CheatClient implements ClientModInitializer {
         }
         Rot r = new Rot();
 
-        // Точки скелета
         Vec3d head = r.rotate(0, 1.6, 0);
         Vec3d neck = r.rotate(0, 1.4, 0);
         Vec3d chest = r.rotate(0, 1.1, 0);
@@ -541,8 +502,8 @@ public class CheatClient implements ClientModInitializer {
         Vec3d lHip = r.rotate(0.15, 0.8, 0);
         Vec3d rHip = r.rotate(-0.15, 0.8, 0);
         
-        // Анимация ног (простое смещение вперед/назад в зависимости от limbSwing)
-        double swing = Math.sin(entity.limbSwing * 0.5) * 0.3;
+        // ИСПОЛЬЗУЕМ handSwingProgress ВМЕСТО limbSwing
+        double swing = Math.sin(entity.handSwingProgress * 0.5) * 0.3; 
         Vec3d lKnee = r.rotate(0.15, 0.4, swing);
         Vec3d rKnee = r.rotate(-0.15, 0.4, -swing);
         Vec3d lFoot = r.rotate(0.15, 0.0, swing);
@@ -574,12 +535,10 @@ public class CheatClient implements ClientModInitializer {
             drawLine2D(context, pPelvis, pLHip, color); drawLine2D(context, pLHip, pLKnee, color); drawLine2D(context, pLKnee, pLFoot, color);
             drawLine2D(context, pPelvis, pRHip, color); drawLine2D(context, pRHip, pRKnee, color); drawLine2D(context, pRKnee, pRFoot, color);
             
-            // Голова (квадрат)
             drawDiamond(context, pHead[0], pHead[1], 3, color);
         }
     }
 
-    // --- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ---
     private void drawCross(net.minecraft.client.gui.DrawContext context, float x, float y, int size, int color) {
         context.fill((int)x - size, (int)y - 1, (int)x + size, (int)y + 1, color);
         context.fill((int)x - 1, (int)y - size, (int)x + 1, (int)y + size, color);
@@ -729,4 +688,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-                }
+                                               }
