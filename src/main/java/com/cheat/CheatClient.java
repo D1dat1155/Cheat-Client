@@ -30,6 +30,9 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class CheatClient implements ClientModInitializer {
     
     public static boolean watermarkEnabled = true;
@@ -42,17 +45,10 @@ public class CheatClient implements ClientModInitializer {
     public static boolean targetEspEnabled = true;
     public static int targetEspMode = 0; 
 
-    // GIGA HAT SETTINGS
+    // GIGA HAT
     public static boolean gigaHatEnabled = true;
     public static int gigaHatColor = 0x809B30FF;
     public static int gigaHatMode = 0; 
-
-    // SWING ANIMATIONS
-    public static boolean swingAnimEnabled = true;
-    public static int swingAnimMode = 0; // 0 - Slash, 1 - Cross
-    public static int swingAnimColor = 0xFFFF0000; // Красный
-    public static int swingTimer = 0;
-    public static int maxSwingTimer = 10;
 
     // Block Overlay & Jump Circle
     public static boolean blockOverlayEnabled = true;
@@ -84,7 +80,6 @@ public class CheatClient implements ClientModInitializer {
     private static boolean prevKeyKillAura = false;
     private static boolean prevKeyScaffold = false;
     private static boolean prevKeyTotem = false;
-    private static boolean wasSwinging = false; // Для отслеживания взмаха
 
     // УВЕДОМЛЕНИЯ
     public static String notificationText = "";
@@ -95,11 +90,14 @@ public class CheatClient implements ClientModInitializer {
         notificationEndTime = System.currentTimeMillis() + 2000;
     }
 
-    public static int watermarkX = 5;
-    public static int watermarkY = 5;
+    // HUD КООРДИНАТЫ
+    public static int watermarkX = 10;
+    public static int watermarkY = 10;
     public static int targetHudX = 10;
-    public static int targetHudY = 50;
-    
+    public static int targetHudY = 60;
+    public static int activeModulesX = 10;
+    public static int activeModulesY = 100; // Позиция для списка модулей
+
     public static LivingEntity targetEntity = null;
     public static long lastHitTime = 0;
     public static int hitTicks = 0;
@@ -124,17 +122,6 @@ public class CheatClient implements ClientModInitializer {
                 if (client.options.forwardKey.isPressed()) client.player.setSprinting(true);
             }
             if (hitTicks > 0) hitTicks--;
-
-            // --- ЛОГИКА SWING ANIMATION ---
-            if (swingAnimEnabled && client.player != null) {
-                // Если игрок взмахивает рукой (удар)
-                if (client.player.handSwinging && !wasSwinging) {
-                    swingTimer = maxSwingTimer;
-                }
-                wasSwinging = client.player.handSwinging;
-                
-                if (swingTimer > 0) swingTimer--;
-            }
 
             if (jumpCircleEnabled && client.player != null) {
                 if (!client.player.isOnGround() && client.player.getVelocity().y > 0) {
@@ -170,7 +157,6 @@ public class CheatClient implements ClientModInitializer {
                 targetEntity = livingEntity;
                 lastHitTime = System.currentTimeMillis();
                 hitTicks = 10;
-                if (swingAnimEnabled) swingTimer = maxSwingTimer; // Триггер при ударе
             }
             return net.minecraft.util.ActionResult.PASS;
         });
@@ -195,33 +181,6 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
-            // --- ОТРИСОВКА SWING ANIMATION ---
-            if (swingAnimEnabled && swingTimer > 0) {
-                float progress = 1.0f - ((float)swingTimer / maxSwingTimer); // От 0 до 1
-                int centerX = client.getWindow().getScaledWidth() / 2;
-                int centerY = client.getWindow().getScaledHeight() / 2;
-                int alpha = (int)((1.0f - progress) * 255);
-                int color = (alpha << 24) | (swingAnimColor & 0x00FFFFFF);
-
-                if (swingAnimMode == 0) { // SLASH (Дуга)
-                    int radius = (int)(progress * 60);
-                    // Рисуем дугу (разрез) от верхнего правого до нижнего левого угла
-                    for (int i = 45; i < 135; i += 5) {
-                        double angle = Math.toRadians(i);
-                        int px = centerX + (int)(Math.cos(angle) * radius);
-                        int py = centerY + (int)(Math.sin(angle) * radius);
-                        drawContext.fill(px, py, px + 3, py + 3, color); // Толщина линии
-                    }
-                } else if (swingAnimMode == 1) { // CROSS (Звезда/Взрыв)
-                    int size = (int)(progress * 40);
-                    // Рисуем крест
-                    drawLine2D(drawContext, new float[]{centerX - size, centerY}, new float[]{centerX + size, centerY}, color);
-                    drawLine2D(drawContext, new float[]{centerX, centerY - size}, new float[]{centerX, centerY + size}, color);
-                    drawLine2D(drawContext, new float[]{centerX - size/2, centerY - size/2}, new float[]{centerX + size/2, centerY + size/2}, color);
-                    drawLine2D(drawContext, new float[]{centerX - size/2, centerY + size/2}, new float[]{centerX + size/2, centerY - size/2}, color);
-                }
-            }
-
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
@@ -229,6 +188,21 @@ public class CheatClient implements ClientModInitializer {
                 int y = (client.getWindow().getScaledHeight() - 65);
                 drawContext.fill(x - 4, y - 2, x + width + 4, y + 10, 0x90000000);
                 drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
+            }
+
+            // --- ACTIVE MODULES LIST (Активные модули) ---
+            List<String> activeModules = new ArrayList<>();
+            if (killAuraEnabled) activeModules.add("KillAura");
+            if (scaffoldEnabled) activeModules.add("Scaffold");
+            if (autoTotemEnabled) activeModules.add("AutoTotem");
+            if (espEnabled) activeModules.add("ESP");
+            if (gigaHatEnabled) activeModules.add("GigaHat");
+
+            int moduleY = activeModulesY;
+            drawContext.drawTextWithShadow(client.textRenderer, "Active:", activeModulesX, moduleY - 12, 0xFF9B30FF);
+            for (String mod : activeModules) {
+                drawContext.drawTextWithShadow(client.textRenderer, "> " + mod, activeModulesX, moduleY, 0xFFFFFF);
+                moduleY += 10;
             }
 
             // --- GIGA HAT ---
@@ -283,7 +257,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- 3D BLOCK OVERLAY ---
+            // --- ESP & BLOCK OVERLAY ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
@@ -328,7 +302,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- JUMP CIRCLE ---
             if (jumpCircleEnabled && jumpTimer > 0) {
                 float progress = (20f - jumpTimer) / 20f;
                 float radius = 0.1f + (progress * 1.5f); 
@@ -352,7 +325,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- ESP ---
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
@@ -406,7 +378,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- ВОДЯНОЙ ЗНАК И TARGET HUD ---
             if (watermarkEnabled) {
                 String t1 = "D1dat Client";
                 String t2 = "| " + client.getCurrentFps() + " FPS";
@@ -448,30 +419,20 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // ... (остальные методы handleBinds, updateAutoTotem, drawLine2D, updateScaffold, updateKillAura, findBestTarget, project2D, drawDiamond, drawLine, drawCircle остаются такими же)
     private void handleBinds(MinecraftClient client) {
         if (bindKillAura > 0) {
             boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindKillAura);
-            if (isPressed && !prevKeyKillAura) {
-                killAuraEnabled = !killAuraEnabled;
-                sendNotification("KillAura: " + (killAuraEnabled ? "ВКЛ" : "ВЫКЛ"));
-            }
+            if (isPressed && !prevKeyKillAura) { killAuraEnabled = !killAuraEnabled; sendNotification("KillAura: " + (killAuraEnabled ? "ВКЛ" : "ВЫКЛ")); }
             prevKeyKillAura = isPressed;
         }
         if (bindScaffold > 0) {
             boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindScaffold);
-            if (isPressed && !prevKeyScaffold) {
-                scaffoldEnabled = !scaffoldEnabled;
-                sendNotification("Scaffold: " + (scaffoldEnabled ? "ВКЛ" : "ВЫКЛ"));
-            }
+            if (isPressed && !prevKeyScaffold) { scaffoldEnabled = !scaffoldEnabled; sendNotification("Scaffold: " + (scaffoldEnabled ? "ВКЛ" : "ВЫКЛ")); }
             prevKeyScaffold = isPressed;
         }
         if (bindAutoTotem > 0) {
             boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindAutoTotem);
-            if (isPressed && !prevKeyTotem) {
-                autoTotemEnabled = !autoTotemEnabled;
-                sendNotification("AutoTotem: " + (autoTotemEnabled ? "ВКЛ" : "ВЫКЛ"));
-            }
+            if (isPressed && !prevKeyTotem) { autoTotemEnabled = !autoTotemEnabled; sendNotification("AutoTotem: " + (autoTotemEnabled ? "ВКЛ" : "ВЫКЛ")); }
             prevKeyTotem = isPressed;
         }
     }
@@ -678,4 +639,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                }
+        }
