@@ -44,13 +44,13 @@ public class CheatClient implements ClientModInitializer {
     public static boolean espEnabled = true; 
     public static int espMode = 0; 
     public static boolean targetEspEnabled = true;
-    public static int targetEspMode = 0; // 0 - Spirits, 1 - Helix, 2 - Ring, 3 - Aura
+    public static int targetEspMode = 0; // 0 - Spirits, 1 - Helix, 2 - Scanner, 3 - Aura
     public static boolean playerOutlineEnabled = true; 
 
     // --- ГРАФИКА ---
     public static boolean weatherEnabled = false;
     public static boolean fogEnabled = false;
-    public static int fogColor = 0xFF9B30FF; // Цвет для виньетки
+    public static int fogColor = 0xFF9B30FF;
 
     public static boolean gigaHatEnabled = true;
     public static int gigaHatColor = 0x809B30FF;
@@ -128,7 +128,6 @@ public class CheatClient implements ClientModInitializer {
                     client.world.setRainGradient(0.0f);
                 }
 
-                // Обводка ВСЕХ игроков, включая себя
                 for (PlayerEntity p : client.world.getPlayers()) {
                     p.setGlowing(playerOutlineEnabled);
                 }
@@ -178,11 +177,9 @@ public class CheatClient implements ClientModInitializer {
             if (fogEnabled) {
                 int width = client.getWindow().getScaledWidth();
                 int height = client.getWindow().getScaledHeight();
-                // Рисуем градиент от краев к центру
                 for (int i = 0; i < 50; i++) {
                     int alpha = (int)((50 - i) / 50.0f * 150);
                     int color = (alpha << 24) | (fogColor & 0x00FFFFFF);
-                    drawContext.fill(i, i, width - i, height - i, 0); // Очистка не нужна, просто рисуем рамки
                     drawContext.drawBorder(i, i, width - i * 2, height - i * 2, color);
                 }
             }
@@ -307,7 +304,7 @@ public class CheatClient implements ClientModInitializer {
                     int alphaInt = (int)(alpha * 255) << 24;
                     int color = alphaInt | (0x00FFFF); // Бирюзовый
 
-                    if (targetEspMode == 0) { // SPIRITS
+                    if (targetEspMode == 0) { // SPIRITS (Духи)
                         for (int i = 0; i < 3; i++) {
                             double angle = (time / 300.0) + (i * Math.PI * 2 / 3);
                             double y = lerpedPos.y + targetEntity.getHeight() / 2 + Math.sin(time / 200.0 + i) * 0.4;
@@ -317,7 +314,7 @@ public class CheatClient implements ClientModInitializer {
                                 drawDiamond(drawContext, p[0], p[1], 1, 0xFFFFFFFF);
                             }
                         }
-                    } else if (targetEspMode == 1) { // HELIX
+                    } else if (targetEspMode == 1) { // HELIX (Спираль)
                         float[] prev = null;
                         for (int i = 0; i <= 30; i++) {
                             double angle = (time / 200.0) + (i * Math.PI / 5);
@@ -329,17 +326,20 @@ public class CheatClient implements ClientModInitializer {
                                 prev = p;
                             } else prev = null;
                         }
-                    } else if (targetEspMode == 2) { // RING
-                        float[] prev = null;
-                        for (int i = 0; i <= 360; i += 10) {
-                            double angle = Math.toRadians(i + (time % 3600) / 10.0);
-                            float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.7, lerpedPos.y + targetEntity.getHeight() * 0.6, lerpedPos.z + Math.sin(angle) * 0.7), client);
-                            if (p != null) {
-                                if (prev != null) drawLine2D(drawContext, prev, p, color);
-                                prev = p;
-                            } else prev = null;
+                    } else if (targetEspMode == 2) { // SCANNER (Сканер) - ЗАМЕНА КОЛЬЦА
+                        float[] screenPos = project2D(lerpedPos.add(0, targetEntity.getHeight() / 2, 0), client);
+                        if (screenPos != null) {
+                            int centerX = client.getWindow().getScaledWidth() / 2;
+                            int centerY = client.getWindow().getScaledHeight(); // Линия от низа экрана
+                            
+                            // Рисуем линию сканера
+                            drawLine(drawContext, centerX, centerY, (int)screenPos[0], (int)screenPos[1], color);
+                            
+                            // Рисуем маркер прямо на цели
+                            drawDiamond(drawContext, screenPos[0], screenPos[1], 5, 0xFFFFFFFF);
+                            drawDiamond(drawContext, screenPos[0], screenPos[1], 3, color);
                         }
-                    } else if (targetEspMode == 3) { // AURA
+                    } else if (targetEspMode == 3) { // AURA (Аура)
                         for (int ring = 0; ring < 3; ring++) {
                             float[] prev = null;
                             double tilt = ring * Math.PI / 3;
@@ -347,7 +347,6 @@ public class CheatClient implements ClientModInitializer {
                                 double angle = Math.toRadians(i);
                                 double x = Math.cos(angle) * 0.8;
                                 double y = Math.sin(angle) * 0.8;
-                                // Наклоняем кольца
                                 double finalX = lerpedPos.x + x;
                                 double finalY = lerpedPos.y + targetEntity.getHeight() * 0.5 + y * Math.cos(tilt);
                                 double finalZ = lerpedPos.z + y * Math.sin(tilt);
@@ -601,4 +600,4 @@ public class CheatClient implements ClientModInitializer {
             if (e2 < dx) { err += dx; y1 += sy; }
         }
     }
-        }
+                    }
