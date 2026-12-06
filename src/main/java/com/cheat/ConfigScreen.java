@@ -8,15 +8,14 @@ import org.lwjgl.glfw.GLFW;
 
 public class ConfigScreen extends Screen {
 
-    private int currentCategory = 1; // Открываем на Movement
+    private int currentCategory = 1; 
     private final String[] categories = {"Render", "Movement", "Combat", "Misc", "Player", "Keybinds", "Active", "ESP"};
     
     private boolean isKillAuraSettingsOpen = false;
     private boolean isScaffoldSettingsOpen = false;
     private boolean isTotemSettingsOpen = false;
     
-    // Для биндов
-    private int waitingForBind = -1; // 0 - KillAura, 1 - Scaffold, 2 - Totem
+    private int waitingForBind = -1; 
     private boolean isDraggingTargetHud = false;
     private double dragOffsetX = 0;
     private double dragOffsetY = 0;
@@ -80,16 +79,16 @@ public class ConfigScreen extends Screen {
                 drawToggle(context, "Autosprint", x + 120, y + 30, x + 310, y + 28, CheatClient.autosprintEnabled, mouseX, mouseY);
                 drawToggle(context, "Scaffold", x + 120, y + 50, x + 310, y + 48, CheatClient.scaffoldEnabled, mouseX, mouseY);
                 drawSmallBtn(context, "Настройки", x + 120, y + 75, mouseX, mouseY);
-                drawBindBtn(context, "Бинд", CheatClient.bindScaffold, x + 220, y + 75, mouseX, mouseY, 1);
+                drawBindBtn(context, "Бинд", CheatClient.bindScaffold, x + 220, y + 75, mouseX, mouseY);
 
             } else if (currentCategory == 2) { // Combat
                 drawToggle(context, "KillAura", x + 120, y + 30, x + 310, y + 28, CheatClient.killAuraEnabled, mouseX, mouseY);
                 drawSmallBtn(context, "Настройки", x + 120, y + 55, mouseX, mouseY);
-                drawBindBtn(context, "Бинд", CheatClient.bindKillAura, x + 220, y + 55, mouseX, mouseY, 0);
+                drawBindBtn(context, "Бинд", CheatClient.bindKillAura, x + 220, y + 55, mouseX, mouseY);
 
                 drawToggle(context, "AutoTotem", x + 120, y + 90, x + 310, y + 88, CheatClient.autoTotemEnabled, mouseX, mouseY);
                 drawSmallBtn(context, "Настройки", x + 120, y + 115, mouseX, mouseY);
-                drawBindBtn(context, "Бинд", CheatClient.bindAutoTotem, x + 220, y + 115, mouseX, mouseY, 2);
+                drawBindBtn(context, "Бинд", CheatClient.bindAutoTotem, x + 220, y + 115, mouseX, mouseY);
                 
             } else if (currentCategory == 0) { // Render
                 drawToggle(context, "Watermark", x + 120, y + 30, x + 310, y + 28, CheatClient.watermarkEnabled, mouseX, mouseY);
@@ -111,8 +110,8 @@ public class ConfigScreen extends Screen {
 
         if (waitingForBind != -1) {
             context.fill(0, 0, this.width, this.height, 0xAA000000);
-            context.drawCenteredTextWithShadow(this.textRenderer, "Нажми любую клавишу для бинда...", this.width / 2, this.height / 2 - 10, 0xFFFFFF);
-            context.drawCenteredTextWithShadow(this.textRenderer, "ESC - отмена", this.width / 2, this.height / 2 + 10, 0xAAAAAA);
+            context.drawCenteredTextWithShadow(this.textRenderer, "Нажми клавишу...", this.width / 2, this.height / 2 - 10, 0xFFFFFF);
+            context.drawCenteredTextWithShadow(this.textRenderer, "ESC / Backspace - очистить", this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         }
     }
 
@@ -131,7 +130,7 @@ public class ConfigScreen extends Screen {
         context.drawTextWithShadow(this.textRenderer, text, x + 5, y + 6, 0xFFFFFF);
     }
     
-    private void drawBindBtn(DrawContext context, String text, int bindKey, int x, int y, int mouseX, int mouseY, int id) {
+    private void drawBindBtn(DrawContext context, String text, int bindKey, int x, int y, int mouseX, int mouseY) {
         String keyName = bindKey == GLFW.GLFW_KEY_UNKNOWN ? "None" : InputUtil.fromKeyCode(bindKey, 0).getLocalizedText().getString();
         boolean hover = mouseX >= x && mouseX <= x + 90 && mouseY >= y && mouseY <= y + 20;
         context.fill(x, y, x + 90, y + 20, hover ? 0xFF9B30FF : 0xFF333333);
@@ -170,7 +169,7 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (waitingForBind != -1) return true; // Ждем нажатия клавиши, клики игнорируем
+        if (waitingForBind != -1) return true; 
 
         int x = (this.width - 400) / 2;
         int y = (this.height - 250) / 2;
@@ -243,10 +242,20 @@ public class ConfigScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (waitingForBind != -1) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                waitingForBind = -1; // Отмена
+            // Очистка бинда
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
+                if (waitingForBind == 0) CheatClient.bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
+                else if (waitingForBind == 1) CheatClient.bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
+                else if (waitingForBind == 2) CheatClient.bindAutoTotem = GLFW.GLFW_KEY_UNKNOWN;
+                waitingForBind = -1;
                 return true;
             }
+            
+            // ЗАЩИТА: Запрещаем ставить на WASD и пробел, чтобы не было авто-включения
+            if (keyCode == GLFW.GLFW_KEY_W || keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_S || keyCode == GLFW.GLFW_KEY_D || keyCode == GLFW.GLFW_KEY_SPACE) {
+                return true; // Просто игнорируем
+            }
+
             if (waitingForBind == 0) CheatClient.bindKillAura = keyCode;
             else if (waitingForBind == 1) CheatClient.bindScaffold = keyCode;
             else if (waitingForBind == 2) CheatClient.bindAutoTotem = keyCode;
