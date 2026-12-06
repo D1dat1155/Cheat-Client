@@ -59,28 +59,27 @@ public class CheatClient implements ClientModInitializer {
     private static LivingEntity killAuraTarget = null;
     private static long lastAttackTime = 0;
 
-    // --- AUTO TOTEM ---
+    // AUTO TOTEM
     public static boolean autoTotemEnabled = false;
-    public static float autoTotemHealth = 10.0f; // Порог ХП (10 = 5 сердец)
+    public static float autoTotemHealth = 10.0f;
     private static long lastTotemSwap = 0;
 
-    // --- KEYBINDS (БИНДЫ) ---
+    // KEYBINDS
     public static int bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
     public static int bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
     public static int bindAutoTotem = GLFW.GLFW_KEY_UNKNOWN;
     
-    // Чтобы бинды не зажимались намертво
     private static boolean prevKeyKillAura = false;
     private static boolean prevKeyScaffold = false;
     private static boolean prevKeyTotem = false;
 
-    // --- УВЕДОМЛЕНИЯ ---
+    // УВЕДОМЛЕНИЯ
     public static String notificationText = "";
     public static long notificationEndTime = 0;
 
     public static void sendNotification(String text) {
         notificationText = text;
-        notificationEndTime = System.currentTimeMillis() + 2000; // 2 секунды
+        notificationEndTime = System.currentTimeMillis() + 2000;
     }
 
     public static int watermarkX = 5;
@@ -172,20 +171,16 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
-            // --- УВЕДОМЛЕНИЯ ---
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
                 int x = (client.getWindow().getScaledWidth() - width) / 2;
-                int y = client.getWindow().getScaledHeight() - 65; // Над хотбаром
+                int y = client.getWindow().getScaledHeight() - 65;
                 
-                // Задний фон
                 drawContext.fill(x - 4, y - 2, x + width + 4, y + 10, 0x90000000);
-                // Текст
                 drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
             }
 
-            // --- 3D BLOCK OVERLAY ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
@@ -230,7 +225,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- 3D JUMP CIRCLE ---
             if (jumpCircleEnabled && jumpTimer > 0) {
                 float progress = (20f - jumpTimer) / 20f;
                 float radius = 0.1f + (progress * 1.5f); 
@@ -256,7 +250,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- ESP ---
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
@@ -310,7 +303,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- Target ESP ---
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -351,7 +343,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- Watermark & Target HUD ---
             if (watermarkEnabled) {
                 String t1 = "D1dat Client";
                 String t2 = "| " + client.getCurrentFps() + " FPS";
@@ -393,9 +384,9 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- ЛОГИКА БИНДОВ ---
+    // --- ЛОГИКА БИНДОВ (ИСПРАВЛЕНО: > 0 вместо != UNKNOWN) ---
     private void handleBinds(MinecraftClient client) {
-        if (bindKillAura != GLFW.GLFW_KEY_UNKNOWN) {
+        if (bindKillAura > 0) {
             boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindKillAura);
             if (isPressed && !prevKeyKillAura) {
                 killAuraEnabled = !killAuraEnabled;
@@ -404,7 +395,7 @@ public class CheatClient implements ClientModInitializer {
             prevKeyKillAura = isPressed;
         }
 
-        if (bindScaffold != GLFW.GLFW_KEY_UNKNOWN) {
+        if (bindScaffold > 0) {
             boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindScaffold);
             if (isPressed && !prevKeyScaffold) {
                 scaffoldEnabled = !scaffoldEnabled;
@@ -413,7 +404,7 @@ public class CheatClient implements ClientModInitializer {
             prevKeyScaffold = isPressed;
         }
 
-        if (bindAutoTotem != GLFW.GLFW_KEY_UNKNOWN) {
+        if (bindAutoTotem > 0) {
             boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindAutoTotem);
             if (isPressed && !prevKeyTotem) {
                 autoTotemEnabled = !autoTotemEnabled;
@@ -423,19 +414,16 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // --- ЛОГИКА АВТО ТОТЕМА ---
     private void updateAutoTotem(MinecraftClient client) {
         if (client.player.getHealth() <= autoTotemHealth) {
-            if (client.player.getOffHandStack().getItem() == Items.TOTEM_OF_UNDYING) return; // Уже в руке
+            if (client.player.getOffHandStack().getItem() == Items.TOTEM_OF_UNDYING) return;
 
             long time = System.currentTimeMillis();
-            if (time - lastTotemSwap < 200) return; // Задержка
+            if (time - lastTotemSwap < 200) return;
 
-            // Ищем тотем в инвентаре (0-35 слоты инвентаря)
             for (int i = 0; i < 36; i++) {
                 if (client.player.getInventory().getStack(i).getItem() == Items.TOTEM_OF_UNDYING) {
-                    // Меняем местами с оффхендом (слот 40)
-                    int slot = i < 9 ? i + 36 : i; // В меню инвентаря хотбар это 36-44
+                    int slot = i < 9 ? i + 36 : i; 
                     client.interactionManager.clickSlot(client.player.playerScreenHandler.syncId, slot, 40, SlotActionType.SWAP, client.player);
                     lastTotemSwap = time;
                     break;
@@ -650,4 +638,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-            }
+                                }
