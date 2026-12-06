@@ -100,7 +100,7 @@ public class ConfigScreen extends Screen {
                     drawCard(context, "GigaHat", "Крутая шляпа", modX, modY + 135, CheatClient.gigaHatEnabled, mouseX, mouseY);
                     drawCard(context, "Jump Circle", "Круг при прыжке", modX, modY + 180, CheatClient.jumpCircleEnabled, mouseX, mouseY);
                     drawCard(context, "Block Overlay", "Обводка блока", modX, modY + 225, CheatClient.blockOverlayEnabled, mouseX, mouseY);
-                } else if (currentCategory == 3) { // РАЗНОЕ (КНОПКА СОХРАНЕНИЯ)
+                } else if (currentCategory == 3) { // РАЗНОЕ
                     boolean hover = mouseX >= modX && mouseX <= modX + 260 && mouseY >= modY && mouseY <= modY + 40;
                     context.fill(modX, modY, modX + 260, modY + 40, hover ? 0xFF252525 : 0xFF1C1C1C);
                     context.drawBorder(modX, modY, 260, 40, 0xFF9B30FF);
@@ -147,6 +147,7 @@ public class ConfigScreen extends Screen {
             drawCard(context, "Туман (Виньетка)", "Красивое затемнение", x + 130, y + 85, CheatClient.fogEnabled, mouseX, mouseY);
             drawCard(context, "Свечение игроков", "Видно от 3-го лица", x + 130, y + 130, CheatClient.playerOutlineEnabled, mouseX, mouseY);
             drawCard(context, "Убрать огонь", "No Fire Overlay", x + 130, y + 175, CheatClient.noFireEnabled, mouseX, mouseY);
+            drawCard(context, "Анимация меча", "Фиолетовый разрез", x + 130, y + 220, CheatClient.swordAnimEnabled, mouseX, mouseY);
         }
 
         context.drawTextWithShadow(this.textRenderer, "Нажми R чтобы закрыть", x + width - 150, y + height - 15, 0x888888);
@@ -207,8 +208,8 @@ public class ConfigScreen extends Screen {
     private void drawModeButton(DrawContext context, String prefix, int mode, int x, int y, int mouseX, int mouseY, int type) {
         context.fill(x, y, x + 150, y + 20, mouseX >= x && mouseX <= x + 150 && mouseY >= y && mouseY <= y + 20 ? 0xFF9B30FF : 0xFF333333);
         String modeName = "";
-        if (type == 0) modeName = switch (mode) { case 0 -> "3D Бокс"; case 1 -> "Маркер"; case 2 -> "Полоска HP"; case 3 -> "Сканер"; default -> "Неизвестно"; };
-        else if (type == 1) modeName = switch (mode) { case 0 -> "Духи"; case 1 -> "Спираль"; case 2 -> "Сканер"; case 3 -> "Аура"; default -> "Неизвестно"; };
+        if (type == 0) modeName = switch (mode) { case 0 -> "3D Бокс"; case 1 -> "Скелет"; default -> "Неизвестно"; };
+        else if (type == 1) modeName = switch (mode) { case 0 -> "Духи"; case 1 -> "Спираль"; case 2 -> "Маркер"; default -> "Неизвестно"; };
         else if (type == 2) modeName = switch (mode) { case 0 -> "Обычный"; case 1 -> "Башня"; case 2 -> "Вперед"; default -> "Неизвестно"; };
         context.drawTextWithShadow(this.textRenderer, prefix + modeName, x + 5, y + 6, 0xFFFFFF);
     }
@@ -249,10 +250,10 @@ public class ConfigScreen extends Screen {
                 if (mouseX >= modX + 150 && mouseX <= modX + 170 && mouseY >= modY + 40 && mouseY <= modY + 60) { CheatClient.autoTotemHealth = Math.min(20.0f, CheatClient.autoTotemHealth + 1.0f); ConfigManager.save(); return true; }
             } else if (isEspSettingsOpen) {
                 if (mouseX >= modX + 200 && mouseX <= modX + 260 && mouseY >= modY + 10 && mouseY <= modY + 25) { isEspSettingsOpen = false; return true; }
-                if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 40 && mouseY <= modY + 60) { CheatClient.espMode = (CheatClient.espMode + 1) % 4; ConfigManager.save(); return true; }
+                if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 40 && mouseY <= modY + 60) { CheatClient.espMode = (CheatClient.espMode + 1) % 2; ConfigManager.save(); return true; }
             } else if (isTargetEspSettingsOpen) {
                 if (mouseX >= modX + 200 && mouseX <= modX + 260 && mouseY >= modY + 10 && mouseY <= modY + 25) { isTargetEspSettingsOpen = false; return true; }
-                if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 40 && mouseY <= modY + 60) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 4; ConfigManager.save(); return true; }
+                if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 40 && mouseY <= modY + 60) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; ConfigManager.save(); return true; }
             } else {
                 if (currentCategory == 0) {
                     if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled; ConfigManager.save(); return true; }
@@ -276,7 +277,6 @@ public class ConfigScreen extends Screen {
                     if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 192 && mouseY <= modY + 204) { CheatClient.jumpCircleEnabled = !CheatClient.jumpCircleEnabled; ConfigManager.save(); return true; }
                     if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 237 && mouseY <= modY + 249) { CheatClient.blockOverlayEnabled = !CheatClient.blockOverlayEnabled; ConfigManager.save(); return true; }
                 } else if (currentCategory == 3) {
-                    // Обработка клика по кнопке СОХРАНИТЬ
                     if (mouseX >= modX && mouseX <= modX + 260 && mouseY >= modY && mouseY <= modY + 40) {
                         ConfigManager.save();
                         CheatClient.sendNotification("Конфиг успешно сохранен!");
@@ -297,6 +297,7 @@ public class ConfigScreen extends Screen {
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 57 && mouseY <= modY + 69) { CheatClient.fogEnabled = !CheatClient.fogEnabled; ConfigManager.save(); return true; }
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 102 && mouseY <= modY + 114) { CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled; ConfigManager.save(); return true; }
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 147 && mouseY <= modY + 159) { CheatClient.noFireEnabled = !CheatClient.noFireEnabled; ConfigManager.save(); return true; }
+            if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 192 && mouseY <= modY + 204) { CheatClient.swordAnimEnabled = !CheatClient.swordAnimEnabled; ConfigManager.save(); return true; }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -318,7 +319,7 @@ public class ConfigScreen extends Screen {
             isDraggingWatermark = false; isDraggingTargetHud = false; 
             isDraggingArrayList = false; isDraggingKeybinds = false; 
             isDraggingPosition = false; isDraggingArmor = false;
-            ConfigManager.save(); // Автосохранение после перетаскивания
+            ConfigManager.save();
         }
         return super.mouseReleased(mouseX, mouseY, button);
     }
@@ -344,4 +345,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                                }
+            }
