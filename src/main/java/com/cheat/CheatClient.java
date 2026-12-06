@@ -8,38 +8,34 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.render.Camera;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
-import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
 public class CheatClient implements ClientModInitializer {
     
-    // Настройки
     public static boolean watermarkEnabled = true;
     public static boolean autosprintEnabled = false; 
     public static boolean targetHudEnabled = true; 
     
     // Обычный ESP
     public static boolean espEnabled = true; 
-    public static int espMode = 0; // 0 - Бокс, 1 - Маркер, 2 - Полоска ХП, 3 - Сканер
+    public static int espMode = 0; // 0 - 3D Box, 1 - Marker, 2 - HP Bar, 3 - Scanner
 
     // Target ESP (эффекты на цели)
     public static boolean targetEspEnabled = true;
     public static int targetEspMode = 0; // 0 - Духи, 1 - Пульс, 2 - Кольцо
 
-    // Координаты
     public static int watermarkX = 5;
     public static int watermarkY = 5;
     public static int targetHudX = 10;
     public static int targetHudY = 50;
     
-    // Данные для Target HUD и Target ESP
     public static LivingEntity targetEntity = null;
     public static long lastHitTime = 0;
     public static int hitTicks = 0;
@@ -53,10 +49,7 @@ public class CheatClient implements ClientModInitializer {
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (guiKey.wasPressed()) {
-                client.setScreen(new ConfigScreen());
-            }
-
+            while (guiKey.wasPressed()) client.setScreen(new ConfigScreen());
             if (autosprintEnabled && client.player != null && client.currentScreen == null) {
                 if (client.options.forwardKey.isPressed()) client.player.setSprinting(true);
             }
@@ -72,40 +65,25 @@ public class CheatClient implements ClientModInitializer {
             return net.minecraft.util.ActionResult.PASS;
         });
 
-        // Команды чата
         ClientSendMessageEvents.ALLOW_CHAT.register((message) -> {
             if (message.startsWith(".wm ")) {
-                String[] parts = message.split(" ");
-                if (parts.length == 3) {
-                    try { watermarkX = Integer.parseInt(parts[1]); watermarkY = Integer.parseInt(parts[2]); } catch (Exception ignored) {}
-                }
+                String[] p = message.split(" ");
+                if (p.length == 3) try { watermarkX = Integer.parseInt(p[1]); watermarkY = Integer.parseInt(p[2]); } catch (Exception ignored) {}
                 return false; 
             }
             if (message.startsWith(".thud ")) {
-                String[] parts = message.split(" ");
-                if (parts.length == 3) {
-                    try { targetHudX = Integer.parseInt(parts[1]); targetHudY = Integer.parseInt(parts[2]); } catch (Exception ignored) {}
-                }
+                String[] p = message.split(" ");
+                if (p.length == 3) try { targetHudX = Integer.parseInt(p[1]); targetHudY = Integer.parseInt(p[2]); } catch (Exception ignored) {}
                 return false;
             }
             if (message.startsWith(".esp ")) {
-                String[] parts = message.split(" ");
-                if (parts.length == 2) {
-                    try {
-                        int mode = Integer.parseInt(parts[1]);
-                        if (mode >= 0 && mode <= 3) espMode = mode;
-                    } catch (Exception ignored) {}
-                }
+                String[] p = message.split(" ");
+                if (p.length == 2) try { int m = Integer.parseInt(p[1]); if (m >= 0 && m <= 3) espMode = m; } catch (Exception ignored) {}
                 return false;
             }
             if (message.startsWith(".tesp ")) {
-                String[] parts = message.split(" ");
-                if (parts.length == 2) {
-                    try {
-                        int mode = Integer.parseInt(parts[1]);
-                        if (mode >= 0 && mode <= 2) targetEspMode = mode;
-                    } catch (Exception ignored) {}
-                }
+                String[] p = message.split(" ");
+                if (p.length == 2) try { int m = Integer.parseInt(p[1]); if (m >= 0 && m <= 2) targetEspMode = m; } catch (Exception ignored) {}
                 return false;
             }
             return true;
@@ -119,16 +97,18 @@ public class CheatClient implements ClientModInitializer {
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
-                        double dist = client.player.distanceTo(entity);
-                        if (dist > 128) continue;
+                        if (client.player.distanceTo(entity) > 128) continue;
 
-                        float[] screenPos = project2D(entity.getPos().add(0, entity.getHeight() / 2, 0), client);
+                        // ИСПОЛЬЗУЕМ ИНТЕРПОЛЯЦИЮ ДЛЯ ПЛАВНОСТИ
+                        Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
+                        float[] screenPos = project2D(lerpedPos.add(0, entity.getHeight() / 2, 0), client);
+                        
                         if (screenPos != null) {
                             float x = screenPos[0];
                             float y = screenPos[1];
 
-                            if (espMode == 0) { // 3D Бокс (проекция всех углов)
-                                Box box = entity.getBoundingBox();
+                            if (espMode == 0) { // 3D Бокс
+                                Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos())); // Смещаем бокс под интерполяцию
                                 float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE;
                                 float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
                                 boolean valid = true;
@@ -149,9 +129,8 @@ public class CheatClient implements ClientModInitializer {
                                 }
                                 
                                 if (valid) {
-                                    int color = entity instanceof net.minecraft.entity.player.PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF; // Красный для игроков, фиолетовый для мобов
+                                    int color = entity instanceof net.minecraft.entity.player.PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
                                     drawContext.drawBorder((int)minX, (int)minY, (int)(maxX - minX), (int)(maxY - minY), color);
-                                    // Заливка
                                     drawContext.fill((int)minX, (int)minY, (int)maxX, (int)maxY, (color & 0x00FFFFFF) | 0x30000000);
                                 }
                             } else if (espMode == 1) { // Маркер
@@ -174,9 +153,9 @@ public class CheatClient implements ClientModInitializer {
             // --- 2. TARGET ESP (Эффекты на цели) ---
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
-                if (timeSince < 5000) { // Работает 5 секунд после удара
-                    // Берем позицию груди цели
-                    Vec3d chestPos = targetEntity.getPos().add(0, targetEntity.getHeight() * 0.7, 0);
+                if (timeSince < 5000) {
+                    Vec3d lerpedPos = targetEntity.getLerpedPos(tickDelta);
+                    Vec3d chestPos = lerpedPos.add(0, targetEntity.getHeight() * 0.7, 0);
                     float[] screenPos = project2D(chestPos, client);
                     
                     if (screenPos != null) {
@@ -186,22 +165,32 @@ public class CheatClient implements ClientModInitializer {
                         float alpha = 1.0f - (timeSince / 5000.0f);
                         int alphaInt = (int)(alpha * 255) << 24;
 
-                        if (targetEspMode == 0) { // ДУХИ (Летающие частицы)
+                        if (targetEspMode == 0) { // ДУХИ (Летают вокруг в 3D)
                             for (int i = 0; i < 4; i++) {
-                                double angle = time / 200.0 + (i * Math.PI / 2);
-                                float offX = (float) Math.cos(angle) * 35;
-                                float offY = (float) Math.sin(angle) * 20;
-                                
-                                // Рисуем "духа" (крестик)
-                                int color = (alphaInt | 0x00FFFF);
-                                drawContext.fill((int)(x + offX) - 2, (int)(y + offY) - 6, (int)(x + offX) + 2, (int)(y + offY) + 6, color);
-                                drawContext.fill((int)(x + offX) - 6, (int)(y + offY) - 2, (int)(x + offX) + 6, (int)(y + offY) + 2, color);
+                                // Вращение по кругу в 3D
+                                double angle = (time % 2000) / 2000.0 * Math.PI * 2 + (i * Math.PI / 2);
+                                double radius = 0.8; 
+                                double yOffset = Math.sin((time % 1000) / 1000.0 * Math.PI * 2) * 0.3;
+
+                                Vec3d spiritPos = new Vec3d(
+                                    lerpedPos.x + Math.cos(angle) * radius,
+                                    lerpedPos.y + targetEntity.getHeight() * 0.7 + yOffset,
+                                    lerpedPos.z + Math.sin(angle) * radius
+                                );
+
+                                float[] sPos = project2D(spiritPos, client);
+                                if (sPos != null) {
+                                    int color = (alphaInt | 0x00FFFF);
+                                    // Рисуем крестик в 3D-позиции
+                                    drawContext.fill((int)(sPos[0]) - 2, (int)(sPos[1]) - 6, (int)(sPos[0]) + 2, (int)(sPos[1]) + 6, color);
+                                    drawContext.fill((int)(sPos[0]) - 6, (int)(sPos[1]) - 2, (int)(sPos[0]) + 6, (int)(sPos[1]) + 2, color);
+                                }
                             }
-                        } else if (targetEspMode == 1) { // ПУЛЬС (Маркер который расширяется)
+                        } else if (targetEspMode == 1) { // ПУЛЬС
                             float pulse = (float) (Math.sin(time / 150.0) * 8) + 10;
                             int color = (alphaInt | 0xFF00FF);
                             drawContext.drawBorder((int)(x - pulse), (int)(y - pulse), (int)(pulse * 2), (int)(pulse * 2), color);
-                        } else if (targetEspMode == 2) { // КОЛЬЦО (Расширяющаяся окружность)
+                        } else if (targetEspMode == 2) { // КОЛЬЦО
                             float progress = (time % 1000) / 1000f;
                             int radius = (int)(progress * 50);
                             int color = (int)((1.0f - progress) * alpha * 255) << 24 | 0x00FF00;
@@ -213,13 +202,13 @@ public class CheatClient implements ClientModInitializer {
 
             // --- 3. ВОДЯНОЙ ЗНАК ---
             if (watermarkEnabled) {
-                String text1 = "Cheat Client";
-                String text2 = "| " + client.getCurrentFps() + " FPS";
-                int width = client.textRenderer.getWidth(text1) + client.textRenderer.getWidth(text2) + 15;
-                drawContext.fill(watermarkX, watermarkY, watermarkX + width, watermarkY + 14, 0x90000000);
+                String t1 = "Cheat Client";
+                String t2 = "| " + client.getCurrentFps() + " FPS";
+                int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
+                drawContext.fill(watermarkX, watermarkY, watermarkX + w, watermarkY + 14, 0x90000000);
                 drawContext.fill(watermarkX, watermarkY, watermarkX + 2, watermarkY + 14, 0xFF9B30FF);
-                drawContext.drawTextWithShadow(client.textRenderer, text1, watermarkX + 6, watermarkY + 3, 0xFF9B30FF);
-                drawContext.drawTextWithShadow(client.textRenderer, text2, watermarkX + 6 + client.textRenderer.getWidth(text1) + 4, watermarkY + 3, 0xFFFFFF);
+                drawContext.drawTextWithShadow(client.textRenderer, t1, watermarkX + 6, watermarkY + 3, 0xFF9B30FF);
+                drawContext.drawTextWithShadow(client.textRenderer, t2, watermarkX + 6 + client.textRenderer.getWidth(t1) + 4, watermarkY + 3, 0xFFFFFF);
             }
 
             // --- 4. TARGET HUD ---
@@ -241,8 +230,7 @@ public class CheatClient implements ClientModInitializer {
                     
                     drawContext.drawTextWithShadow(client.textRenderer, targetEntity.getName().getString(), targetHudX + 40, targetHudY + 6, 0xFFFFFF);
                     float health = targetEntity.getHealth();
-                    float maxHealth = targetEntity.getMaxHealth();
-                    float hpRatio = Math.max(0, Math.min(1, health / maxHealth));
+                    float hpRatio = Math.max(0, Math.min(1, health / targetEntity.getMaxHealth()));
                     int hpWidth = (int) (70 * hpRatio);
                     
                     drawContext.fill(targetHudX + 40, targetHudY + 18, targetHudX + 110, targetHudY + 24, 0xFF333333);
@@ -255,31 +243,45 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ---
-
+    // --- ИСПРАВЛЕННАЯ МАТЕМАТИКА ПРОЕКЦИИ ---
     private float[] project2D(Vec3d pos, MinecraftClient client) {
-        Vec3d cameraPos = client.gameRenderer.getCamera().getPos();
-        Matrix4f modelView = new Matrix4f().rotateX((float) Math.toRadians(-client.gameRenderer.getCamera().getPitch()))
-                .rotateY((float) Math.toRadians(-client.gameRenderer.getCamera().getYaw()));
-        Matrix4f projection = client.gameRenderer.getBasicProjectionMatrix((float) client.options.getFov().getValue());
+        Camera camera = client.gameRenderer.getCamera();
+        Vec3d camPos = camera.getPos();
+        
+        double x = pos.x - camPos.x;
+        double y = pos.y - camPos.y;
+        double z = pos.z - camPos.z;
 
-        Vector4f vector = new Vector4f((float)(pos.x - cameraPos.x), (float)(pos.y - cameraPos.y), (float)(pos.z - cameraPos.z), 1.0f);
-        vector.mul(modelView);
-        vector.mul(projection);
+        // Поворот по Yaw (Ось Y)
+        double yaw = Math.toRadians(-camera.getYaw());
+        double x1 = x * Math.cos(yaw) - z * Math.sin(yaw);
+        double z1 = x * Math.sin(yaw) + z * Math.cos(yaw);
+        double y1 = y;
 
-        if (vector.w <= 0.0f) return null;
+        // Поворот по Pitch (Ось X)
+        double pitch = Math.toRadians(-camera.getPitch());
+        double y2 = y1 * Math.cos(pitch) - z1 * Math.sin(pitch);
+        double z2 = y1 * Math.sin(pitch) + z1 * Math.cos(pitch);
+        double x2 = x1;
 
-        float x = (vector.x / vector.w) * 0.5f + 0.5f;
-        float y = (vector.y / vector.w) * 0.5f + 0.5f;
-        if (x < 0 || x > 1 || y < 0 || y > 1) return null;
+        if (z2 <= 0.1) return null; // За камерой
 
-        return new float[]{x * client.getWindow().getScaledWidth(), (1.0f - y) * client.getWindow().getScaledHeight()};
+        double fov = client.options.getFov().getValue();
+        double fovRad = Math.toRadians(fov);
+        double f = 1.0 / Math.tan(fovRad / 2.0);
+        double aspect = (double) client.getWindow().getScaledWidth() / client.getWindow().getScaledHeight();
+
+        double screenX = (x2 * f / aspect) / z2;
+        double screenY = (y2 * f) / z2;
+
+        float finalX = (float) ((screenX + 1.0) * 0.5 * client.getWindow().getScaledWidth());
+        float finalY = (float) ((1.0 - screenY) * 0.5 * client.getWindow().getScaledHeight());
+
+        return new float[]{finalX, finalY};
     }
 
     private void drawDiamond(net.minecraft.client.gui.DrawContext context, float x, float y, int size, int color) {
-        for (int i = 0; i <= size; i++) {
-            context.fill((int)x - i, (int)y + i, (int)x + i, (int)y + i + 1, color);
-        }
+        for (int i = 0; i <= size; i++) context.fill((int)x - i, (int)y + i, (int)x + i, (int)y + i + 1, color);
     }
 
     private void drawLine(net.minecraft.client.gui.DrawContext context, int x1, int y1, int x2, int y2, int color) {
@@ -310,4 +312,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-            }
+                                }
