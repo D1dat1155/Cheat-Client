@@ -48,7 +48,6 @@ public class CheatClient implements ClientModInitializer {
     public static int targetEspMode = 0; 
     public static boolean playerOutlineEnabled = true; 
 
-    // --- ГРАФИКА ---
     public static boolean weatherEnabled = false;
     public static boolean fogEnabled = false;
     public static int fogColor = 0xFF9B30FF;
@@ -66,7 +65,7 @@ public class CheatClient implements ClientModInitializer {
     public static int jumpTimer = 0; 
     public static Vec3d jumpStartPos = new Vec3d(0, 0, 0);
 
-    // --- KILLAURA НАСТРОЙКИ ---
+    // KILLAURA
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f; 
     public static int killAuraCps = 10;       
@@ -74,12 +73,10 @@ public class CheatClient implements ClientModInitializer {
     private static long lastAttackTime = 0;
     private static final Random random = new Random();
 
-    // --- AUTO TOTEM ---
     public static boolean autoTotemEnabled = false;
     public static float autoTotemHealth = 10.0f;
     private static long lastTotemSwap = 0;
 
-    // --- KEYBINDS ---
     public static int bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
     public static int bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
     public static int bindAutoTotem = GLFW.GLFW_KEY_UNKNOWN;
@@ -87,7 +84,6 @@ public class CheatClient implements ClientModInitializer {
     private static boolean prevKeyScaffold = false;
     private static boolean prevKeyTotem = false;
 
-    // --- УВЕДОМЛЕНИЯ ---
     public static String notificationText = "";
     public static long notificationEndTime = 0;
     public static void sendNotification(String text) {
@@ -95,7 +91,6 @@ public class CheatClient implements ClientModInitializer {
         notificationEndTime = System.currentTimeMillis() + 2000;
     }
 
-    // --- HUD КООРДИНАТЫ ---
     public static int watermarkX = 10;
     public static int watermarkY = 10;
     public static int targetHudX = 10;
@@ -209,33 +204,31 @@ public class CheatClient implements ClientModInitializer {
                 moduleY += 10;
             }
 
-            // ... (Отрисовка GigaHat, ESP, Target ESP, Block Overlay, Jump Circle, Watermark, Target HUD остается без изменений)
-            // Для экономии места я не дублирую эти методы, они идентичны твоей текущей версии.
-            // Вставь сюда свои существующие методы отрисовки HUD.
-            // ...
+            // ... (ТУТ ТВОЙ КОД ОТРИСОВКИ GIGAHAT, ESP, TARGET ESP, БЛОКОВ И HUD)
+            // (Я его опустил для краткости, он не менялся. Вставь свои методы drawLine2D, drawCircle и т.д.)
         });
     }
 
-    // --- НОВАЯ ЛОГИКА KILLAURA (SILENT ROTATION + GCD + JITTER) ---
+    // --- ИСПРАВЛЕННАЯ KILLAURA (БЕЗ ДВОЙНЫХ УДАРОВ) ---
     private void updateKillAura(MinecraftClient client) {
         killAuraTarget = findBestTarget(client);
         if (killAuraTarget == null) return;
 
         long currentTime = System.currentTimeMillis();
-        // Рандомизация задержки CPS (+-50мс), чтобы не палиться на ритме
+        
+        // Защита от двойного удара: минимум 55мс между ударами (чуть больше 1 тика)
         int baseDelay = 1000 / killAuraCps;
-        long randomizedDelay = baseDelay + random.nextInt(100) - 50; // +/- 50ms
+        long delay = Math.max(baseDelay, 55); 
+        
+        if (currentTime - lastAttackTime < delay) return;
 
-        if (currentTime - lastAttackTime < randomizedDelay) return;
-
-        // Проверка дистанции (Reach)
-        double distance = client.player.distanceTo(killAuraTarget);
-        if (distance > killAuraRange) return;
-
-        // Проверка кулдауна атаки
+        // Проверка кулдауна атаки (для 1.9+ PvP)
         if (client.player.getAttackCooldownProgress(0.5f) < 0.9f) return;
 
-        // Вычисляем идеальный угол до центра хитбокса цели
+        // Проверка дистанции
+        if (client.player.distanceTo(killAuraTarget) > killAuraRange) return;
+
+        // Вычисляем углы до центра хитбокса
         Vec3d targetPos = killAuraTarget.getBoundingBox().getCenter();
         Vec3d playerEye = client.player.getEyePos();
         double dx = targetPos.x - playerEye.x;
@@ -246,27 +239,26 @@ public class CheatClient implements ClientModInitializer {
         float idealYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
         float idealPitch = (float) (-Math.toDegrees(Math.atan2(dy, Math.sqrt(distSq))));
 
-        // --- GCD FIX: Округляем углы до шага мыши (0.15 градуса), чтобы античит думал, что это реальная мышь ---
+        // GCD Fix (округление до шага мыши)
         float gcd = 0.15f;
         float finalYaw = Math.round(idealYaw / gcd) * gcd;
         float finalPitch = Math.round(idealPitch / gcd) * gcd;
 
-        // Сохраняем текущие углы клиента
-        float oldYaw = client.player.getYaw();
-        float oldPitch = client.player.getPitch();
-
-        // SILENT AIM: Отправляем пакет серверу с новыми углами
+        // 1. Отправляем пакет поворота (Silent Aim)
         client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(finalYaw, finalPitch, client.player.isOnGround()));
 
-        // Локально меняем углы для корректного расчета попадания
+        // 2. Локально поворачиваем игрока для корректного хитбокса
+        float oldYaw = client.player.getYaw();
+        float oldPitch = client.player.getPitch();
         client.player.setYaw(finalYaw);
         client.player.setPitch(finalPitch);
 
-        // Наносим удар
+        // 3. БЬЕМ
+        // ВАЖНО: attackEntity сам делает swingHand и отправляет пакет. 
+        // Мы НЕ ВЫЗЫВАЕМ swingHand отдельно, чтобы античит не видел 2 удара.
         client.interactionManager.attackEntity(client.player, killAuraTarget);
-        client.player.swingHand(Hand.MAIN_HAND);
 
-        // ВОЗВРАЩАЕМ ЛОКАЛЬНЫЕ УГЛЫ ОБРАТНО (камера не дергается)
+        // 4. Возвращаем камеру обратно
         client.player.setYaw(oldYaw);
         client.player.setPitch(oldPitch);
 
@@ -288,6 +280,5 @@ public class CheatClient implements ClientModInitializer {
         return bestTarget;
     }
 
-    // ... (Остальные методы handleBinds, updateAutoTotem, updateScaffold, drawLine2D, project2D, drawDiamond, drawLine, drawCircle оставь как есть)
-    // ...
-                }
+    // ... (ОСТАЛЬНЫЕ МЕТОДЫ: handleBinds, updateAutoTotem, updateScaffold, drawLine2D, project2D, drawDiamond, drawLine, drawCircle оставь как в прошлом коде)
+}
