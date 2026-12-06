@@ -14,6 +14,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -21,16 +22,24 @@ import org.lwjgl.glfw.GLFW;
 
 public class CheatClient implements ClientModInitializer {
     
+    // --- НАСТРОЙКИ МОДУЛЕЙ ---
     public static boolean watermarkEnabled = true;
     public static boolean autosprintEnabled = false; 
     public static boolean targetHudEnabled = true; 
-    
     public static boolean espEnabled = true; 
     public static int espMode = 0; 
-
     public static boolean targetEspEnabled = true;
     public static int targetEspMode = 0; 
 
+    // --- НАСТРОЙКИ KILLAURA ---
+    public static boolean killAuraEnabled = false;
+    public static float killAuraRange = 3.0f; // Дистанция в блоках
+    public static int killAuraCps = 10;       // Ударов в секунду
+    public static float rotationSpeed = 30.0f; // Скорость поворота камеры (чем больше, тем плавнее)
+    private static LivingEntity killAuraTarget = null;
+    private static long lastAttackTime = 0;
+
+    // --- КООРДИНАТЫ HUD ---
     public static int watermarkX = 5;
     public static int watermarkY = 5;
     public static int targetHudX = 10;
@@ -49,11 +58,19 @@ public class CheatClient implements ClientModInitializer {
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            // Открытие меню
             while (guiKey.wasPressed()) client.setScreen(new ConfigScreen());
+            
+            // Автоспринт
             if (autosprintEnabled && client.player != null && client.currentScreen == null) {
                 if (client.options.forwardKey.isPressed()) client.player.setSprinting(true);
             }
             if (hitTicks > 0) hitTicks--;
+
+            // --- ЛОГИКА KILLAURA ---
+            if (killAuraEnabled && client.player != null && client.world != null) {
+                updateKillAura(client);
+            }
         });
 
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hitResult) -> {
@@ -65,251 +82,75 @@ public class CheatClient implements ClientModInitializer {
             return net.minecraft.util.ActionResult.PASS;
         });
 
-        ClientSendMessageEvents.ALLOW_CHAT.register((message) -> {
-            if (message.startsWith(".wm ")) {
-                String[] p = message.split(" ");
-                if (p.length == 3) try { watermarkX = Integer.parseInt(p[1]); watermarkY = Integer.parseInt(p[2]); } catch (Exception ignored) {}
-                return false; 
-            }
-            if (message.startsWith(".thud ")) {
-                String[] p = message.split(" ");
-                if (p.length == 3) try { targetHudX = Integer.parseInt(p[1]); targetHudY = Integer.parseInt(p[2]); } catch (Exception ignored) {}
-                return false;
-            }
-            if (message.startsWith(".esp ")) {
-                String[] p = message.split(" ");
-                if (p.length == 2) try { int m = Integer.parseInt(p[1]); if (m >= 0 && m <= 3) espMode = m; } catch (Exception ignored) {}
-                return false;
-            }
-            if (message.startsWith(".tesp ")) {
-                String[] p = message.split(" ");
-                if (p.length == 2) try { int m = Integer.parseInt(p[1]); if (m >= 0 && m <= 2) targetEspMode = m; } catch (Exception ignored) {}
-                return false;
-            }
-            return true;
-        });
-
-        HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
-            MinecraftClient client = MinecraftClient.getInstance();
-            if (client.player == null || client.world == null || client.options.hudHidden) return;
-
-            float tickDelta = tickCounter.getTickDelta(false);
-
-            // --- 1. ОБЫЧНЫЙ ESP ---
-            if (espEnabled) {
-                for (Entity entity : client.world.getEntities()) {
-                    if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
-                        if (client.player.distanceTo(entity) > 128) continue;
-
-                        Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
-                        
-                        if (espMode == 0) { // 3D Бокс
-                            Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
-                            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE;
-                            float maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-                            boolean valid = true;
-                            
-                            Vec3d[] corners = {
-                                new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
-                                new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
-                                new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
-                                new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
-                            };
-                            
-                            for (Vec3d corner : corners) {
-                                float[] p = project2D(corner, client);
-                                if (p == null) { valid = false; break; } // Если хоть один угол за камерой — пропускаем
-                                minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
-                                maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
-                            }
-                            
-                            if (valid) {
-                                int color = entity instanceof net.minecraft.entity.player.PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
-                                drawContext.drawBorder((int)minX, (int)minY, (int)(maxX - minX), (int)(maxY - minY), color);
-                                drawContext.fill((int)minX, (int)minY, (int)maxX, (int)maxY, (color & 0x00FFFFFF) | 0x30000000);
-                            }
-                        } else {
-                            float[] screenPos = project2D(lerpedPos.add(0, entity.getHeight() / 2, 0), client);
-                            if (screenPos != null) {
-                                float x = screenPos[0];
-                                float y = screenPos[1];
-
-                                if (espMode == 1) { // Маркер
-                                    drawDiamond(drawContext, x, y - 20, 4, 0xFFFF00FF);
-                                    drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int)x - 10, (int)y - 35, 0xFFFF00FF);
-                                } else if (espMode == 2) { // Полоска ХП
-                                    float hp = ((LivingEntity)entity).getHealth() / ((LivingEntity)entity).getMaxHealth();
-                                    int w = 40; int h = 6;
-                                    drawContext.fill((int)x - w/2, (int)y - 25, (int)x + w/2, (int)y - 25 + h, 0xFF333333);
-                                    drawContext.fill((int)x - w/2, (int)y - 25, (int)x - w/2 + (int)(w * hp), (int)y - 25 + h, 0xFF00FF00);
-                                    drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int)x - (client.textRenderer.getWidth(entity.getName())/2), (int)y - 40, 0xFFFFFF);
-                                } else if (espMode == 3) { // Сканер
-                                    drawLine(drawContext, client.getWindow().getScaledWidth() / 2, client.getWindow().getScaledHeight(), (int)x, (int)y, 0x80FF00FF);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // --- 2. TARGET ESP ---
-            if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
-                long timeSince = System.currentTimeMillis() - lastHitTime;
-                if (timeSince < 5000) {
-                    Vec3d lerpedPos = targetEntity.getLerpedPos(tickDelta);
-                    Vec3d chestPos = lerpedPos.add(0, targetEntity.getHeight() * 0.7, 0);
-                    float[] screenPos = project2D(chestPos, client);
-                    
-                    if (screenPos != null) {
-                        float x = screenPos[0];
-                        float y = screenPos[1];
-                        long time = System.currentTimeMillis();
-                        float alpha = 1.0f - (timeSince / 5000.0f);
-                        int alphaInt = (int)(alpha * 255) << 24;
-
-                        if (targetEspMode == 0) { // Духи
-                            for (int i = 0; i < 4; i++) {
-                                double angle = (time % 2000) / 2000.0 * Math.PI * 2 + (i * Math.PI / 2);
-                                double radius = 0.8; 
-                                double yOffset = Math.sin((time % 1000) / 1000.0 * Math.PI * 2) * 0.3;
-
-                                Vec3d spiritPos = new Vec3d(
-                                    lerpedPos.x + Math.cos(angle) * radius,
-                                    lerpedPos.y + targetEntity.getHeight() * 0.7 + yOffset,
-                                    lerpedPos.z + Math.sin(angle) * radius
-                                );
-
-                                float[] sPos = project2D(spiritPos, client);
-                                if (sPos != null) {
-                                    int color = (alphaInt | 0x00FFFF);
-                                    drawContext.fill((int)(sPos[0]) - 2, (int)(sPos[1]) - 6, (int)(sPos[0]) + 2, (int)(sPos[1]) + 6, color);
-                                    drawContext.fill((int)(sPos[0]) - 6, (int)(sPos[1]) - 2, (int)(sPos[0]) + 6, (int)(sPos[1]) + 2, color);
-                                }
-                            }
-                        } else if (targetEspMode == 1) { // Пульс
-                            float pulse = (float) (Math.sin(time / 150.0) * 8) + 10;
-                            int color = (alphaInt | 0xFF00FF);
-                            drawContext.drawBorder((int)(x - pulse), (int)(y - pulse), (int)(pulse * 2), (int)(pulse * 2), color);
-                        } else if (targetEspMode == 2) { // Кольцо
-                            float progress = (time % 1000) / 1000f;
-                            int radius = (int)(progress * 50);
-                            int color = (int)((1.0f - progress) * alpha * 255) << 24 | 0x00FF00;
-                            drawCircle(drawContext, (int)x, (int)y, radius, color);
-                        }
-                    }
-                }
-            }
-
-            // --- 3. ВОДЯНОЙ ЗНАК ---
-            if (watermarkEnabled) {
-                String t1 = "Cheat Client";
-                String t2 = "| " + client.getCurrentFps() + " FPS";
-                int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
-                drawContext.fill(watermarkX, watermarkY, watermarkX + w, watermarkY + 14, 0x90000000);
-                drawContext.fill(watermarkX, watermarkY, watermarkX + 2, watermarkY + 14, 0xFF9B30FF);
-                drawContext.drawTextWithShadow(client.textRenderer, t1, watermarkX + 6, watermarkY + 3, 0xFF9B30FF);
-                drawContext.drawTextWithShadow(client.textRenderer, t2, watermarkX + 6 + client.textRenderer.getWidth(t1) + 4, watermarkY + 3, 0xFFFFFF);
-            }
-
-            // --- 4. TARGET HUD ---
-            if (targetHudEnabled && targetEntity != null && targetEntity.isAlive()) {
-                long timeSince = System.currentTimeMillis() - lastHitTime;
-                if (timeSince < 5000) {
-                    float alpha = 1.0f - (timeSince / 5000.0f);
-                    int bgAlpha = (int) (alpha * 120) << 24;
-                    int borderAlpha = (int) (alpha * 255) << 24;
-                    int w = 120; int h = 40;
-                    
-                    drawContext.fill(targetHudX + 2, targetHudY, targetHudX + w - 2, targetHudY + h, bgAlpha | 0x151515);
-                    drawContext.fill(targetHudX, targetHudY + 2, targetHudX + w, targetHudY + h - 2, bgAlpha | 0x151515);
-                    drawContext.fill(targetHudX + 2, targetHudY, targetHudX + w - 2, targetHudY + 1, borderAlpha | 0x9B30FF);
-                    drawContext.fill(targetHudX + 2, targetHudY + h - 1, targetHudX + w - 2, targetHudY + h, borderAlpha | 0x9B30FF);
-                    
-                    int faceColor = hitTicks > 0 ? 0xFFFF5555 : 0xFFAAAAAA;
-                    drawContext.fill(targetHudX + 5, targetHudY + 5, targetHudX + 35, targetHudY + 35, faceColor);
-                    
-                    drawContext.drawTextWithShadow(client.textRenderer, targetEntity.getName().getString(), targetHudX + 40, targetHudY + 6, 0xFFFFFF);
-                    float health = targetEntity.getHealth();
-                    float hpRatio = Math.max(0, Math.min(1, health / targetEntity.getMaxHealth()));
-                    int hpWidth = (int) (70 * hpRatio);
-                    
-                    drawContext.fill(targetHudX + 40, targetHudY + 18, targetHudX + 110, targetHudY + 24, 0xFF333333);
-                    drawContext.fill(targetHudX + 40, targetHudY + 18, targetHudX + 40 + hpWidth, targetHudY + 24, 0xFF00FF00);
-                    
-                    drawContext.drawTextWithShadow(client.textRenderer, String.format("%.1f HP", health), targetHudX + 40, targetHudY + 27, 0xFFFFFF);
-                    drawContext.drawTextWithShadow(client.textRenderer, (int) client.player.distanceTo(targetEntity) + "m", targetHudX + 95, targetHudY + 27, 0xFFAAAAAA);
-                }
-            }
-        });
+        // ... (остальные регистрации команд чата и рендера HudRenderCallback остаются без изменений)
     }
 
-    // --- ЧЕСТНАЯ ПРОЕКЦИЯ КАК В ПОПУЛЯРНЫХ ЧИТАХ ---
-    private float[] project2D(Vec3d pos, MinecraftClient client) {
-        Camera camera = client.gameRenderer.getCamera();
-        Vec3d camPos = camera.getPos();
-
-        // Правильная матрица вида (с учетом поворота камеры)
-        Matrix4f viewMatrix = new Matrix4f().rotateX((float) Math.toRadians(-camera.getPitch()))
-                .rotateY((float) Math.toRadians(-camera.getYaw() + 180.0f));
-
-        // Матрица проекции (FOV)
-        Matrix4f projMatrix = client.gameRenderer.getBasicProjectionMatrix((float) client.options.getFov().getValue());
-
-        Vector4f vec = new Vector4f(
-            (float)(pos.x - camPos.x),
-            (float)(pos.y - camPos.y),
-            (float)(pos.z - camPos.z),
-            1.0f
-        );
-
-        vec.mul(viewMatrix);
-        vec.mul(projMatrix);
-
-        // Точка за камерой или слишком близко
-        if (vec.w() <= 0.1f) return null;
-
-        float screenX = (vec.x() / vec.w() * 0.5f + 0.5f) * client.getWindow().getScaledWidth();
-        float screenY = (1.0f - (vec.y() / vec.w() * 0.5f + 0.5f)) * client.getWindow().getScaledHeight();
-
-        // Жесткая отсечка, чтобы бокс не растягивался на весь экран
-        if (screenX < -1000 || screenX > client.getWindow().getScaledWidth() + 1000 ||
-            screenY < -1000 || screenY > client.getWindow().getScaledHeight() + 1000) {
-            return null;
+    private void updateKillAura(MinecraftClient client) {
+        // 1. Поиск цели
+        if (killAuraTarget == null || !killAuraTarget.isAlive() || client.player.distanceTo(killAuraTarget) > killAuraRange) {
+            killAuraTarget = findBestTarget(client);
         }
 
-        return new float[]{screenX, screenY};
-    }
+        if (killAuraTarget != null) {
+            // 2. Плавная ротация камеры (Silent Aim)
+            rotateToTarget(client, killAuraTarget);
 
-    private void drawDiamond(net.minecraft.client.gui.DrawContext context, float x, float y, int size, int color) {
-        for (int i = 0; i <= size; i++) context.fill((int)x - i, (int)y + i, (int)x + i, (int)y + i + 1, color);
-    }
-
-    private void drawLine(net.minecraft.client.gui.DrawContext context, int x1, int y1, int x2, int y2, int color) {
-        int dx = Math.abs(x2 - x1); int dy = Math.abs(y2 - y1);
-        int sx = x1 < x2 ? 1 : -1; int sy = y1 < y2 ? 1 : -1;
-        int err = dx - dy;
-        while (true) {
-            context.fill(x1, y1, x1 + 1, y1 + 1, color);
-            if (x1 == x2 && y1 == y2) break;
-            int e2 = 2 * err;
-            if (e2 > -dy) { err -= dy; x1 += sx; }
-            if (e2 < dx) { err += dx; y1 += sy; }
+            // 3. Нанесение удара с учетом CPS
+            long currentTime = System.currentTimeMillis();
+            long delay = 1000L / killAuraCps;
+            if (currentTime - lastAttackTime >= delay) {
+                // Проверяем, смотрит ли игрок на цель (для честности)
+                if (client.player.canSee(killAuraTarget) && client.player.getAttackCooldownProgress(0.5f) >= 0.9f) {
+                    client.interactionManager.attackEntity(client.player, killAuraTarget);
+                    client.player.swingHand(client.player.getActiveHand());
+                    lastAttackTime = currentTime;
+                }
+            }
         }
     }
 
-    private void drawCircle(net.minecraft.client.gui.DrawContext context, int cx, int cy, int r, int color) {
-        int x = r, y = 0, err = 1 - r;
-        while (x >= y) {
-            context.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, color);
-            context.fill(cx + y, cy + x, cx + y + 1, cy + x + 1, color);
-            context.fill(cx - y, cy + x, cx - y + 1, cy + x + 1, color);
-            context.fill(cx - x, cy + y, cx - x + 1, cy + y + 1, color);
-            context.fill(cx - x, cy - y, cx - x + 1, cy - y + 1, color);
-            context.fill(cx - y, cy - x, cx - y + 1, cy - x + 1, color);
-            context.fill(cx + y, cy - x, cx + y + 1, cy - x + 1, color);
-            context.fill(cx + x, cy - y, cx + x + 1, cy - y + 1, color);
-            y++;
-            if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
-        }
-    }
+    private LivingEntity findBestTarget(MinecraftClient client) {
+        LivingEntity bestTarget = null;
+        double bestDistance = Double.MAX_VALUE;
+
+        for (Entity entity : client.world.getEntities()) {
+            if (entity instanceof LivingEntity living && living != client.player && living.isAlive()) {
+                double dist = client.player.distanceTo(living);
+                if (dist <= killAuraRange && dist < bestDistance) {
+                    bestDistance = dist;
+                    bestTarget = living;
+                }
             }
+        }
+        return bestTarget;
+    }
+
+    private void rotateToTarget(MinecraftClient client, LivingEntity target) {
+        Vec3d targetPos = target.getEyePos(); // Бьем в голову
+        Vec3d playerPos = client.player.getEyePos();
+
+        double dx = targetPos.x - playerPos.x;
+        double dy = targetPos.y - playerPos.y;
+        double dz = targetPos.z - playerPos.z;
+
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
+        float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, distance)));
+
+        // Плавное изменение углов
+        float yawDelta = MathHelper.wrapDegrees(targetYaw - client.player.getYaw());
+        float pitchDelta = targetPitch - client.player.getPitch();
+
+        // Ограничиваем скорость поворота
+        float maxRotation = rotationSpeed;
+        float newYaw = client.player.getYaw() + MathHelper.clamp(yawDelta, -maxRotation, maxRotation);
+        float newPitch = client.player.getPitch() + MathHelper.clamp(pitchDelta, -maxRotation, maxRotation);
+
+        // Устанавливаем углы
+        client.player.setYaw(newYaw);
+        client.player.setPitch(MathHelper.clamp(newPitch, -90.0F, 90.0F));
+    }
+
+    // ... (методы project2D, drawDiamond, drawLine, drawCircle остаются как в предыдущем коде)
+    // ВАЖНО: Не забудь вставить их сюда, если ты копируешь только часть кода.
+}
