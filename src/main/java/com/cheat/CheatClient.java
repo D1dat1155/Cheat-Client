@@ -47,7 +47,7 @@ public class CheatClient implements ClientModInitializer {
     public static boolean jumpCircleEnabled = true;
     public static int jumpCircleColor = 0xFF9B30FF;
     public static int jumpTimer = 0; 
-    public static Vec3d jumpStartPos = new Vec3d(0, 0, 0); // Позиция, где был прыжок
+    public static Vec3d jumpStartPos = new Vec3d(0, 0, 0);
 
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f; 
@@ -85,12 +85,11 @@ public class CheatClient implements ClientModInitializer {
             }
             if (hitTicks > 0) hitTicks--;
 
-            // ЛОГИКА JUMP CIRCLE (С сохранением позиции)
             if (jumpCircleEnabled && client.player != null) {
                 if (!client.player.isOnGround() && client.player.getVelocity().y > 0) {
                     if (jumpTimer <= 0) {
-                        jumpTimer = 20; // Запускаем анимацию на 20 тиков (~1 сек)
-                        jumpStartPos = client.player.getPos(); // ЗАПОМИНАЕМ МЕСТО ПРЫЖКА
+                        jumpTimer = 20; 
+                        jumpStartPos = client.player.getPos(); 
                     }
                 }
                 if (jumpTimer > 0) jumpTimer--;
@@ -136,7 +135,7 @@ public class CheatClient implements ClientModInitializer {
 
             float tickDelta = tickCounter.getTickDelta(false);
 
-            // --- ОПТИМИЗИРОВАННЫЙ 3D BLOCK OVERLAY ---
+            // --- ИДЕАЛЬНЫЙ 3D BLOCK OVERLAY ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
@@ -159,18 +158,24 @@ public class CheatClient implements ClientModInitializer {
                 if (valid) {
                     int outlineColor = 0xFF000000 | (overlayColor & 0x00FFFFFF);
                     
-                    // Нижний квадрат
-                    drawContext.drawBorder((int)pts[0][0], (int)pts[0][1], (int)(pts[2][0] - pts[0][0]), (int)(pts[2][1] - pts[0][1]), outlineColor);
-                    // Верхний квадрат
-                    drawContext.drawBorder((int)pts[4][0], (int)pts[4][1], (int)(pts[6][0] - pts[4][0]), (int)(pts[6][1] - pts[4][1]), outlineColor);
-                    
-                    // 4 вертикальные линии
+                    // Рисуем ВСЕ 12 ребер куба линиями
+                    // Низ
+                    drawLine2D(drawContext, pts[0], pts[1], outlineColor);
+                    drawLine2D(drawContext, pts[1], pts[2], outlineColor);
+                    drawLine2D(drawContext, pts[2], pts[3], outlineColor);
+                    drawLine2D(drawContext, pts[3], pts[0], outlineColor);
+                    // Верх
+                    drawLine2D(drawContext, pts[4], pts[5], outlineColor);
+                    drawLine2D(drawContext, pts[5], pts[6], outlineColor);
+                    drawLine2D(drawContext, pts[6], pts[7], outlineColor);
+                    drawLine2D(drawContext, pts[7], pts[4], outlineColor);
+                    // Вертикали
                     drawLine2D(drawContext, pts[0], pts[4], outlineColor);
                     drawLine2D(drawContext, pts[1], pts[5], outlineColor);
                     drawLine2D(drawContext, pts[2], pts[6], outlineColor);
                     drawLine2D(drawContext, pts[3], pts[7], outlineColor);
 
-                    // Заливка
+                    // Заливка (2D)
                     float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
                     for (float[] p : pts) {
                         minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
@@ -181,26 +186,34 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- JUMP CIRCLE (Теперь остается на земле) ---
+            // --- НАСТОЯЩИЙ 3D JUMP CIRCLE (Эллипс на земле) ---
             if (jumpCircleEnabled && jumpTimer > 0) {
-                // Берем сохраненную позицию прыжка
-                Vec3d footPos = new Vec3d(jumpStartPos.x, jumpStartPos.y + 0.05, jumpStartPos.z);
-                float[] screenPos = project2D(footPos, client);
+                float progress = (20f - jumpTimer) / 20f;
+                float radius = 0.1f + (progress * 1.5f); // Радиус растет от 0.1 до 1.6 блоков
+                int alpha = (int) ((1.0f - progress) * 255);
+                int currentColor = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
 
-                if (screenPos != null) {
-                    float progress = (20f - jumpTimer) / 20f;
-                    int radius = (int) (progress * 50); 
-                    int alpha = (int) ((1.0f - progress) * 255);
+                float[] prevPoint = null;
+                // Рисуем 3D-кольцо, проходя по кругу и проецируя точки на экран
+                for (int i = 0; i <= 360; i += 15) { // Шаг 15 градусов, чтобы не лагало
+                    double angle = Math.toRadians(i);
+                    double px = jumpStartPos.x + Math.cos(angle) * radius;
+                    double pz = jumpStartPos.z + Math.sin(angle) * radius;
+                    Vec3d p3d = new Vec3d(px, jumpStartPos.y + 0.05, pz);
+                    float[] p2d = project2D(p3d, client);
 
-                    int currentColor = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
-                    
-                    for (int i = 0; i < 3; i++) {
-                        drawCircle(drawContext, (int) screenPos[0], (int) screenPos[1], radius - i, currentColor);
+                    if (p2d != null) {
+                        if (prevPoint != null) {
+                            drawLine2D(drawContext, prevPoint, p2d, currentColor);
+                        }
+                        prevPoint = p2d;
+                    } else {
+                        prevPoint = null;
                     }
                 }
             }
 
-            // ... (ESP, TargetESP, Watermark, TargetHud остаются как были)
+            // ... (ESP и остальное без изменений)
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity && entity != client.player && entity.isAlive()) {
@@ -349,7 +362,6 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // ... (Остальные методы updateScaffold, updateKillAura, findBestTarget, project2D, drawDiamond, drawLine, drawCircle остаются без изменений)
     private void updateScaffold(MinecraftClient client) {
         long currentTime = System.currentTimeMillis();
         if (currentTime - lastScaffoldPlace < 80) return; 
@@ -545,4 +557,4 @@ public class CheatClient implements ClientModInitializer {
             if (err < 0) err += 2 * y + 1; else { x--; err += 2 * (y - x) + 1; }
         }
     }
-                                                                                                                            }
+                              }
