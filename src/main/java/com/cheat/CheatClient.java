@@ -385,4 +385,4 @@ public class CheatClient implements ClientModInitializer {
 
     // (Остальные методы: project2D, drawLine2D, updateKillAura, updateScaffold, updateAutoTotem, handleBinds, WorldParticle, drawWorldParticle, drawSkeletonESP, drawFilledCircle, drawDiamond)
     // ОНИ ДОЛЖНЫ БЫТЬ ЗДЕСЬ. Вставь их из своего предыдущего файла, если они потерялись.
-                         }
+                        }
