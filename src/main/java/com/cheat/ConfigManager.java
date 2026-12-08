@@ -42,6 +42,10 @@ public class ConfigManager {
         data.jumpCircleEnabled = CheatClient.jumpCircleEnabled;
         data.autosprintEnabled = CheatClient.autosprintEnabled;
         data.targetHudEnabled = CheatClient.targetHudEnabled;
+        
+        // ЧАСТИЦЫ
+        data.worldParticlesEnabled = CheatClient.worldParticlesEnabled;
+        data.worldParticleType = CheatClient.worldParticleType;
 
         data.watermarkX = CheatClient.watermarkX; data.watermarkY = CheatClient.watermarkY;
         data.targetHudX = CheatClient.targetHudX; data.targetHudY = CheatClient.targetHudY;
@@ -93,6 +97,10 @@ public class ConfigManager {
             CheatClient.jumpCircleEnabled = data.jumpCircleEnabled;
             CheatClient.autosprintEnabled = data.autosprintEnabled;
             CheatClient.targetHudEnabled = data.targetHudEnabled;
+            
+            // ЧАСТИЦЫ
+            CheatClient.worldParticlesEnabled = data.worldParticlesEnabled;
+            CheatClient.worldParticleType = data.worldParticleType;
 
             CheatClient.watermarkX = data.watermarkX; CheatClient.watermarkY = data.watermarkY;
             CheatClient.targetHudX = data.targetHudX; CheatClient.targetHudY = data.targetHudY;
@@ -123,6 +131,8 @@ public class ConfigManager {
         boolean fogEnabled; boolean gigaHatEnabled; boolean blockOverlayEnabled;
         boolean jumpCircleEnabled; boolean autosprintEnabled; boolean targetHudEnabled;
         
+        boolean worldParticlesEnabled; int worldParticleType;
+        
         int watermarkX, watermarkY;
         int targetHudX, targetHudY;
         int arrayListX, arrayListY;
@@ -132,4 +142,4 @@ public class ConfigManager {
 
         int bindKillAura, bindScaffold, bindAutoTotem;
     }
-}
+                }
