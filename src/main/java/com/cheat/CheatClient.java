@@ -38,6 +38,7 @@ import java.util.Random;
 
 public class CheatClient implements ClientModInitializer {
     
+    // --- НАСТРОЙКИ HUD ---
     public static boolean watermarkEnabled = true;
     public static boolean arrayListEnabled = true;
     public static boolean keybindsHudEnabled = true;
@@ -45,7 +46,7 @@ public class CheatClient implements ClientModInitializer {
     public static boolean compassEnabled = true;
     public static boolean armorHudEnabled = true;
     public static boolean noFireEnabled = true;
-    public static boolean swordAnimEnabled = true; // Оставляем для совместимости с конфигом
+    public static boolean swordAnimEnabled = true;
 
     public static boolean autosprintEnabled = false; 
     public static boolean scaffoldEnabled = false; 
@@ -341,7 +342,7 @@ public class CheatClient implements ClientModInitializer {
                                 drawContext.drawTextWithShadow(client.textRenderer, name, (int)minX, (int)minY - 20, 0xFFFFFF);
                                 drawContext.drawTextWithShadow(client.textRenderer, dist, (int)minX, (int)minY - 10, color);
                             }
-                        } else if (espMode == 1) { // Скелет
+                        } else if (espMode == 1) { // Скелет (Оптимизированный)
                             drawSkeletonESP(drawContext, living, tickDelta, client);
                         }
                     }
@@ -357,13 +358,18 @@ public class CheatClient implements ClientModInitializer {
                     int alphaInt = (int)(alpha * 255) << 24;
                     int color = alphaInt | (0x9B30FF);
 
-                    if (targetEspMode == 0) { // ДУХИ
+                    if (targetEspMode == 0) { // ДУХИ (Круглые орбы)
+                        double timeSec = time / 1000.0;
                         for (int i = 0; i < 4; i++) {
-                            double angle = (time / 300.0) + (i * Math.PI / 2);
-                            double y = lerpedPos.y + targetEntity.getHeight() / 2 + Math.sin(time / 200.0 + i) * 0.3;
-                            float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.7, y, lerpedPos.z + Math.sin(angle) * 0.7), client);
+                            double angle = timeSec * 2.0 + (i * Math.PI / 2);
+                            double yOffset = Math.sin(timeSec * 3.0 + i) * 0.4;
+                            double y = lerpedPos.y + targetEntity.getHeight() / 2 + yOffset;
+                            
+                            float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.8, y, lerpedPos.z + Math.sin(angle) * 0.8), client);
                             if (p != null) {
-                                drawCross(drawContext, p[0], p[1], 4, color);
+                                int radius = 4 + (int)(Math.sin(timeSec * 5.0 + i) * 2); // Пульсация
+                                drawFilledCircle(drawContext, (int)p[0], (int)p[1], radius, color);
+                                drawFilledCircle(drawContext, (int)p[0], (int)p[1], radius - 1, 0xFFFFFFFF); // Белое ядро
                             }
                         }
                     } else if (targetEspMode == 1) { // СПИРАЛЬ
@@ -390,7 +396,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- БЛОК ОВЕРЛЕЙ, ДЖАМП КРУГ, WATERMARK, TARGET HUD ---
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
@@ -474,10 +479,21 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
+    // --- АНИМИРОВАННЫЙ СКЕЛЕТ ---
     private void drawSkeletonESP(net.minecraft.client.gui.DrawContext context, LivingEntity entity, float tickDelta, MinecraftClient client) {
         Vec3d pos = entity.getLerpedPos(tickDelta);
         float yaw = entity.getBodyYaw() + (entity.getHeadYaw() - entity.getBodyYaw()) * 0.5f;
         int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
+
+        // Оптимизация: считаем синусы один раз
+        float f = entity.limbSwing - entity.limbSwingAmount * (1.0f - tickDelta);
+        float f1 = entity.limbSwingAmount;
+        if (f1 > 1.0F) f1 = 1.0F;
+        
+        // Анимация ходьбы для ног
+        float legSwing = MathHelper.cos(f * 0.6662F) * 1.4F * f1 * 0.4F;
+        // Анимация удара для рук
+        float armSwing = entity.handSwingProgress * 0.6F;
 
         class Rot {
             Vec3d rotate(double x, double y, double z) {
@@ -489,6 +505,7 @@ public class CheatClient implements ClientModInitializer {
         }
         Rot r = new Rot();
 
+        // Точки
         Vec3d head = r.rotate(0, 1.6, 0);
         Vec3d neck = r.rotate(0, 1.4, 0);
         Vec3d chest = r.rotate(0, 1.1, 0);
@@ -496,19 +513,18 @@ public class CheatClient implements ClientModInitializer {
         
         Vec3d lShoulder = r.rotate(0.2, 1.35, 0);
         Vec3d rShoulder = r.rotate(-0.2, 1.35, 0);
-        Vec3d lElbow = r.rotate(0.4, 1.1, 0);
-        Vec3d rElbow = r.rotate(-0.4, 1.1, 0);
+        Vec3d lElbow = r.rotate(0.4, 1.1, armSwing);
+        Vec3d rElbow = r.rotate(-0.4, 1.1, -armSwing);
         
         Vec3d lHip = r.rotate(0.15, 0.8, 0);
         Vec3d rHip = r.rotate(-0.15, 0.8, 0);
         
-        // ИСПОЛЬЗУЕМ handSwingProgress ВМЕСТО limbSwing
-        double swing = Math.sin(entity.handSwingProgress * 0.5) * 0.3; 
-        Vec3d lKnee = r.rotate(0.15, 0.4, swing);
-        Vec3d rKnee = r.rotate(-0.15, 0.4, -swing);
-        Vec3d lFoot = r.rotate(0.15, 0.0, swing);
-        Vec3d rFoot = r.rotate(-0.15, 0.0, -swing);
+        Vec3d lKnee = r.rotate(0.15, 0.4, legSwing);
+        Vec3d rKnee = r.rotate(-0.15, 0.4, -legSwing);
+        Vec3d lFoot = r.rotate(0.15, 0.0, legSwing * 1.5);
+        Vec3d rFoot = r.rotate(-0.15, 0.0, -legSwing * 1.5);
 
+        // Проекция
         float[] pHead = project2D(head, client);
         float[] pNeck = project2D(neck, client);
         float[] pChest = project2D(chest, client);
@@ -524,6 +540,7 @@ public class CheatClient implements ClientModInitializer {
         float[] pLFoot = project2D(lFoot, client);
         float[] pRFoot = project2D(rFoot, client);
 
+        // Отрисовка
         if (pHead != null && pNeck != null && pChest != null && pPelvis != null) {
             drawLine2D(context, pHead, pNeck, color);
             drawLine2D(context, pNeck, pChest, color);
@@ -539,9 +556,15 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    private void drawCross(net.minecraft.client.gui.DrawContext context, float x, float y, int size, int color) {
-        context.fill((int)x - size, (int)y - 1, (int)x + size, (int)y + 1, color);
-        context.fill((int)x - 1, (int)y - size, (int)x + 1, (int)y + size, color);
+    private void drawFilledCircle(net.minecraft.client.gui.DrawContext context, int cx, int cy, int r, int color) {
+        if (r <= 0) return;
+        for (int y = -r; y <= r; y++) {
+            for (int x = -r; x <= r; x++) {
+                if (x * x + y * y <= r * r) {
+                    context.fill(cx + x, cy + y, cx + x + 1, cy + y + 1, color);
+                }
+            }
+        }
     }
 
     private void drawDiamond(net.minecraft.client.gui.DrawContext context, float x, float y, int size, int color) {
@@ -688,4 +711,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-                                               }
+                    }
