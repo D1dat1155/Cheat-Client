@@ -17,12 +17,8 @@ public class HeldItemRendererMixin {
 
     @Inject(method = "renderFirstPersonItem", at = @At("HEAD"))
     private void onRenderFirstPersonItem(AbstractClientPlayerEntity player, float tickDelta, float pitch, Hand hand, float swingProgress, ItemStack item, float equipProgress, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
-        // Если включен кастомный View Model, сдвигаем руку
         if (CheatClient.viewModelEnabled) {
             matrices.translate(CheatClient.viewModelX, CheatClient.viewModelY, CheatClient.viewModelZ);
         }
     }
-    
-    // Твой старый метод для анимации удара (если он был, оставь его здесь)
-    // Если его не было, просто забудь про него.
 }
