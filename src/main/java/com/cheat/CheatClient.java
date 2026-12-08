@@ -54,6 +54,8 @@ public class CheatClient implements ClientModInitializer {
     public static float viewModelX = 0.0f;
     public static float viewModelY = 0.0f;
     public static float viewModelZ = 0.0f;
+    public static int viewModelDragX = 100; 
+    public static int viewModelDragY = 100; 
 
     // --- ЧАСТИЦЫ В МИРЕ ---
     public static boolean worldParticlesEnabled = false;
@@ -118,7 +120,6 @@ public class CheatClient implements ClientModInitializer {
     public static int keybindsX = 10; public static int keybindsY = 200;
     public static int positionX = 10; public static int positionY = 260;
     public static int armorX = 10; public static int armorY = 300;
-    public static int viewModelDragX = 10; public static int viewModelDragY = 350; // Позиция квадратика в меню
 
     public static LivingEntity targetEntity = null;
     public static long lastHitTime = 0;
@@ -223,7 +224,6 @@ public class CheatClient implements ClientModInitializer {
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
 
-            // --- ОТРИСОВКА ЧАСТИЦ В МИРЕ ---
             if (worldParticlesEnabled) {
                 for (WorldParticle p : particles) {
                     float[] screenPos = project2D(p.pos, client);
@@ -333,7 +333,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // Отрисовка зоны перетаскивания View Model в HUD-редакторе
             if (client.currentScreen instanceof ConfigScreen && ((ConfigScreen) client.currentScreen).currentTab == 1) {
                 if (viewModelEnabled) {
                     drawContext.fill(viewModelDragX, viewModelDragY, viewModelDragX + 60, viewModelDragY + 20, 0x90000000);
@@ -834,4 +833,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-        }
+    }
