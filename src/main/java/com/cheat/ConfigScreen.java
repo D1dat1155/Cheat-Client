@@ -87,20 +87,20 @@ public class ConfigScreen extends Screen {
                 drawSubMenu(context, "Настройки Target ESP", modX, modY, mouseX, mouseY);
                 drawModeButton(context, "Визуал: ", CheatClient.targetEspMode, modX + 10, modY + 40, mouseX, mouseY, 1);
             } else {
-                if (currentCategory == 0) { // Бой
+                if (currentCategory == 0) { 
                     drawCardWithSettings(context, "KillAura", "Атака ближних врагов", modX, modY, CheatClient.killAuraEnabled, mouseX, mouseY, CheatClient.bindKillAura);
                     drawCardWithSettings(context, "Авто-Тотем", "Меняет руку на тотем", modX, modY + 45, CheatClient.autoTotemEnabled, mouseX, mouseY, CheatClient.bindAutoTotem);
-                } else if (currentCategory == 1) { // Движение
+                } else if (currentCategory == 1) { 
                     drawCardWithSettings(context, "Scaffold", "Ставит блоки под ноги", modX, modY, CheatClient.scaffoldEnabled, mouseX, mouseY, CheatClient.bindScaffold);
                     drawCard(context, "Авто-Спринт", "Всегда бежит", modX, modY + 45, CheatClient.autosprintEnabled, mouseX, mouseY);
-                } else if (currentCategory == 2) { // Визуал
+                } else if (currentCategory == 2) { 
                     drawCardWithSettings(context, "ESP", "Подсветка сущностей", modX, modY, CheatClient.espEnabled, mouseX, mouseY, GLFW.GLFW_KEY_UNKNOWN);
                     drawCardWithSettings(context, "Target ESP", "Эффекты на цели", modX, modY + 45, CheatClient.targetEspEnabled, mouseX, mouseY, GLFW.GLFW_KEY_UNKNOWN);
                     drawCard(context, "Обводка игроков", "Белое свечение", modX, modY + 90, CheatClient.playerOutlineEnabled, mouseX, mouseY);
                     drawCard(context, "GigaHat", "Крутая шляпа", modX, modY + 135, CheatClient.gigaHatEnabled, mouseX, mouseY);
                     drawCard(context, "Jump Circle", "Круг при прыжке", modX, modY + 180, CheatClient.jumpCircleEnabled, mouseX, mouseY);
                     drawCard(context, "Block Overlay", "Обводка блока", modX, modY + 225, CheatClient.blockOverlayEnabled, mouseX, mouseY);
-                } else if (currentCategory == 3) { // РАЗНОЕ
+                } else if (currentCategory == 3) { 
                     boolean hover = mouseX >= modX && mouseX <= modX + 260 && mouseY >= modY && mouseY <= modY + 40;
                     context.fill(modX, modY, modX + 260, modY + 40, hover ? 0xFF252525 : 0xFF1C1C1C);
                     context.drawBorder(modX, modY, 260, 40, 0xFF9B30FF);
@@ -108,7 +108,6 @@ public class ConfigScreen extends Screen {
                 }
             }
         } else if (currentTab == 1) {
-            // HUD EDITOR
             context.drawTextWithShadow(this.textRenderer, "Перетаскивай элементы мышкой", x + 20, y + 40, 0xAAAAAA);
             
             if (CheatClient.watermarkEnabled) {
@@ -134,21 +133,20 @@ public class ConfigScreen extends Screen {
             }
             if (CheatClient.positionHudEnabled) {
                 context.fill(CheatClient.positionX, CheatClient.positionY - 2, CheatClient.positionX + 70, CheatClient.positionY + 20, 0x90000000);
+                context.drawBorder(CheatClient.positionX, CheatClient.positionY - 2, 70, 22, 0xFF9B30FF); // Рамка и здесь
                 context.drawTextWithShadow(this.textRenderer, "Position", CheatClient.positionX + 4, CheatClient.positionY, 0xAAAAAA);
                 context.drawTextWithShadow(this.textRenderer, "100 / 64 / -200", CheatClient.positionX + 4, CheatClient.positionY + 10, 0xFFFFFF);
             }
             if (CheatClient.armorHudEnabled) {
-                context.fill(CheatClient.armorX, CheatClient.armorY - 2, CheatClient.armorX + 20, CheatClient.armorY + 70, 0x90000000);
+                // Зона клика для горизонтальной брони
+                context.fill(CheatClient.armorX, CheatClient.armorY - 2, CheatClient.armorX + 90, CheatClient.armorY + 20, 0x90000000);
                 context.drawTextWithShadow(this.textRenderer, "Armor", CheatClient.armorX + 4, CheatClient.armorY, 0xAAAAAA);
             }
         } else if (currentTab == 2) {
-            // ГРАФИКА
             drawCard(context, "Погода (Дождь)", "Включает осадки", x + 130, y + 40, CheatClient.weatherEnabled, mouseX, mouseY);
             drawCard(context, "Туман (Виньетка)", "Красивое затемнение", x + 130, y + 85, CheatClient.fogEnabled, mouseX, mouseY);
             drawCard(context, "Свечение игроков", "Видно от 3-го лица", x + 130, y + 130, CheatClient.playerOutlineEnabled, mouseX, mouseY);
             drawCard(context, "Убрать огонь", "No Fire Overlay", x + 130, y + 175, CheatClient.noFireEnabled, mouseX, mouseY);
-            
-            // Частицы
             drawCard(context, "Частицы в мире", "Летающие эффекты", x + 130, y + 220, CheatClient.worldParticlesEnabled, mouseX, mouseY);
             drawModeButton(context, "Тип: ", CheatClient.worldParticleType, x + 130, y + 265, mouseX, mouseY, 3);
         }
@@ -294,15 +292,17 @@ public class ConfigScreen extends Screen {
             if (mouseX >= CheatClient.arrayListX && mouseX <= CheatClient.arrayListX + 60 && mouseY >= CheatClient.arrayListY - 12 && mouseY <= CheatClient.arrayListY + 15) { isDraggingArrayList = true; dragOffsetX = mouseX - CheatClient.arrayListX; dragOffsetY = mouseY - CheatClient.arrayListY; return true; }
             if (mouseX >= CheatClient.keybindsX && mouseX <= CheatClient.keybindsX + 70 && mouseY >= CheatClient.keybindsY - 12 && mouseY <= CheatClient.keybindsY + 15) { isDraggingKeybinds = true; dragOffsetX = mouseX - CheatClient.keybindsX; dragOffsetY = mouseY - CheatClient.keybindsY; return true; }
             if (mouseX >= CheatClient.positionX && mouseX <= CheatClient.positionX + 70 && mouseY >= CheatClient.positionY - 2 && mouseY <= CheatClient.positionY + 22) { isDraggingPosition = true; dragOffsetX = mouseX - CheatClient.positionX; dragOffsetY = mouseY - CheatClient.positionY; return true; }
-            if (mouseX >= CheatClient.armorX && mouseX <= CheatClient.armorX + 20 && mouseY >= CheatClient.armorY - 2 && mouseY <= CheatClient.armorY + 70) { isDraggingArmor = true; dragOffsetX = mouseX - CheatClient.armorX; dragOffsetY = mouseY - CheatClient.armorY; return true; }
+            
+            // ИЗМЕНЕНА ЗОНА КЛИКА ДЛЯ БРОНИ (теперь горизонтальная: 90 пикселей в ширину, 20 в высоту)
+            if (mouseX >= CheatClient.armorX && mouseX <= CheatClient.armorX + 90 && mouseY >= CheatClient.armorY - 2 && mouseY <= CheatClient.armorY + 20) { 
+                isDraggingArmor = true; dragOffsetX = mouseX - CheatClient.armorX; dragOffsetY = mouseY - CheatClient.armorY; return true; 
+            }
         } else if (currentTab == 2) {
             int modX = x + 130; int modY = y + 40;
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.weatherEnabled = !CheatClient.weatherEnabled; ConfigManager.save(); return true; }
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 57 && mouseY <= modY + 69) { CheatClient.fogEnabled = !CheatClient.fogEnabled; ConfigManager.save(); return true; }
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 102 && mouseY <= modY + 114) { CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled; ConfigManager.save(); return true; }
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 147 && mouseY <= modY + 159) { CheatClient.noFireEnabled = !CheatClient.noFireEnabled; ConfigManager.save(); return true; }
-            
-            // Частицы
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 192 && mouseY <= modY + 204) { CheatClient.worldParticlesEnabled = !CheatClient.worldParticlesEnabled; ConfigManager.save(); return true; }
             if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 237 && mouseY <= modY + 257) { CheatClient.worldParticleType = (CheatClient.worldParticleType + 1) % 4; ConfigManager.save(); return true; }
         }
@@ -352,4 +352,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                 }
+                                                     }
