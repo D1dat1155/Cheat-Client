@@ -8,7 +8,7 @@ import org.lwjgl.glfw.GLFW;
 
 public class ConfigScreen extends Screen {
 
-    private int currentTab = 0; 
+    public int currentTab = 0; 
     private int currentCategory = 0; 
     
     private boolean isKillAuraSettingsOpen = false;
@@ -23,6 +23,7 @@ public class ConfigScreen extends Screen {
     private boolean isDraggingKeybinds = false;
     private boolean isDraggingPosition = false;
     private boolean isDraggingArmor = false;
+    private boolean isDraggingViewModel = false;
     private double dragOffsetX = 0;
     private double dragOffsetY = 0;
 
@@ -133,14 +134,18 @@ public class ConfigScreen extends Screen {
             }
             if (CheatClient.positionHudEnabled) {
                 context.fill(CheatClient.positionX, CheatClient.positionY - 2, CheatClient.positionX + 70, CheatClient.positionY + 20, 0x90000000);
-                context.drawBorder(CheatClient.positionX, CheatClient.positionY - 2, 70, 22, 0xFF9B30FF); // Рамка и здесь
+                context.drawBorder(CheatClient.positionX, CheatClient.positionY - 2, 70, 22, 0xFF9B30FF); 
                 context.drawTextWithShadow(this.textRenderer, "Position", CheatClient.positionX + 4, CheatClient.positionY, 0xAAAAAA);
                 context.drawTextWithShadow(this.textRenderer, "100 / 64 / -200", CheatClient.positionX + 4, CheatClient.positionY + 10, 0xFFFFFF);
             }
             if (CheatClient.armorHudEnabled) {
-                // Зона клика для горизонтальной брони
                 context.fill(CheatClient.armorX, CheatClient.armorY - 2, CheatClient.armorX + 90, CheatClient.armorY + 20, 0x90000000);
                 context.drawTextWithShadow(this.textRenderer, "Armor", CheatClient.armorX + 4, CheatClient.armorY, 0xAAAAAA);
+            }
+            if (CheatClient.viewModelEnabled) {
+                context.fill(CheatClient.viewModelDragX, CheatClient.viewModelDragY, CheatClient.viewModelDragX + 60, CheatClient.viewModelDragY + 20, 0x90000000);
+                context.drawBorder(CheatClient.viewModelDragX, CheatClient.viewModelDragY, 60, 20, 0xFF00FF);
+                context.drawTextWithShadow(this.textRenderer, "View Model", CheatClient.viewModelDragX + 5, CheatClient.viewModelDragY + 6, 0xFFFFFF);
             }
         } else if (currentTab == 2) {
             drawCard(context, "Погода (Дождь)", "Включает осадки", x + 130, y + 40, CheatClient.weatherEnabled, mouseX, mouseY);
@@ -148,7 +153,8 @@ public class ConfigScreen extends Screen {
             drawCard(context, "Свечение игроков", "Видно от 3-го лица", x + 130, y + 130, CheatClient.playerOutlineEnabled, mouseX, mouseY);
             drawCard(context, "Убрать огонь", "No Fire Overlay", x + 130, y + 175, CheatClient.noFireEnabled, mouseX, mouseY);
             drawCard(context, "Частицы в мире", "Летающие эффекты", x + 130, y + 220, CheatClient.worldParticlesEnabled, mouseX, mouseY);
-            drawModeButton(context, "Тип: ", CheatClient.worldParticleType, x + 130, y + 265, mouseX, mouseY, 3);
+            drawCard(context, "View Model", "Движение рук", x + 130, y + 265, CheatClient.viewModelEnabled, mouseX, mouseY);
+            drawModeButton(context, "Тип частиц: ", CheatClient.worldParticleType, x + 400, y + 220, mouseX, mouseY, 3);
         }
 
         context.drawTextWithShadow(this.textRenderer, "Нажми R чтобы закрыть", x + width - 150, y + height - 15, 0x888888);
@@ -292,10 +298,13 @@ public class ConfigScreen extends Screen {
             if (mouseX >= CheatClient.arrayListX && mouseX <= CheatClient.arrayListX + 60 && mouseY >= CheatClient.arrayListY - 12 && mouseY <= CheatClient.arrayListY + 15) { isDraggingArrayList = true; dragOffsetX = mouseX - CheatClient.arrayListX; dragOffsetY = mouseY - CheatClient.arrayListY; return true; }
             if (mouseX >= CheatClient.keybindsX && mouseX <= CheatClient.keybindsX + 70 && mouseY >= CheatClient.keybindsY - 12 && mouseY <= CheatClient.keybindsY + 15) { isDraggingKeybinds = true; dragOffsetX = mouseX - CheatClient.keybindsX; dragOffsetY = mouseY - CheatClient.keybindsY; return true; }
             if (mouseX >= CheatClient.positionX && mouseX <= CheatClient.positionX + 70 && mouseY >= CheatClient.positionY - 2 && mouseY <= CheatClient.positionY + 22) { isDraggingPosition = true; dragOffsetX = mouseX - CheatClient.positionX; dragOffsetY = mouseY - CheatClient.positionY; return true; }
+            if (mouseX >= CheatClient.armorX && mouseX <= CheatClient.armorX + 90 && mouseY >= CheatClient.armorY - 2 && mouseY <= CheatClient.armorY + 20) { isDraggingArmor = true; dragOffsetX = mouseX - CheatClient.armorX; dragOffsetY = mouseY - CheatClient.armorY; return true; }
             
-            // ИЗМЕНЕНА ЗОНА КЛИКА ДЛЯ БРОНИ (теперь горизонтальная: 90 пикселей в ширину, 20 в высоту)
-            if (mouseX >= CheatClient.armorX && mouseX <= CheatClient.armorX + 90 && mouseY >= CheatClient.armorY - 2 && mouseY <= CheatClient.armorY + 20) { 
-                isDraggingArmor = true; dragOffsetX = mouseX - CheatClient.armorX; dragOffsetY = mouseY - CheatClient.armorY; return true; 
+            // Перетаскивание View Model
+            if (CheatClient.viewModelEnabled) {
+                if (mouseX >= CheatClient.viewModelDragX && mouseX <= CheatClient.viewModelDragX + 60 && mouseY >= CheatClient.viewModelDragY && mouseY <= CheatClient.viewModelDragY + 20) {
+                    isDraggingViewModel = true; dragOffsetX = mouseX - CheatClient.viewModelDragX; dragOffsetY = mouseY - CheatClient.viewModelDragY; return true;
+                }
             }
         } else if (currentTab == 2) {
             int modX = x + 130; int modY = y + 40;
@@ -304,7 +313,9 @@ public class ConfigScreen extends Screen {
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 102 && mouseY <= modY + 114) { CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled; ConfigManager.save(); return true; }
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 147 && mouseY <= modY + 159) { CheatClient.noFireEnabled = !CheatClient.noFireEnabled; ConfigManager.save(); return true; }
             if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 192 && mouseY <= modY + 204) { CheatClient.worldParticlesEnabled = !CheatClient.worldParticlesEnabled; ConfigManager.save(); return true; }
-            if (mouseX >= modX + 10 && mouseX <= modX + 160 && mouseY >= modY + 237 && mouseY <= modY + 257) { CheatClient.worldParticleType = (CheatClient.worldParticleType + 1) % 4; ConfigManager.save(); return true; }
+            if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 237 && mouseY <= modY + 249) { CheatClient.viewModelEnabled = !CheatClient.viewModelEnabled; ConfigManager.save(); return true; }
+            
+            if (mouseX >= modX + 270 && mouseX <= modX + 420 && mouseY >= modY + 192 && mouseY <= modY + 212) { CheatClient.worldParticleType = (CheatClient.worldParticleType + 1) % 4; ConfigManager.save(); return true; }
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
@@ -317,6 +328,17 @@ public class ConfigScreen extends Screen {
         if (isDraggingKeybinds) { CheatClient.keybindsX = (int) (mouseX - dragOffsetX); CheatClient.keybindsY = (int) (mouseY - dragOffsetY); return true; }
         if (isDraggingPosition) { CheatClient.positionX = (int) (mouseX - dragOffsetX); CheatClient.positionY = (int) (mouseY - dragOffsetY); return true; }
         if (isDraggingArmor) { CheatClient.armorX = (int) (mouseX - dragOffsetX); CheatClient.armorY = (int) (mouseY - dragOffsetY); return true; }
+        
+        // Логика перетаскивания View Model
+        if (isDraggingViewModel) {
+            CheatClient.viewModelDragX = (int) (mouseX - dragOffsetX);
+            CheatClient.viewModelDragY = (int) (mouseY - dragOffsetY);
+            // Обновляем сами сдвиги рук (делим на 100, чтобы было плавно)
+            CheatClient.viewModelX = (CheatClient.viewModelDragX - 300) / 100.0f; 
+            CheatClient.viewModelY = (CheatClient.viewModelDragY - 200) / 100.0f;
+            return true;
+        }
+        
         return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
     }
 
@@ -326,6 +348,7 @@ public class ConfigScreen extends Screen {
             isDraggingWatermark = false; isDraggingTargetHud = false; 
             isDraggingArrayList = false; isDraggingKeybinds = false; 
             isDraggingPosition = false; isDraggingArmor = false;
+            isDraggingViewModel = false;
             ConfigManager.save();
         }
         return super.mouseReleased(mouseX, mouseY, button);
@@ -352,4 +375,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                                                     }
+                                                                }
