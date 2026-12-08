@@ -49,6 +49,12 @@ public class CheatClient implements ClientModInitializer {
     public static boolean noFireEnabled = true;
     public static boolean swordAnimEnabled = true;
 
+    // --- VIEW MODEL ---
+    public static boolean viewModelEnabled = false;
+    public static float viewModelX = 0.0f;
+    public static float viewModelY = 0.0f;
+    public static float viewModelZ = 0.0f;
+
     // --- ЧАСТИЦЫ В МИРЕ ---
     public static boolean worldParticlesEnabled = false;
     public static int worldParticleType = 0; 
@@ -112,6 +118,7 @@ public class CheatClient implements ClientModInitializer {
     public static int keybindsX = 10; public static int keybindsY = 200;
     public static int positionX = 10; public static int positionY = 260;
     public static int armorX = 10; public static int armorY = 300;
+    public static int viewModelDragX = 10; public static int viewModelDragY = 350; // Позиция квадратика в меню
 
     public static LivingEntity targetEntity = null;
     public static long lastHitTime = 0;
@@ -192,6 +199,23 @@ public class CheatClient implements ClientModInitializer {
             return net.minecraft.util.ActionResult.PASS;
         });
 
+        ClientSendMessageEvents.ALLOW_CHAT.register((message) -> {
+            if (message.startsWith(".vm ")) {
+                String[] p = message.split(" ");
+                if (p.length == 4) {
+                    try {
+                        viewModelX = Float.parseFloat(p[1]);
+                        viewModelY = Float.parseFloat(p[2]);
+                        viewModelZ = Float.parseFloat(p[3]);
+                        sendNotification("View Model: X=" + viewModelX + " Y=" + viewModelY + " Z=" + viewModelZ);
+                        ConfigManager.save();
+                    } catch (Exception ignored) {}
+                }
+                return false; 
+            }
+            return true;
+        });
+
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.player == null || client.world == null || client.options.hudHidden) return;
@@ -249,6 +273,7 @@ public class CheatClient implements ClientModInitializer {
             if (fogEnabled) activeModules.add("Fog");
             if (noFireEnabled) activeModules.add("NoFire");
             if (worldParticlesEnabled) activeModules.add("Particles");
+            if (viewModelEnabled) activeModules.add("ViewModel");
 
             if (arrayListEnabled) {
                 int ay = arrayListY;
@@ -282,35 +307,38 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- POSITION С ФИОЛЕТОВОЙ ОБВОДКОЙ ---
             if (positionHudEnabled) {
                 String posText = String.format("%.0f / %.0f / %.0f", client.player.getX(), client.player.getY(), client.player.getZ());
                 drawContext.fill(positionX, positionY - 2, positionX + 70, positionY + 20, 0x90000000);
-                drawContext.drawBorder(positionX, positionY - 2, 70, 22, 0xFF9B30FF); // Обводка
+                drawContext.drawBorder(positionX, positionY - 2, 70, 22, 0xFF9B30FF);
                 drawContext.drawTextWithShadow(client.textRenderer, "Position", positionX + 4, positionY, 0xAAAAAA);
                 drawContext.drawTextWithShadow(client.textRenderer, posText, positionX + 4, positionY + 10, 0xFFFFFF);
             }
 
-            // --- ARMOR HUD (ГОРИЗОНТАЛЬНО) ---
             if (armorHudEnabled) {
                 int ax = armorX; 
                 int ay = armorY;
-                
-                // Шлем, нагрудник, штаны, ботинки (слева направо)
                 for (int i = 3; i >= 0; i--) {
                     ItemStack stack = client.player.getInventory().getArmorStack(i);
                     if (!stack.isEmpty()) {
                         drawContext.drawItem(stack, ax, ay);
                         drawContext.drawItemInSlot(client.textRenderer, stack, ax, ay);
-                        ax += 18; // Смещение по X (вправо)
+                        ax += 18; 
                     }
                 }
-                
-                // Оффхенд (последним справа)
                 ItemStack offhand = client.player.getOffHandStack();
                 if (!offhand.isEmpty()) {
                     drawContext.drawItem(offhand, ax, ay);
                     drawContext.drawItemInSlot(client.textRenderer, offhand, ax, ay);
+                }
+            }
+
+            // Отрисовка зоны перетаскивания View Model в HUD-редакторе
+            if (client.currentScreen instanceof ConfigScreen && ((ConfigScreen) client.currentScreen).currentTab == 1) {
+                if (viewModelEnabled) {
+                    drawContext.fill(viewModelDragX, viewModelDragY, viewModelDragX + 60, viewModelDragY + 20, 0x90000000);
+                    drawContext.drawBorder(viewModelDragX, viewModelDragY, 60, 20, 0xFF00FF);
+                    drawContext.drawTextWithShadow(client.textRenderer, "View Model", viewModelDragX + 5, viewModelDragY + 6, 0xFFFFFF);
                 }
             }
 
@@ -806,4 +834,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-                        }
+        }
