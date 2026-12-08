@@ -172,6 +172,7 @@ public class CheatClient implements ClientModInitializer {
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
 
+            // Уведомления
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
@@ -181,6 +182,7 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
             }
 
+            // Компас
             if (compassEnabled) {
                 int cx = client.getWindow().getScaledWidth() / 2;
                 int cy = 10;
@@ -199,6 +201,7 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.fill(cx, cy, cx + 1, cy + 14, 0xFFFF0000); 
             }
 
+            // Список модулей
             List<String> activeModules = new ArrayList<>();
             if (killAuraEnabled) activeModules.add("KillAura");
             if (scaffoldEnabled) activeModules.add("Scaffold");
@@ -224,6 +227,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // Бинды
             if (keybindsHudEnabled) {
                 List<String> bindsList = new ArrayList<>();
                 if (bindKillAura != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("KillAura: " + InputUtil.fromKeyCode(bindKillAura, 0).getLocalizedText().getString());
@@ -243,6 +247,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // Координаты
             if (positionHudEnabled) {
                 String posText = String.format("%.0f / %.0f / %.0f", client.player.getX(), client.player.getY(), client.player.getZ());
                 drawContext.fill(positionX, positionY - 2, positionX + 70, positionY + 20, 0x90000000);
@@ -250,6 +255,7 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, posText, positionX + 4, positionY + 10, 0xFFFFFF);
             }
 
+            // Броня
             if (armorHudEnabled) {
                 int ax = armorX; int ay = armorY;
                 for (int i = 3; i >= 0; i--) {
@@ -267,6 +273,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // Шляпа
             if (gigaHatEnabled && client.player != null) {
                 Vec3d playerPos = client.player.getLerpedPos(tickDelta);
                 double headY = playerPos.y + client.player.getHeight() + 0.1;
@@ -302,7 +309,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- ESP ---
+            // ESP
             if (espEnabled) {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity living && entity != client.player && entity.isAlive()) {
@@ -342,14 +349,14 @@ public class CheatClient implements ClientModInitializer {
                                 drawContext.drawTextWithShadow(client.textRenderer, name, (int)minX, (int)minY - 20, 0xFFFFFF);
                                 drawContext.drawTextWithShadow(client.textRenderer, dist, (int)minX, (int)minY - 10, color);
                             }
-                        } else if (espMode == 1) { // Скелет (Оптимизированный)
+                        } else if (espMode == 1) { // Скелет
                             drawSkeletonESP(drawContext, living, tickDelta, client);
                         }
                     }
                 }
             }
 
-            // --- TARGET ESP ---
+            // Target ESP
             if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -358,21 +365,20 @@ public class CheatClient implements ClientModInitializer {
                     int alphaInt = (int)(alpha * 255) << 24;
                     int color = alphaInt | (0x9B30FF);
 
-                    if (targetEspMode == 0) { // ДУХИ (Круглые орбы)
+                    if (targetEspMode == 0) { // Духи
                         double timeSec = time / 1000.0;
                         for (int i = 0; i < 4; i++) {
                             double angle = timeSec * 2.0 + (i * Math.PI / 2);
                             double yOffset = Math.sin(timeSec * 3.0 + i) * 0.4;
                             double y = lerpedPos.y + targetEntity.getHeight() / 2 + yOffset;
-                            
                             float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.8, y, lerpedPos.z + Math.sin(angle) * 0.8), client);
                             if (p != null) {
-                                int radius = 4 + (int)(Math.sin(timeSec * 5.0 + i) * 2); // Пульсация
+                                int radius = 4 + (int)(Math.sin(timeSec * 5.0 + i) * 2);
                                 drawFilledCircle(drawContext, (int)p[0], (int)p[1], radius, color);
-                                drawFilledCircle(drawContext, (int)p[0], (int)p[1], radius - 1, 0xFFFFFFFF); // Белое ядро
+                                drawFilledCircle(drawContext, (int)p[0], (int)p[1], radius - 1, 0xFFFFFFFF);
                             }
                         }
-                    } else if (targetEspMode == 1) { // СПИРАЛЬ
+                    } else if (targetEspMode == 1) { // Спираль
                         float[] prev = null;
                         for (int i = 0; i <= 30; i++) {
                             double angle = (time / 200.0) + (i * Math.PI / 5);
@@ -384,7 +390,7 @@ public class CheatClient implements ClientModInitializer {
                                 prev = p;
                             } else prev = null;
                         }
-                    } else if (targetEspMode == 2) { // МАРКЕР
+                    } else if (targetEspMode == 2) { // Маркер
                         Vec3d topPos = lerpedPos.add(0, targetEntity.getHeight() + 0.3, 0);
                         float[] p = project2D(topPos, client);
                         if (p != null) {
@@ -396,6 +402,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // Блок-оверлей
             if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
                 BlockHitResult hitResult = (BlockHitResult) client.crosshairTarget;
                 BlockPos pos = hitResult.getBlockPos();
@@ -429,6 +436,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // Круг прыжка
             if (jumpCircleEnabled && jumpTimer > 0) {
                 float progress = (20f - jumpTimer) / 20f;
                 float radius = 0.1f + (progress * 1.5f); 
@@ -445,6 +453,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // Ватермарка
             if (watermarkEnabled) {
                 String t1 = "D1dat Client"; String t2 = "| " + client.getCurrentFps() + " FPS";
                 int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
@@ -454,6 +463,7 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, t2, watermarkX + 6 + client.textRenderer.getWidth(t1) + 4, watermarkY + 3, 0xFFFFFF);
             }
 
+            // Target HUD
             if (targetHudEnabled && targetEntity != null && targetEntity.isAlive()) {
                 long timeSince = System.currentTimeMillis() - lastHitTime;
                 if (timeSince < 5000) {
@@ -479,20 +489,20 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- АНИМИРОВАННЫЙ СКЕЛЕТ ---
+    // --- АНИМИРОВАННЫЙ СКЕЛЕТ (Исправлен под 1.21.1) ---
     private void drawSkeletonESP(net.minecraft.client.gui.DrawContext context, LivingEntity entity, float tickDelta, MinecraftClient client) {
         Vec3d pos = entity.getLerpedPos(tickDelta);
         float yaw = entity.getBodyYaw() + (entity.getHeadYaw() - entity.getBodyYaw()) * 0.5f;
         int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
 
-        // Оптимизация: считаем синусы один раз
-        float f = entity.limbSwing - entity.limbSwingAmount * (1.0f - tickDelta);
-        float f1 = entity.limbSwingAmount;
-        if (f1 > 1.0F) f1 = 1.0F;
-        
-        // Анимация ходьбы для ног
-        float legSwing = MathHelper.cos(f * 0.6662F) * 1.4F * f1 * 0.4F;
-        // Анимация удара для рук
+        // Получаем фазу и скорость шага через limbAnimator (в 1.21.1 поля limbSwing заменены)
+        float swingPos = entity.limbAnimator.getPos(tickDelta);
+        float swingSpeed = entity.limbAnimator.getSpeed(tickDelta);
+        if (swingSpeed > 1.0F) swingSpeed = 1.0F;
+
+        // Анимация ног при ходьбе
+        float legSwing = MathHelper.cos(swingPos * 0.6662F) * 1.4F * swingSpeed * 0.4F;
+        // Анимация рук при ударе
         float armSwing = entity.handSwingProgress * 0.6F;
 
         class Rot {
@@ -505,7 +515,6 @@ public class CheatClient implements ClientModInitializer {
         }
         Rot r = new Rot();
 
-        // Точки
         Vec3d head = r.rotate(0, 1.6, 0);
         Vec3d neck = r.rotate(0, 1.4, 0);
         Vec3d chest = r.rotate(0, 1.1, 0);
@@ -524,7 +533,6 @@ public class CheatClient implements ClientModInitializer {
         Vec3d lFoot = r.rotate(0.15, 0.0, legSwing * 1.5);
         Vec3d rFoot = r.rotate(-0.15, 0.0, -legSwing * 1.5);
 
-        // Проекция
         float[] pHead = project2D(head, client);
         float[] pNeck = project2D(neck, client);
         float[] pChest = project2D(chest, client);
@@ -540,7 +548,6 @@ public class CheatClient implements ClientModInitializer {
         float[] pLFoot = project2D(lFoot, client);
         float[] pRFoot = project2D(rFoot, client);
 
-        // Отрисовка
         if (pHead != null && pNeck != null && pChest != null && pPelvis != null) {
             drawLine2D(context, pHead, pNeck, color);
             drawLine2D(context, pNeck, pChest, color);
