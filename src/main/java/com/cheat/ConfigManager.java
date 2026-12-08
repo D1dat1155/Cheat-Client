@@ -43,9 +43,16 @@ public class ConfigManager {
         data.autosprintEnabled = CheatClient.autosprintEnabled;
         data.targetHudEnabled = CheatClient.targetHudEnabled;
         
-        // ЧАСТИЦЫ
         data.worldParticlesEnabled = CheatClient.worldParticlesEnabled;
         data.worldParticleType = CheatClient.worldParticleType;
+
+        // View Model
+        data.viewModelEnabled = CheatClient.viewModelEnabled;
+        data.viewModelX = CheatClient.viewModelX;
+        data.viewModelY = CheatClient.viewModelY;
+        data.viewModelZ = CheatClient.viewModelZ;
+        data.viewModelDragX = CheatClient.viewModelDragX;
+        data.viewModelDragY = CheatClient.viewModelDragY;
 
         data.watermarkX = CheatClient.watermarkX; data.watermarkY = CheatClient.watermarkY;
         data.targetHudX = CheatClient.targetHudX; data.targetHudY = CheatClient.targetHudY;
@@ -98,9 +105,16 @@ public class ConfigManager {
             CheatClient.autosprintEnabled = data.autosprintEnabled;
             CheatClient.targetHudEnabled = data.targetHudEnabled;
             
-            // ЧАСТИЦЫ
             CheatClient.worldParticlesEnabled = data.worldParticlesEnabled;
             CheatClient.worldParticleType = data.worldParticleType;
+
+            // View Model
+            CheatClient.viewModelEnabled = data.viewModelEnabled;
+            CheatClient.viewModelX = data.viewModelX;
+            CheatClient.viewModelY = data.viewModelY;
+            CheatClient.viewModelZ = data.viewModelZ;
+            CheatClient.viewModelDragX = data.viewModelDragX;
+            CheatClient.viewModelDragY = data.viewModelDragY;
 
             CheatClient.watermarkX = data.watermarkX; CheatClient.watermarkY = data.watermarkY;
             CheatClient.targetHudX = data.targetHudX; CheatClient.targetHudY = data.targetHudY;
@@ -132,7 +146,12 @@ public class ConfigManager {
         boolean jumpCircleEnabled; boolean autosprintEnabled; boolean targetHudEnabled;
         
         boolean worldParticlesEnabled; int worldParticleType;
-        
+
+        // View Model
+        boolean viewModelEnabled;
+        float viewModelX, viewModelY, viewModelZ;
+        int viewModelDragX, viewModelDragY;
+
         int watermarkX, watermarkY;
         int targetHudX, targetHudY;
         int arrayListX, arrayListY;
@@ -142,4 +161,4 @@ public class ConfigManager {
 
         int bindKillAura, bindScaffold, bindAutoTotem;
     }
-                }
+}
