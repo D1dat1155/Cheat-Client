@@ -300,7 +300,6 @@ public class ConfigScreen extends Screen {
             if (mouseX >= CheatClient.positionX && mouseX <= CheatClient.positionX + 70 && mouseY >= CheatClient.positionY - 2 && mouseY <= CheatClient.positionY + 22) { isDraggingPosition = true; dragOffsetX = mouseX - CheatClient.positionX; dragOffsetY = mouseY - CheatClient.positionY; return true; }
             if (mouseX >= CheatClient.armorX && mouseX <= CheatClient.armorX + 90 && mouseY >= CheatClient.armorY - 2 && mouseY <= CheatClient.armorY + 20) { isDraggingArmor = true; dragOffsetX = mouseX - CheatClient.armorX; dragOffsetY = mouseY - CheatClient.armorY; return true; }
             
-            // Перетаскивание View Model
             if (CheatClient.viewModelEnabled) {
                 if (mouseX >= CheatClient.viewModelDragX && mouseX <= CheatClient.viewModelDragX + 60 && mouseY >= CheatClient.viewModelDragY && mouseY <= CheatClient.viewModelDragY + 20) {
                     isDraggingViewModel = true; dragOffsetX = mouseX - CheatClient.viewModelDragX; dragOffsetY = mouseY - CheatClient.viewModelDragY; return true;
@@ -329,13 +328,12 @@ public class ConfigScreen extends Screen {
         if (isDraggingPosition) { CheatClient.positionX = (int) (mouseX - dragOffsetX); CheatClient.positionY = (int) (mouseY - dragOffsetY); return true; }
         if (isDraggingArmor) { CheatClient.armorX = (int) (mouseX - dragOffsetX); CheatClient.armorY = (int) (mouseY - dragOffsetY); return true; }
         
-        // Логика перетаскивания View Model
         if (isDraggingViewModel) {
             CheatClient.viewModelDragX = (int) (mouseX - dragOffsetX);
             CheatClient.viewModelDragY = (int) (mouseY - dragOffsetY);
-            // Обновляем сами сдвиги рук (делим на 100, чтобы было плавно)
-            CheatClient.viewModelX = (CheatClient.viewModelDragX - 300) / 100.0f; 
-            CheatClient.viewModelY = (CheatClient.viewModelDragY - 200) / 100.0f;
+            // Пересчет в 3D координаты (чем дальше от центра, тем сильнее сдвиг)
+            CheatClient.viewModelX = (CheatClient.viewModelDragX - (this.width / 2.0f)) / 100.0f;
+            CheatClient.viewModelY = (CheatClient.viewModelDragY - (this.height / 2.0f)) / 100.0f;
             return true;
         }
         
@@ -375,4 +373,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                                                                }
+                    }
