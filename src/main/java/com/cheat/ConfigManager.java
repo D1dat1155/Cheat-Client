@@ -46,7 +46,6 @@ public class ConfigManager {
         data.worldParticlesEnabled = CheatClient.worldParticlesEnabled;
         data.worldParticleType = CheatClient.worldParticleType;
 
-        // View Model
         data.viewModelEnabled = CheatClient.viewModelEnabled;
         data.viewModelX = CheatClient.viewModelX;
         data.viewModelY = CheatClient.viewModelY;
@@ -108,7 +107,6 @@ public class ConfigManager {
             CheatClient.worldParticlesEnabled = data.worldParticlesEnabled;
             CheatClient.worldParticleType = data.worldParticleType;
 
-            // View Model
             CheatClient.viewModelEnabled = data.viewModelEnabled;
             CheatClient.viewModelX = data.viewModelX;
             CheatClient.viewModelY = data.viewModelY;
@@ -147,7 +145,6 @@ public class ConfigManager {
         
         boolean worldParticlesEnabled; int worldParticleType;
 
-        // View Model
         boolean viewModelEnabled;
         float viewModelX, viewModelY, viewModelZ;
         int viewModelDragX, viewModelDragY;
