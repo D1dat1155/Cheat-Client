@@ -51,7 +51,7 @@ public class CheatClient implements ClientModInitializer {
 
     // --- ЧАСТИЦЫ В МИРЕ ---
     public static boolean worldParticlesEnabled = false;
-    public static int worldParticleType = 0; // 0 - Светлячок, 1 - Снег, 2 - Сердечко, 3 - Звезда
+    public static int worldParticleType = 0; 
     public static List<WorldParticle> particles = new ArrayList<>();
 
     public static boolean autosprintEnabled = false; 
@@ -59,9 +59,9 @@ public class CheatClient implements ClientModInitializer {
     public static int scaffoldMode = 0;
     public static boolean targetHudEnabled = true; 
     public static boolean espEnabled = true; 
-    public static int espMode = 0; // 0 - 3D Бокс, 1 - Скелет
+    public static int espMode = 0; 
     public static boolean targetEspEnabled = true;
-    public static int targetEspMode = 0; // 0 - Духи, 1 - Спираль, 2 - Маркер
+    public static int targetEspMode = 0; 
     public static boolean playerOutlineEnabled = true; 
 
     public static boolean weatherEnabled = false;
@@ -142,7 +142,6 @@ public class CheatClient implements ClientModInitializer {
 
             // ЛОГИКА ЧАСТИЦ В МИРЕ
             if (worldParticlesEnabled && client.player != null && client.world != null) {
-                // Спавн новых частиц
                 if (particles.size() < 100 && Math.random() < 0.2) {
                     Vec3d pPos = client.player.getPos();
                     double offsetX = (Math.random() - 0.5) * 20;
@@ -152,7 +151,6 @@ public class CheatClient implements ClientModInitializer {
                     particles.add(new WorldParticle(spawnPos, worldParticleType));
                 }
 
-                // Обновление существующих
                 Iterator<WorldParticle> iterator = particles.iterator();
                 while (iterator.hasNext()) {
                     WorldParticle p = iterator.next();
@@ -160,7 +158,7 @@ public class CheatClient implements ClientModInitializer {
                     if (p.life <= 0) iterator.remove();
                 }
             } else {
-                particles.clear(); // Очищаем, если выключено
+                particles.clear();
             }
 
             if (client.world != null && client.player != null) {
@@ -212,7 +210,6 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // Уведомления
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
@@ -285,23 +282,31 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // --- POSITION С ФИОЛЕТОВОЙ ОБВОДКОЙ ---
             if (positionHudEnabled) {
                 String posText = String.format("%.0f / %.0f / %.0f", client.player.getX(), client.player.getY(), client.player.getZ());
                 drawContext.fill(positionX, positionY - 2, positionX + 70, positionY + 20, 0x90000000);
+                drawContext.drawBorder(positionX, positionY - 2, 70, 22, 0xFF9B30FF); // Обводка
                 drawContext.drawTextWithShadow(client.textRenderer, "Position", positionX + 4, positionY, 0xAAAAAA);
                 drawContext.drawTextWithShadow(client.textRenderer, posText, positionX + 4, positionY + 10, 0xFFFFFF);
             }
 
+            // --- ARMOR HUD (ГОРИЗОНТАЛЬНО) ---
             if (armorHudEnabled) {
-                int ax = armorX; int ay = armorY;
+                int ax = armorX; 
+                int ay = armorY;
+                
+                // Шлем, нагрудник, штаны, ботинки (слева направо)
                 for (int i = 3; i >= 0; i--) {
                     ItemStack stack = client.player.getInventory().getArmorStack(i);
                     if (!stack.isEmpty()) {
                         drawContext.drawItem(stack, ax, ay);
                         drawContext.drawItemInSlot(client.textRenderer, stack, ax, ay);
-                        ay += 18;
+                        ax += 18; // Смещение по X (вправо)
                     }
                 }
+                
+                // Оффхенд (последним справа)
                 ItemStack offhand = client.player.getOffHandStack();
                 if (!offhand.isEmpty()) {
                     drawContext.drawItem(offhand, ax, ay);
@@ -518,7 +523,6 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- КЛАСС ЧАСТИЦЫ ---
     public static class WorldParticle {
         public Vec3d pos;
         public Vec3d vel;
@@ -531,14 +535,13 @@ public class CheatClient implements ClientModInitializer {
             this.type = type;
             this.maxLife = 100 + (float)(Math.random() * 100);
             this.life = maxLife;
-            // Разная физика для разных частиц
-            if (type == 0) { // Светлячок - летает хаотично
+            if (type == 0) { 
                 this.vel = new Vec3d((Math.random()-0.5)*0.05, (Math.random()-0.5)*0.05, (Math.random()-0.5)*0.05);
-            } else if (type == 1) { // Снег - падает вниз
+            } else if (type == 1) { 
                 this.vel = new Vec3d(0, -0.03, 0);
-            } else if (type == 2) { // Сердечко - летит вверх
+            } else if (type == 2) { 
                 this.vel = new Vec3d(0, 0.05, 0);
-            } else { // Звезда - медленно вращается
+            } else { 
                 this.vel = new Vec3d((Math.random()-0.5)*0.02, 0.01, (Math.random()-0.5)*0.02);
             }
         }
@@ -546,7 +549,6 @@ public class CheatClient implements ClientModInitializer {
         public void update() {
             pos = pos.add(vel);
             life -= 1.0f;
-            // Легкое покачивание для светлячков
             if (type == 0) {
                 vel = vel.add((Math.random()-0.5)*0.01, (Math.random()-0.5)*0.01, (Math.random()-0.5)*0.01);
                 if (vel.length() > 0.1) vel = vel.normalize().multiply(0.1);
@@ -554,26 +556,25 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // --- ОТРИСОВКА ЧАСТИЦ ---
     private void drawWorldParticle(net.minecraft.client.gui.DrawContext context, int x, int y, int type, int alpha) {
         int a = Math.min(255, Math.max(0, alpha));
         int col = 0xFFFFFF;
         
-        if (type == 0) { // Светлячок (Зеленовато-желтый)
+        if (type == 0) { 
             col = (a << 24) | 0xCCFF00;
-            drawFilledCircle(context, x, y, 2, (a << 24) | 0x222200); // Свечение
-            drawFilledCircle(context, x, y, 1, col); // Ядро
-        } else if (type == 1) { // Снег (Голубовато-белый)
+            drawFilledCircle(context, x, y, 2, (a << 24) | 0x222200);
+            drawFilledCircle(context, x, y, 1, col);
+        } else if (type == 1) { 
             col = (a << 24) | 0xCCEEFF;
             drawFilledCircle(context, x, y, 1, (a << 24) | 0x222233);
             drawFilledCircle(context, x, y, 2, col);
-        } else if (type == 2) { // Сердечко (Красное)
+        } else if (type == 2) { 
             col = (a << 24) | 0xFF3366;
             context.fill(x - 2, y - 1, x + 3, y + 2, col);
             context.fill(x - 1, y - 3, x + 2, y + 1, col);
             context.fill(x - 3, y - 2, x - 1, y + 1, col);
             context.fill(x + 2, y - 2, x + 4, y + 1, col);
-        } else if (type == 3) { // Звезда (Голубая)
+        } else if (type == 3) { 
             col = (a << 24) | 0x00FFFF;
             drawDiamond(context, x, y, 2, col);
             drawDiamond(context, x, y, 1, 0xFFFFFFFF);
@@ -805,4 +806,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-    }
+                    }
