@@ -6,8 +6,7 @@
   "mixins": [],
   "client": [
     "InGameOverlayRendererMixin",
-    "HeldItemRendererMixin",
-    "AbstractClientPlayerEntityMixin"
+    "HeldItemRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
