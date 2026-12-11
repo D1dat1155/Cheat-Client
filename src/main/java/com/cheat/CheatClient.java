@@ -64,7 +64,7 @@ public class CheatClient implements ClientModInitializer {
     public static int viewModelDragX = 100; 
     public static int viewModelDragY = 100; 
 
-    // --- ЧАСТИЦЫ ---
+    // --- ЧАСТИЦЫ В МИРЕ ---
     public static boolean worldParticlesEnabled = false;
     public static int worldParticleType = 0; 
     public static List<WorldParticle> particles = new ArrayList<>();
@@ -74,7 +74,7 @@ public class CheatClient implements ClientModInitializer {
     public static float chestEspRange = 32.0f;
     public static List<BlockPos> foundChests = new ArrayList<>();
     
-    // --- X-RAY ---
+    // --- X-RAY (Block ESP) ---
     public static boolean xrayEnabled = false;
     public static float xrayRange = 80.0f; 
     public static boolean showDiamond = true;
@@ -87,7 +87,6 @@ public class CheatClient implements ClientModInitializer {
     public static boolean showDebris = true;
     public static List<BlockPos> foundOres = new ArrayList<>();
 
-    // --- ОСТАЛЬНЫЕ МОДУЛИ ---
     public static boolean autosprintEnabled = false; 
     public static boolean scaffoldEnabled = false; 
     public static int scaffoldMode = 0;
@@ -97,15 +96,19 @@ public class CheatClient implements ClientModInitializer {
     public static boolean targetEspEnabled = true;
     public static int targetEspMode = 0; 
     public static boolean playerOutlineEnabled = true; 
+
     public static boolean weatherEnabled = false;
     public static boolean fogEnabled = false;
     public static int fogColor = 0xFF9B30FF;
+
     public static boolean gigaHatEnabled = true;
     public static int gigaHatColor = 0x809B30FF;
     public static int gigaHatMode = 0; 
+
     public static boolean blockOverlayEnabled = true;
     public static int overlayColor = 0xFFFF9B30;
     public static int overlayAlpha = 80;
+
     public static boolean jumpCircleEnabled = true;
     public static int jumpCircleColor = 0xFF9B30FF;
     public static int jumpTimer = 0; 
@@ -177,9 +180,10 @@ public class CheatClient implements ClientModInitializer {
                 lastBlockScan = currentTime;
                 
                 if (client.player != null && client.world != null) {
+                    // Сканер сундуков (ИСПРАВЛЕНО: getBlockEntities)
                     if (chestEspEnabled) {
                         foundChests.clear();
-                        for (BlockEntity be : client.world.blockEntities) {
+                        for (BlockEntity be : client.world.getBlockEntities()) {
                             if (be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity || be instanceof EnderChestBlockEntity || be instanceof ShulkerBoxBlockEntity) {
                                 if (client.player.getBlockPos().getSquaredDistance(be.getPos()) < chestEspRange * chestEspRange) {
                                     foundChests.add(be.getPos());
@@ -188,9 +192,10 @@ public class CheatClient implements ClientModInitializer {
                         }
                     } else foundChests.clear();
 
+                    // Сканер руд
                     if (xrayEnabled) {
                         foundOres.clear();
-                        int r = (int) Math.min(xrayRange, 40); // Оптимизация: 40 блоков по горизонтали
+                        int r = (int) Math.min(xrayRange, 40); // 40 блоков по горизонтали
                         BlockPos pPos = client.player.getBlockPos();
                         for (BlockPos pos : BlockPos.iterate(pPos.add(-r, -20, -r), pPos.add(r, 20, r))) {
                             Block block = client.world.getBlockState(pos).getBlock();
@@ -965,4 +970,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-}
+                             }
