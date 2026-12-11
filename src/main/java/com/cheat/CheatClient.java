@@ -77,7 +77,7 @@ public class CheatClient implements ClientModInitializer {
     
     // --- X-RAY (Block ESP) ---
     public static boolean xrayEnabled = false;
-    public static float xrayRange = 32.0f;
+    public static float xrayRange = 80.0f; // 5 ЧАНКОВ (80 блоков)
     public static boolean showDiamond = true;
     public static boolean showGold = true;
     public static boolean showIron = true;
@@ -175,13 +175,13 @@ public class CheatClient implements ClientModInitializer {
             }
             if (hitTicks > 0) hitTicks--;
 
-            // --- СКАНЕР БЛОКОВ (Раз в 0.5 сек) ---
+            // --- СКАНЕР БЛОКОВ (Раз в 1.5 сек, чтобы не лагало) ---
             long currentTime = System.currentTimeMillis();
-            if (currentTime - lastBlockScan > 500) {
+            if (currentTime - lastBlockScan > 1500) {
                 lastBlockScan = currentTime;
                 
                 if (client.player != null && client.world != null) {
-                    // Сканер сундуков (Очень быстрый, через BlockEntity)
+                    // Сканер сундуков
                     if (chestEspEnabled) {
                         foundChests.clear();
                         for (BlockEntity be : client.world.blockEntities) {
@@ -193,12 +193,13 @@ public class CheatClient implements ClientModInitializer {
                         }
                     } else foundChests.clear();
 
-                    // Сканер руд (Оптимизированный)
+                    // Сканер руд (Оптимизированный для 5 чанков)
                     if (xrayEnabled) {
                         foundOres.clear();
-                        int r = (int) Math.min(xrayRange, 32); 
+                        int r = (int) Math.min(xrayRange, 80); 
                         BlockPos pPos = client.player.getBlockPos();
-                        for (BlockPos pos : BlockPos.iterate(pPos.add(-r, -r, -r), pPos.add(r, r, r))) {
+                        // Ограничиваем высоту, чтобы не лагало
+                        for (BlockPos pos : BlockPos.iterate(pPos.add(-r, -40, -r), pPos.add(r, 40, r))) {
                             Block block = client.world.getBlockState(pos).getBlock();
                             if (isSelectedOre(block)) {
                                 foundOres.add(pos.toImmutable());
@@ -311,6 +312,7 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
+            // (ОСТАЛЬНОЙ HUD - оставляем как было)
             if (System.currentTimeMillis() < notificationEndTime) {
                 String text = "§b[D1dat] §f" + notificationText;
                 int width = client.textRenderer.getWidth(text);
@@ -629,7 +631,7 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // --- КЛАСС ЧАСТИЦЫ (ОБЯЗАТЕЛЬНО ВНУТРИ CheatClient) ---
+    // --- КЛАСС ЧАСТИЦЫ ---
     public static class WorldParticle {
         public Vec3d pos;
         public Vec3d vel;
@@ -703,22 +705,16 @@ public class CheatClient implements ClientModInitializer {
             if (pts[i] == null) { valid = false; break; }
         }
         if (valid) {
+            // ТОЛЬКО ОБВОДКА (без заливки)
             drawLine2D(context, pts[0], pts[1], color); drawLine2D(context, pts[1], pts[2], color);
             drawLine2D(context, pts[2], pts[3], color); drawLine2D(context, pts[3], pts[0], color);
             drawLine2D(context, pts[4], pts[5], color); drawLine2D(context, pts[5], pts[6], color);
             drawLine2D(context, pts[6], pts[7], color); drawLine2D(context, pts[7], pts[4], color);
             drawLine2D(context, pts[0], pts[4], color); drawLine2D(context, pts[1], pts[5], color);
             drawLine2D(context, pts[2], pts[6], color); drawLine2D(context, pts[3], pts[7], color);
-            
-            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-            for (float[] p : pts) {
-                minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]);
-                maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]);
-            }
-            context.fill((int)minX, (int)minY, (int)maxX, (int)maxY, (color & 0x00FFFFFF) | 0x30000000);
         }
     }
 
-    // ... (Все остальные методы: drawWorldParticle, drawSkeletonESP, drawFilledCircle, drawDiamond, drawLine2D, project2D, updateKillAura, updateAutoTotem, updateScaffold, handleBinds)
-    // ОНИ УЖЕ ЕСТЬ В ТВОЕМ ФАЙЛЕ, НЕ УДАЛЯЙ ИХ.
-    }
+    // ... (ОСТАЛЬНЫЕ МЕТОДЫ: drawWorldParticle, drawSkeletonESP, drawFilledCircle, drawDiamond, drawLine2D, project2D, updateKillAura, updateScaffold, updateAutoTotem, handleBinds)
+    // ОНИ ДОЛЖНЫ БЫТЬ ЗДЕСЬ. ВСТАВЬ ИХ ИЗ ПРЕДЫДУЩЕГО ФАЙЛА, ЕСЛИ ОНИ ПОТЕРЯЛИСЬ.
+                         }
