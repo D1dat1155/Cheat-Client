@@ -15,8 +15,6 @@ public class ConfigManager {
 
     public static void save() {
         ConfigData data = new ConfigData();
-        
-        // --- HUD ---
         data.watermarkEnabled = CheatClient.watermarkEnabled;
         data.arrayListEnabled = CheatClient.arrayListEnabled;
         data.keybindsHudEnabled = CheatClient.keybindsHudEnabled;
@@ -25,7 +23,6 @@ public class ConfigManager {
         data.armorHudEnabled = CheatClient.armorHudEnabled;
         data.noFireEnabled = CheatClient.noFireEnabled;
 
-        // --- VIEW MODEL ---
         data.viewModelEnabled = CheatClient.viewModelEnabled;
         data.viewModelX = CheatClient.viewModelX;
         data.viewModelY = CheatClient.viewModelY;
@@ -33,15 +30,19 @@ public class ConfigManager {
         data.viewModelDragX = CheatClient.viewModelDragX;
         data.viewModelDragY = CheatClient.viewModelDragY;
 
-        // --- ЧАСТИЦЫ ---
         data.worldParticlesEnabled = CheatClient.worldParticlesEnabled;
         data.worldParticleType = CheatClient.worldParticleType;
 
-        // --- CHEST ESP ---
+        data.worldSnowEnabled = CheatClient.worldSnowEnabled;
+        data.snowRange = CheatClient.snowRange;
+        data.snowCount = CheatClient.snowCount;
+        data.snowSize = CheatClient.snowSize;
+        data.hitSoundEnabled = CheatClient.hitSoundEnabled;
+        data.hitSoundType = CheatClient.hitSoundType;
+
         data.chestEspEnabled = CheatClient.chestEspEnabled;
         data.chestEspRange = CheatClient.chestEspRange;
 
-        // --- X-RAY ---
         data.xrayEnabled = CheatClient.xrayEnabled;
         data.xrayRange = CheatClient.xrayRange;
         data.showDiamond = CheatClient.showDiamond;
@@ -53,7 +54,6 @@ public class ConfigManager {
         data.showEmerald = CheatClient.showEmerald;
         data.showDebris = CheatClient.showDebris;
 
-        // --- ОСТАЛЬНЫЕ МОДУЛИ ---
         data.killAuraEnabled = CheatClient.killAuraEnabled;
         data.killAuraRange = CheatClient.killAuraRange;
         data.killAuraCps = CheatClient.killAuraCps;
@@ -74,7 +74,6 @@ public class ConfigManager {
         data.autosprintEnabled = CheatClient.autosprintEnabled;
         data.targetHudEnabled = CheatClient.targetHudEnabled;
 
-        // --- ПОЗИЦИИ HUD ---
         data.watermarkX = CheatClient.watermarkX; data.watermarkY = CheatClient.watermarkY;
         data.targetHudX = CheatClient.targetHudX; data.targetHudY = CheatClient.targetHudY;
         data.arrayListX = CheatClient.arrayListX; data.arrayListY = CheatClient.arrayListY;
@@ -82,7 +81,6 @@ public class ConfigManager {
         data.positionX = CheatClient.positionX; data.positionY = CheatClient.positionY;
         data.armorX = CheatClient.armorX; data.armorY = CheatClient.armorY;
 
-        // --- БИНДЫ ---
         data.bindKillAura = CheatClient.bindKillAura;
         data.bindScaffold = CheatClient.bindScaffold;
         data.bindAutoTotem = CheatClient.bindAutoTotem;
@@ -100,7 +98,6 @@ public class ConfigManager {
             ConfigData data = GSON.fromJson(reader, ConfigData.class);
             if (data == null) return;
 
-            // --- HUD ---
             CheatClient.watermarkEnabled = data.watermarkEnabled;
             CheatClient.arrayListEnabled = data.arrayListEnabled;
             CheatClient.keybindsHudEnabled = data.keybindsHudEnabled;
@@ -109,7 +106,6 @@ public class ConfigManager {
             CheatClient.armorHudEnabled = data.armorHudEnabled;
             CheatClient.noFireEnabled = data.noFireEnabled;
 
-            // --- VIEW MODEL ---
             CheatClient.viewModelEnabled = data.viewModelEnabled;
             CheatClient.viewModelX = data.viewModelX;
             CheatClient.viewModelY = data.viewModelY;
@@ -117,15 +113,19 @@ public class ConfigManager {
             CheatClient.viewModelDragX = data.viewModelDragX;
             CheatClient.viewModelDragY = data.viewModelDragY;
 
-            // --- ЧАСТИЦЫ ---
             CheatClient.worldParticlesEnabled = data.worldParticlesEnabled;
             CheatClient.worldParticleType = data.worldParticleType;
 
-            // --- CHEST ESP ---
+            CheatClient.worldSnowEnabled = data.worldSnowEnabled;
+            CheatClient.snowRange = data.snowRange;
+            CheatClient.snowCount = data.snowCount;
+            CheatClient.snowSize = data.snowSize;
+            CheatClient.hitSoundEnabled = data.hitSoundEnabled;
+            CheatClient.hitSoundType = data.hitSoundType;
+
             CheatClient.chestEspEnabled = data.chestEspEnabled;
             CheatClient.chestEspRange = data.chestEspRange;
 
-            // --- X-RAY ---
             CheatClient.xrayEnabled = data.xrayEnabled;
             CheatClient.xrayRange = data.xrayRange;
             CheatClient.showDiamond = data.showDiamond;
@@ -137,7 +137,6 @@ public class ConfigManager {
             CheatClient.showEmerald = data.showEmerald;
             CheatClient.showDebris = data.showDebris;
 
-            // --- ОСТАЛЬНЫЕ МОДУЛИ ---
             CheatClient.killAuraEnabled = data.killAuraEnabled;
             CheatClient.killAuraRange = data.killAuraRange;
             CheatClient.killAuraCps = data.killAuraCps;
@@ -158,7 +157,6 @@ public class ConfigManager {
             CheatClient.autosprintEnabled = data.autosprintEnabled;
             CheatClient.targetHudEnabled = data.targetHudEnabled;
 
-            // --- ПОЗИЦИИ HUD ---
             CheatClient.watermarkX = data.watermarkX; CheatClient.watermarkY = data.watermarkY;
             CheatClient.targetHudX = data.targetHudX; CheatClient.targetHudY = data.targetHudY;
             CheatClient.arrayListX = data.arrayListX; CheatClient.arrayListY = data.arrayListY;
@@ -166,7 +164,6 @@ public class ConfigManager {
             CheatClient.positionX = data.positionX; CheatClient.positionY = data.positionY;
             CheatClient.armorX = data.armorX; CheatClient.armorY = data.armorY;
 
-            // --- БИНДЫ ---
             CheatClient.bindKillAura = data.bindKillAura;
             CheatClient.bindScaffold = data.bindScaffold;
             CheatClient.bindAutoTotem = data.bindAutoTotem;
@@ -176,28 +173,24 @@ public class ConfigManager {
         }
     }
 
-    // Класс для хранения данных
     static class ConfigData {
-        // HUD
         boolean watermarkEnabled; boolean arrayListEnabled; boolean keybindsHudEnabled;
         boolean positionHudEnabled; boolean compassEnabled; boolean armorHudEnabled;
         boolean noFireEnabled;
-        
-        // View Model
+
         boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ;
         int viewModelDragX, viewModelDragY;
 
-        // Частицы
         boolean worldParticlesEnabled; int worldParticleType;
 
-        // Chest ESP
+        boolean worldSnowEnabled; float snowRange; int snowCount; float snowSize;
+        boolean hitSoundEnabled; int hitSoundType;
+
         boolean chestEspEnabled; float chestEspRange;
 
-        // X-Ray
         boolean xrayEnabled; float xrayRange;
         boolean showDiamond, showGold, showIron, showCoal, showRedstone, showLapis, showEmerald, showDebris;
 
-        // Остальные модули
         boolean killAuraEnabled; float killAuraRange; int killAuraCps;
         boolean scaffoldEnabled; int scaffoldMode;
         boolean autoTotemEnabled; float autoTotemHealth;
@@ -208,7 +201,6 @@ public class ConfigManager {
         boolean gigaHatEnabled; boolean blockOverlayEnabled;
         boolean jumpCircleEnabled; boolean autosprintEnabled; boolean targetHudEnabled;
 
-        // Позиции HUD
         int watermarkX, watermarkY;
         int targetHudX, targetHudY;
         int arrayListX, arrayListY;
@@ -216,7 +208,6 @@ public class ConfigManager {
         int positionX, positionY;
         int armorX, armorY;
 
-        // Бинды
         int bindKillAura, bindScaffold, bindAutoTotem;
     }
-        }
+}
