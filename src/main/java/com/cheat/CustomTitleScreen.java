@@ -22,50 +22,35 @@ public class CustomTitleScreen extends TitleScreen {
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // 1. Рисуем стандартный фон (панораму)
         super.render(context, mouseX, mouseY, delta); 
-
-        // 2. ЭФФЕКТ ФИОЛЕТОВОГО СТЕКЛА (накладываем полупрозрачный фильтр на весь экран)
-        // 0x60 (или 0x80) - это прозрачность, 9B30FF - наш фирменный фиолетовый
         context.fill(0, 0, this.width, this.height, 0x709B30FF); 
-
-        // 3. ПЕРЕИМЕНОВАНИЕ ЛОГОТИПА
-        // Закрашиваем стандартный логотип Майнкрафта темной плашкой
         int logoY = 30;
         int logoWidth = 350;
         int logoHeight = 60;
         context.fill(this.width / 2 - logoWidth / 2, logoY, this.width / 2 + logoWidth / 2, logoY + logoHeight, 0xC0000000);
-
-        // Рисуем наш кастомный логотип "D1dat Client" (увеличенный в 3 раза)
         context.getMatrices().push();
         context.getMatrices().translate(this.width / 2f, logoY + 15f, 0);
         context.getMatrices().scale(3.0f, 3.0f, 1.0f);
         context.drawCenteredTextWithShadow(this.textRenderer, "D1dat Client", 0, 0, 0xFF9B30FF);
         context.getMatrices().pop();
-
-        // 4. РИСУЕМ КНОПКИ СЛЕВА
         int startX = 30;
         int startY = this.height / 2 - 50;
         int buttonWidth = 200;
         int buttonHeight = 25;
         int spacing = 35;
-
         for (int i = 0; i < buttonNames.length; i++) {
             int btnY = startY + (i * spacing);
             boolean hovered = mouseX >= startX && mouseX <= startX + buttonWidth && mouseY >= btnY && mouseY <= btnY + buttonHeight;
-            
-            // При наведении кнопка становится ярче и более непрозрачной
             int bgColor = hovered ? 0xE09B30FF : 0xB0000000;
             int borderColor = hovered ? 0xFFFFFFFF : 0xFF9B30FF;
-
             drawRoundedRect(context, startX, btnY, buttonWidth, buttonHeight, 6, bgColor);
             context.drawBorder(startX, btnY, buttonWidth, buttonHeight, borderColor);
-
             context.drawCenteredTextWithShadow(this.textRenderer, buttonNames[i], startX + buttonWidth / 2, btnY + (buttonHeight - 8) / 2, 0xFFFFFF);
         }
-        
-        // Водяной знак в углу
         context.drawTextWithShadow(this.textRenderer, "D1dat Client", 5, 5, 0xFF9B30FF);
+        
+        // СНЕЖИНКИ В МЕНЮ
+        Snowfall.render(context, this.width, this.height);
     }
 
     @Override
@@ -76,7 +61,6 @@ public class CustomTitleScreen extends TitleScreen {
             int buttonWidth = 200;
             int buttonHeight = 25;
             int spacing = 35;
-
             for (int i = 0; i < buttonNames.length; i++) {
                 int btnY = startY + (i * spacing);
                 if (mouseX >= startX && mouseX <= startX + buttonWidth && mouseY >= btnY && mouseY <= btnY + buttonHeight) {
@@ -99,7 +83,6 @@ public class CustomTitleScreen extends TitleScreen {
         }
     }
 
-    // Математическая функция для отрисовки идеальных закругленных углов
     private void drawRoundedRect(DrawContext context, int x, int y, int width, int height, int radius, int color) {
         for (int i = 0; i < height; i++) {
             int currentRadius = radius;
@@ -114,4 +97,4 @@ public class CustomTitleScreen extends TitleScreen {
             context.fill(x + currentRadius, y + i, x + width - currentRadius, y + i + 1, color);
         }
     }
-}
+                     }
