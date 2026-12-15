@@ -300,4 +300,123 @@ public class ConfigScreen extends Screen {
                 if (currentCategory == 0) {
                     if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled; ConfigManager.save(); return true; }
                     if (mouseX >= modX + 200 && mouseX <= modX + 215 && mouseY >= modY + 12 && mouseY <= modY + 27) { isKillAuraSettingsOpen = true; return true; }
-                    if (mouseX >=
+                    if (mouseX >= modX + 220 && mouseX <= modX + 260 && mouseY >= modY + 12 && mouseY <= modY + 27) { waitingForBind = 0; return true; }
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 57 && mouseY <= modY + 69) { CheatClient.autoTotemEnabled = !CheatClient.autoTotemEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 200 && mouseX <= modX + 215 && mouseY >= modY + 57 && mouseY <= modY + 72) { isTotemSettingsOpen = true; return true; }
+                    if (mouseX >= modX + 220 && mouseX <= modX + 260 && mouseY >= modY + 57 && mouseY <= modY + 72) { waitingForBind = 2; return true; }
+                } else if (currentCategory == 1) {
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.scaffoldEnabled = !CheatClient.scaffoldEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 200 && mouseX <= modX + 215 && mouseY >= modY + 12 && mouseY <= modY + 27) { isScaffoldSettingsOpen = true; return true; }
+                    if (mouseX >= modX + 220 && mouseX <= modX + 260 && mouseY >= modY + 12 && mouseY <= modY + 27) { waitingForBind = 1; return true; }
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 57 && mouseY <= modY + 69) { CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled; ConfigManager.save(); return true; }
+                } else if (currentCategory == 2) {
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.espEnabled = !CheatClient.espEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 200 && mouseX <= modX + 215 && mouseY >= modY + 12 && mouseY <= modY + 27) { isEspSettingsOpen = true; return true; }
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 57 && mouseY <= modY + 69) { CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 200 && mouseX <= modX + 215 && mouseY >= modY + 57 && mouseY <= modY + 72) { isTargetEspSettingsOpen = true; return true; }
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 102 && mouseY <= modY + 114) { CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 147 && mouseY <= modY + 159) { CheatClient.gigaHatEnabled = !CheatClient.gigaHatEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 192 && mouseY <= modY + 204) { CheatClient.jumpCircleEnabled = !CheatClient.jumpCircleEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 237 && mouseY <= modY + 249) { CheatClient.blockOverlayEnabled = !CheatClient.blockOverlayEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 270 + 200 && mouseX <= modX + 270 + 215 && mouseY >= modY + 12 && mouseY <= modY + 27) { isChestEspSettingsOpen = true; return true; }
+                    if (mouseX >= modX + 270 + 200 && mouseX <= modX + 270 + 215 && mouseY >= modY + 57 && mouseY <= modY + 72) { isXraySettingsOpen = true; return true; }
+                    if (mouseX >= modX + 270 + 225 && mouseX <= modX + 270 + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.chestEspEnabled = !CheatClient.chestEspEnabled; ConfigManager.save(); return true; }
+                    if (mouseX >= modX + 270 + 225 && mouseX <= modX + 270 + 255 && mouseY >= modY + 57 && mouseY <= modY + 69) { CheatClient.xrayEnabled = !CheatClient.xrayEnabled; ConfigManager.save(); return true; }
+                } else if (currentCategory == 3) {
+                    if (mouseX >= modX && mouseX <= modX + 260 && mouseY >= modY && mouseY <= modY + 40) {
+                        ConfigManager.save();
+                        CheatClient.sendNotification("Конфиг успешно сохранен!");
+                        return true;
+                    }
+                }
+            }
+        } else if (currentTab == 1) {
+            if (mouseX >= CheatClient.watermarkX && mouseX <= CheatClient.watermarkX + 100 && mouseY >= CheatClient.watermarkY && mouseY <= CheatClient.watermarkY + 14) { isDraggingWatermark = true; dragOffsetX = mouseX - CheatClient.watermarkX; dragOffsetY = mouseY - CheatClient.watermarkY; return true; }
+            if (mouseX >= CheatClient.targetHudX && mouseX <= CheatClient.targetHudX + 120 && mouseY >= CheatClient.targetHudY && mouseY <= CheatClient.targetHudY + 40) { isDraggingTargetHud = true; dragOffsetX = mouseX - CheatClient.targetHudX; dragOffsetY = mouseY - CheatClient.targetHudY; return true; }
+            if (mouseX >= CheatClient.arrayListX && mouseX <= CheatClient.arrayListX + 60 && mouseY >= CheatClient.arrayListY - 12 && mouseY <= CheatClient.arrayListY + 15) { isDraggingArrayList = true; dragOffsetX = mouseX - CheatClient.arrayListX; dragOffsetY = mouseY - CheatClient.arrayListY; return true; }
+            if (mouseX >= CheatClient.keybindsX && mouseX <= CheatClient.keybindsX + 70 && mouseY >= CheatClient.keybindsY - 12 && mouseY <= CheatClient.keybindsY + 15) { isDraggingKeybinds = true; dragOffsetX = mouseX - CheatClient.keybindsX; dragOffsetY = mouseY - CheatClient.keybindsY; return true; }
+            if (mouseX >= CheatClient.positionX && mouseX <= CheatClient.positionX + 70 && mouseY >= CheatClient.positionY - 2 && mouseY <= CheatClient.positionY + 22) { isDraggingPosition = true; dragOffsetX = mouseX - CheatClient.positionX; dragOffsetY = mouseY - CheatClient.positionY; return true; }
+            if (mouseX >= CheatClient.armorX && mouseX <= CheatClient.armorX + 90 && mouseY >= CheatClient.armorY - 2 && mouseY <= CheatClient.armorY + 20) { isDraggingArmor = true; dragOffsetX = mouseX - CheatClient.armorX; dragOffsetY = mouseY - CheatClient.armorY; return true; }
+            if (CheatClient.viewModelEnabled) {
+                if (mouseX >= CheatClient.viewModelDragX && mouseX <= CheatClient.viewModelDragX + 60 && mouseY >= CheatClient.viewModelDragY && mouseY <= CheatClient.viewModelDragY + 20) {
+                    isDraggingViewModel = true; dragOffsetX = mouseX - CheatClient.viewModelDragX; dragOffsetY = mouseY - CheatClient.viewModelDragY; return true;
+                }
+            }
+        } else if (currentTab == 2) {
+            int modX = x + 130; int modY = y + 40;
+            if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.weatherEnabled = !CheatClient.weatherEnabled; ConfigManager.save(); return true; }
+            if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 52 && mouseY <= modY + 64) { CheatClient.fogEnabled = !CheatClient.fogEnabled; ConfigManager.save(); return true; }
+            if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 92 && mouseY <= modY + 104) { CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled; ConfigManager.save(); return true; }
+            if (mouseX >= modX + 225 && mouseX <= modX + 255 && mouseY >= modY + 132 && mouseY <= modY + 144) { CheatClient.noFireEnabled = !CheatClient.noFireEnabled; ConfigManager.save(); return true; }
+            int modX2 = modX + 270;
+            if (mouseX >= modX2 + 225 && mouseX <= modX2 + 255 && mouseY >= modY + 12 && mouseY <= modY + 24) { CheatClient.worldParticlesEnabled = !CheatClient.worldParticlesEnabled; ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 225 && mouseX <= modX2 + 255 && mouseY >= modY + 52 && mouseY <= modY + 64) { CheatClient.viewModelEnabled = !CheatClient.viewModelEnabled; ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 225 && mouseX <= modX2 + 255 && mouseY >= modY + 92 && mouseY <= modY + 104) { CheatClient.worldSnowEnabled = !CheatClient.worldSnowEnabled; ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 225 && mouseX <= modX2 + 255 && mouseY >= modY + 132 && mouseY <= modY + 144) { CheatClient.hitSoundEnabled = !CheatClient.hitSoundEnabled; ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 120 && mouseX <= modX2 + 140 && mouseY >= modY + 160 && mouseY <= modY + 180) { CheatClient.snowRange = Math.max(5.0f, CheatClient.snowRange - 1.0f); ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 150 && mouseX <= modX2 + 170 && mouseY >= modY + 160 && mouseY <= modY + 180) { CheatClient.snowRange = Math.min(50.0f, CheatClient.snowRange + 1.0f); ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 120 && mouseX <= modX2 + 140 && mouseY >= modY + 185 && mouseY <= modY + 205) { CheatClient.snowCount = Math.max(20, CheatClient.snowCount - 10); ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 150 && mouseX <= modX2 + 170 && mouseY >= modY + 185 && mouseY <= modY + 205) { CheatClient.snowCount = Math.min(500, CheatClient.snowCount + 10); ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 120 && mouseX <= modX2 + 140 && mouseY >= modY + 210 && mouseY <= modY + 230) { CheatClient.snowSize = Math.max(0.5f, CheatClient.snowSize - 0.5f); ConfigManager.save(); return true; }
+            if (mouseX >= modX2 + 150 && mouseX <= modX2 + 170 && mouseY >= modY + 210 && mouseY <= modY + 230) { CheatClient.snowSize = Math.min(5.0f, CheatClient.snowSize + 0.5f); ConfigManager.save(); return true; }
+            if (mouseX >= modX2 && mouseX <= modX2 + 150 && mouseY >= modY + 240 && mouseY <= modY + 260) { CheatClient.hitSoundType = (CheatClient.hitSoundType + 1) % 4; ConfigManager.save(); return true; }
+            if (mouseX >= modX && mouseX <= modX + 150 && mouseY >= modY + 160 && mouseY <= modY + 180) { CheatClient.worldParticleType = (CheatClient.worldParticleType + 1) % 4; ConfigManager.save(); return true; }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    private boolean clickOre(double mx, double my, int x, int y) {
+        return mx >= x && mx <= x + 75 && my >= y && my <= y + 16;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (isDraggingWatermark) { CheatClient.watermarkX = (int) (mouseX - dragOffsetX); CheatClient.watermarkY = (int) (mouseY - dragOffsetY); return true; }
+        if (isDraggingTargetHud) { CheatClient.targetHudX = (int) (mouseX - dragOffsetX); CheatClient.targetHudY = (int) (mouseY - dragOffsetY); return true; }
+        if (isDraggingArrayList) { CheatClient.arrayListX = (int) (mouseX - dragOffsetX); CheatClient.arrayListY = (int) (mouseY - dragOffsetY); return true; }
+        if (isDraggingKeybinds) { CheatClient.keybindsX = (int) (mouseX - dragOffsetX); CheatClient.keybindsY = (int) (mouseY - dragOffsetY); return true; }
+        if (isDraggingPosition) { CheatClient.positionX = (int) (mouseX - dragOffsetX); CheatClient.positionY = (int) (mouseY - dragOffsetY); return true; }
+        if (isDraggingArmor) { CheatClient.armorX = (int) (mouseX - dragOffsetX); CheatClient.armorY = (int) (mouseY - dragOffsetY); return true; }
+        if (isDraggingViewModel) {
+            CheatClient.viewModelDragX = (int) (mouseX - dragOffsetX);
+            CheatClient.viewModelDragY = (int) (mouseY - dragOffsetY);
+            CheatClient.viewModelX = (CheatClient.viewModelDragX - (this.width / 2.0f)) / 100.0f;
+            CheatClient.viewModelY = (CheatClient.viewModelDragY - (this.height / 2.0f)) / 100.0f;
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button == 0) { 
+            isDraggingWatermark = false; isDraggingTargetHud = false; 
+            isDraggingArrayList = false; isDraggingKeybinds = false; 
+            isDraggingPosition = false; isDraggingArmor = false;
+            isDraggingViewModel = false;
+            ConfigManager.save();
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (waitingForBind != -1) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
+                if (waitingForBind == 0) CheatClient.bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
+                else if (waitingForBind == 1) CheatClient.bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
+                else if (waitingForBind == 2) CheatClient.bindAutoTotem = GLFW.GLFW_KEY_UNKNOWN;
+                waitingForBind = -1; ConfigManager.save(); return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_W || keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_S || keyCode == GLFW.GLFW_KEY_D || keyCode == GLFW.GLFW_KEY_SPACE) return true;
+            if (waitingForBind == 0) CheatClient.bindKillAura = keyCode;
+            else if (waitingForBind == 1) CheatClient.bindScaffold = keyCode;
+            else if (waitingForBind == 2) CheatClient.bindAutoTotem = keyCode;
+            waitingForBind = -1; ConfigManager.save(); return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean shouldPause() { return false; }
+                      }
