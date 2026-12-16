@@ -19,12 +19,10 @@ public class ConfigScreen extends Screen {
     private boolean searchFocused = false;
     private String openSettings = null;
 
-    // --- MUSIC UI ---
     private boolean musicOpen = false;
     private String musicQuery = "";
     private boolean musicSearchFocused = false;
 
-    // Драг HUD
     private boolean isDraggingWatermark = false;
     private boolean isDraggingTargetHud = false;
     private boolean isDraggingArrayList = false;
@@ -210,7 +208,6 @@ public class ConfigScreen extends Screen {
             }
         }
 
-        // Поиск модулей + кнопка Music
         int searchW = 150;
         int searchH = 16;
         int searchX = (this.width - searchW) / 2 - 28;
@@ -250,7 +247,6 @@ public class ConfigScreen extends Screen {
         }
     }
 
-    // ================= MUSIC WINDOW (ИСПРАВЛЕНА ВЕРСТКА) =================
     private void renderMusicWindow(DrawContext context, int mouseX, int mouseY) {
         int w = 300;
         int h = 200;
@@ -259,10 +255,8 @@ public class ConfigScreen extends Screen {
 
         drawRoundedPanel(context, x, y, w, h, 10, 0xF5121118, ACCENT);
 
-        // Заголовок слева
         context.drawTextWithShadow(this.textRenderer, "♫ Music Player", x + 12, y + 8, TEXT_MAIN);
 
-        // Кнопка Close справа
         int closeW = 44;
         int closeX = x + w - closeW - 8;
         int closeY = y + 6;
@@ -270,26 +264,25 @@ public class ConfigScreen extends Screen {
         drawRoundedRect(context, closeX, closeY, closeW, 14, 4, hClose ? ACCENT : 0xFF2A2738);
         context.drawCenteredTextWithShadow(this.textRenderer, L("Close", "Закр."), closeX + closeW / 2, closeY + 3, 0xFFFFFF);
 
-        // Разделитель
         context.fill(x + 8, y + 24, x + w - 8, y + 25, COL_LINE);
 
-        // Поиск музыки
         int sX = x + 8, sY = y + 30, sW = w - 62, sH = 16;
         drawRoundedPanel(context, sX, sY, sW, sH, 4, 0xEE15141F, musicSearchFocused ? ACCENT : COL_BORDER);
-        String ms = musicQuery.isEmpty() ? L("Search music...", "Поиск музыки...") : musicQuery;
+        String ms = musicQuery.isEmpty() ? L("dabbackwood...", "dabbackwood...") : musicQuery;
         context.drawTextWithShadow(this.textRenderer, ms, sX + 5, sY + 4, musicQuery.isEmpty() ? TEXT_DIM : TEXT_MAIN);
 
-        // Кнопка Find
         int findX = sX + sW + 4, findY = sY, findW = 46, findH = 16;
         boolean hFind = inRect(mouseX, mouseY, findX, findY, findW, findH);
         drawRoundedRect(context, findX, findY, findW, findH, 4, hFind ? ACCENT : 0xFF2A2738);
         context.drawCenteredTextWithShadow(this.textRenderer, MusicManager.isLoading() ? "..." : L("Find", "Найти"), findX + findW / 2, findY + 4, 0xFFFFFF);
 
-        // Список треков (до 5)
         int listY = y + 52;
         List<MusicManager.Track> list = MusicManager.getResults();
         if (list.isEmpty()) {
-            context.drawTextWithShadow(this.textRenderer, L("Enter song and press Find", "Введи песню и нажми Найти"), x + 10, listY + 4, TEXT_DIM);
+            String msg = MusicManager.isLoading()
+                    ? L("Loading dabbackwood...", "Загрузка треков dabbackwood...")
+                    : L("Enter song and press Find", "Введи песню и нажми Найти");
+            context.drawTextWithShadow(this.textRenderer, msg, x + 10, listY + 4, TEXT_DIM);
         } else {
             int max = Math.min(list.size(), 5);
             for (int i = 0; i < max; i++) {
@@ -303,39 +296,32 @@ public class ConfigScreen extends Screen {
             }
         }
 
-        // Управление
         int ctrlY = y + h - 44;
         context.fill(x + 8, ctrlY - 4, x + w - 8, ctrlY - 3, COL_LINE);
 
         int ctrlX = x + 8;
-        // Play/Pause
         boolean hPlay = inRect(mouseX, mouseY, ctrlX, ctrlY, 58, 15);
         drawRoundedRect(context, ctrlX, ctrlY, 58, 15, 4, hPlay ? ACCENT : 0xFF2A2738);
         String playTxt = MusicManager.isPlaying() ? L("Pause", "Пауза") : L("Play", "Плей");
         context.drawCenteredTextWithShadow(this.textRenderer, playTxt, ctrlX + 29, ctrlY + 3, 0xFFFFFF);
         ctrlX += 62;
 
-        // Stop
         boolean hStop = inRect(mouseX, mouseY, ctrlX, ctrlY, 46, 15);
         drawRoundedRect(context, ctrlX, ctrlY, 46, 15, 4, hStop ? ACCENT : 0xFF2A2738);
         context.drawCenteredTextWithShadow(this.textRenderer, "Stop", ctrlX + 23, ctrlY + 3, 0xFFFFFF);
         ctrlX += 50;
 
-        // Vol -
         boolean hMinus = inRect(mouseX, mouseY, ctrlX, ctrlY, 18, 15);
         drawRoundedRect(context, ctrlX, ctrlY, 18, 15, 4, hMinus ? ACCENT : 0xFF2A2738);
         context.drawCenteredTextWithShadow(this.textRenderer, "-", ctrlX + 9, ctrlY + 3, 0xFFFFFF);
         ctrlX += 20;
 
-        // Vol +
         boolean hPlus = inRect(mouseX, mouseY, ctrlX, ctrlY, 18, 15);
         drawRoundedRect(context, ctrlX, ctrlY, 18, 15, 4, hPlus ? ACCENT : 0xFF2A2738);
         context.drawCenteredTextWithShadow(this.textRenderer, "+", ctrlX + 9, ctrlY + 3, 0xFFFFFF);
 
-        // Громкость
         context.drawTextWithShadow(this.textRenderer, (int)(MusicManager.getVolume() * 100) + "%", ctrlX + 24, ctrlY + 3, TEXT_DIM);
 
-        // Текущий трек
         String cur = L("Now: ", "Сейчас: ") + MusicManager.getCurrentName();
         if (cur.length() > 40) cur = cur.substring(0, 39) + "…";
         context.drawTextWithShadow(this.textRenderer, cur, x + 10, y + h - 14, ACCENT_SOFT);
@@ -484,7 +470,12 @@ public class ConfigScreen extends Screen {
         int musicBtnX = searchX + searchW + 6;
         if (inRect(mouseX, mouseY, musicBtnX, searchY, 48, 16)) {
             musicOpen = !musicOpen;
-            if (musicOpen) openSettings = null;
+            if (musicOpen) {
+                openSettings = null;
+                if (MusicManager.getResults().isEmpty() && !MusicManager.isLoading()) {
+                    MusicManager.loadDabbackwood();
+                }
+            }
             musicSearchFocused = false;
             searchFocused = false;
             return true;
@@ -495,14 +486,12 @@ public class ConfigScreen extends Screen {
             int ox = (this.width - w) / 2;
             int oy = (this.height - h) / 2;
 
-            // Close
             if (inRect(mouseX, mouseY, ox + w - 52, oy + 6, 44, 14)) {
                 musicOpen = false;
                 musicSearchFocused = false;
                 return true;
             }
 
-            // Search field
             int sX = ox + 8, sY = oy + 30, sW = w - 62;
             if (inRect(mouseX, mouseY, sX, sY, sW, 16)) {
                 musicSearchFocused = true;
@@ -511,13 +500,11 @@ public class ConfigScreen extends Screen {
             }
             musicSearchFocused = false;
 
-            // Find button
             if (inRect(mouseX, mouseY, sX + sW + 4, sY, 46, 16)) {
                 MusicManager.searchMusic(musicQuery);
                 return true;
             }
 
-            // Track list
             int listY = oy + 52;
             List<MusicManager.Track> list = MusicManager.getResults();
             int max = Math.min(list.size(), 5);
@@ -529,7 +516,6 @@ public class ConfigScreen extends Screen {
                 listY += 15;
             }
 
-            // Controls
             int ctrlY = oy + h - 44;
             int ctrlX = ox + 8;
             if (inRect(mouseX, mouseY, ctrlX, ctrlY, 58, 15)) {
@@ -857,4 +843,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                                       }
+                }
