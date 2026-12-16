@@ -5,8 +5,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -183,43 +181,36 @@ public class CheatClient implements ClientModInitializer {
                 "key.cheatclient.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.cheatclient"
         ));
 
-        // --- РЕГИСТРАЦИЯ ПЕРЕТАСКИВАНИЯ HUD В ЧАТЕ (без allowMouseDrag) ---
-        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            if (screen instanceof ChatScreen) {
-                ScreenMouseEvents.allowMouseClick(screen).register((screen1, mouseX, mouseY, button) -> {
-                    if (tryStartChatDrag(mouseX, mouseY, button)) {
-                        return false;
-                    }
-                    return true;
-                });
-                ScreenMouseEvents.allowMouseRelease(screen).register((screen1, mouseX, mouseY, button) -> {
-                    if (stopChatDrag()) {
-                        return false;
-                    }
-                    return true;
-                });
-                ScreenEvents.afterRender(screen).register((screen1, drawContext, mouseX, mouseY, tickDelta) -> {
-                    long window = client.getWindow().getHandle();
-                    boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-                    boolean rightDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
-                    if (chatDraggingHud != null) {
-                        if (leftDown || rightDown) {
-                            updateChatDrag(mouseX, mouseY);
-                        } else {
-                            stopChatDrag();
-                        }
-                    }
-                    renderChatDragOverlay(drawContext, mouseX, mouseY);
-                });
-            }
-        });
-
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.currentScreen != null && client.currentScreen.getClass() == TitleScreen.class) {
                 client.setScreen(new CustomTitleScreen());
             }
 
             while (guiKey.wasPressed()) client.setScreen(new ConfigScreen());
+
+            // --- ЛОГИКА ПЕРЕТАСКИВАНИЯ HUD ЧЕРЕЗ ЧАТ ---
+            if (client.currentScreen instanceof ChatScreen) {
+                long window = client.getWindow().getHandle();
+                boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+                boolean rightDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+
+                double mx = client.mouse.getX();
+                double my = client.mouse.getY();
+
+                if (chatDraggingHud != null) {
+                    if (leftDown || rightDown) {
+                        updateChatDrag(mx, my);
+                    } else {
+                        stopChatDrag();
+                    }
+                } else if (leftDown || rightDown) {
+                    tryStartChatDrag(mx, my, leftDown ? GLFW.GLFW_MOUSE_BUTTON_LEFT : GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+                }
+            } else {
+                if (chatDraggingHud != null) {
+                    stopChatDrag();
+                }
+            }
 
             if (autosprintEnabled && client.player != null && client.currentScreen == null) {
                 if (client.options.forwardKey.isPressed()) client.player.setSprinting(true);
@@ -731,7 +722,7 @@ public class CheatClient implements ClientModInitializer {
     }
 
     public static boolean tryStartChatDrag(double mx, double my, int button) {
-        if (button != 0 && button != 1) return false;
+        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return false;
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return false;
         List<HudBox> boxes = getHudBoxes(client);
@@ -1217,4 +1208,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-}
+    }
