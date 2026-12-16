@@ -80,6 +80,7 @@ public class ConfigManager {
         data.keybindsX = CheatClient.keybindsX; data.keybindsY = CheatClient.keybindsY;
         data.positionX = CheatClient.positionX; data.positionY = CheatClient.positionY;
         data.armorX = CheatClient.armorX; data.armorY = CheatClient.armorY;
+        data.compassX = CheatClient.compassX; data.compassY = CheatClient.compassY;
 
         data.bindKillAura = CheatClient.bindKillAura;
         data.bindScaffold = CheatClient.bindScaffold;
@@ -121,7 +122,6 @@ public class ConfigManager {
             CheatClient.snowCount = data.snowCount;
             CheatClient.snowSize = data.snowSize;
 
-            // Защита от нулей в конфиге
             if (CheatClient.snowRange <= 0f) CheatClient.snowRange = 25.0f;
             if (CheatClient.snowCount <= 0) CheatClient.snowCount = 150;
             if (CheatClient.snowSize <= 0f) CheatClient.snowSize = 2.0f;
@@ -169,6 +169,8 @@ public class ConfigManager {
             CheatClient.keybindsX = data.keybindsX; CheatClient.keybindsY = data.keybindsY;
             CheatClient.positionX = data.positionX; CheatClient.positionY = data.positionY;
             CheatClient.armorX = data.armorX; CheatClient.armorY = data.armorY;
+            CheatClient.compassX = data.compassX; CheatClient.compassY = (data.compassY > 0 ? data.compassY : 10);
+            if (CheatClient.compassX < -1) CheatClient.compassX = -1;
 
             CheatClient.bindKillAura = data.bindKillAura;
             CheatClient.bindScaffold = data.bindScaffold;
@@ -213,6 +215,7 @@ public class ConfigManager {
         int keybindsX, keybindsY;
         int positionX, positionY;
         int armorX, armorY;
+        int compassX = -1, compassY = 10;
 
         int bindKillAura, bindScaffold, bindAutoTotem;
     }
