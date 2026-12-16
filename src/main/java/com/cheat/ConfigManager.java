@@ -120,6 +120,12 @@ public class ConfigManager {
             CheatClient.snowRange = data.snowRange;
             CheatClient.snowCount = data.snowCount;
             CheatClient.snowSize = data.snowSize;
+
+            // Защита от нулей в конфиге
+            if (CheatClient.snowRange <= 0f) CheatClient.snowRange = 25.0f;
+            if (CheatClient.snowCount <= 0) CheatClient.snowCount = 150;
+            if (CheatClient.snowSize <= 0f) CheatClient.snowSize = 2.0f;
+
             CheatClient.hitSoundEnabled = data.hitSoundEnabled;
             CheatClient.hitSoundType = data.hitSoundType;
 
