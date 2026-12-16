@@ -5,11 +5,13 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.DrawContext;          // <-- ДОБАВЛЕН ИМПОРТ
+import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.option.KeyBinding;
@@ -180,6 +182,37 @@ public class CheatClient implements ClientModInitializer {
         guiKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.cheatclient.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.cheatclient"
         ));
+
+        // --- РЕГИСТРАЦИЯ ПЕРЕТАСКИВАНИЯ HUD В ЧАТЕ ---
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof ChatScreen) {
+                // Клик
+                ScreenMouseEvents.allowMouseClick(screen).register((screen1, mouseX, mouseY, button) -> {
+                    if (tryStartChatDrag(mouseX, mouseY, button)) {
+                        return false; // отменяем стандартный клик
+                    }
+                    return true;
+                });
+                // Перетаскивание
+                ScreenMouseEvents.allowMouseDrag(screen).register((screen1, mouseX, mouseY, button, deltaX, deltaY) -> {
+                    if (updateChatDrag(mouseX, mouseY)) {
+                        return false;
+                    }
+                    return true;
+                });
+                // Отпускание
+                ScreenMouseEvents.allowMouseRelease(screen).register((screen1, mouseX, mouseY, button) -> {
+                    if (stopChatDrag()) {
+                        return false;
+                    }
+                    return true;
+                });
+                // Отрисовка оверлея поверх чата
+                ScreenEvents.afterRender(screen).register((screen1, drawContext, mouseX, mouseY, tickDelta) -> {
+                    renderChatDragOverlay(drawContext, mouseX, mouseY);
+                });
+            }
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.currentScreen != null && client.currentScreen.getClass() == TitleScreen.class) {
