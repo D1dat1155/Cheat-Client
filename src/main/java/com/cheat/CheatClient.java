@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.Camera;
@@ -149,12 +150,19 @@ public class CheatClient implements ClientModInitializer {
         notificationEndTime = System.currentTimeMillis() + 2000;
     }
 
+    // --- ПОЗИЦИИ HUD ---
     public static int watermarkX = 10; public static int watermarkY = 10;
     public static int targetHudX = 10; public static int targetHudY = 60;
     public static int arrayListX = 10; public static int arrayListY = 120;
     public static int keybindsX = 10; public static int keybindsY = 200;
     public static int positionX = 10; public static int positionY = 260;
     public static int armorX = 10; public static int armorY = 300;
+    public static int compassX = -1; public static int compassY = 10; // -1 = по центру
+
+    // --- ПЕРЕТАСКИВАНИЕ ЧЕРЕЗ ЧАТ ---
+    public static String chatDraggingHud = null;
+    public static double chatDragOffX = 0;
+    public static double chatDragOffY = 0;
 
     public static LivingEntity targetEntity = null;
     public static long lastHitTime = 0;
@@ -345,8 +353,8 @@ public class CheatClient implements ClientModInitializer {
 
             // Компас
             if (compassEnabled) {
-                int cx = client.getWindow().getScaledWidth() / 2;
-                int cy = 10;
+                int cx = (compassX >= 0) ? compassX : client.getWindow().getScaledWidth() / 2;
+                int cy = compassY;
                 drawContext.fill(cx - 100, cy, cx + 100, cy + 14, 0x90000000);
                 drawContext.drawBorder(cx - 100, cy, 200, 14, 0xFF9B30FF);
                 String[] dirs = {"Ю", "ЮЗ", "З", "СЗ", "С", "СВ", "В", "ЮВ"};
@@ -645,6 +653,120 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
+    // ================= ПЕРЕТАСКИВАНИЕ HUD В ЧАТЕ =================
+    public static class HudBox {
+        public String id;
+        public String name;
+        public int x, y, w, h;
+        public HudBox(String id, String name, int x, int y, int w, int h) {
+            this.id = id; this.name = name; this.x = x; this.y = y; this.w = w; this.h = h;
+        }
+    }
+
+    public static List<HudBox> getHudBoxes(MinecraftClient client) {
+        List<HudBox> boxes = new ArrayList<>();
+        if (watermarkEnabled) {
+            String t1 = "D1dat Client";
+            String t2 = "| " + client.getCurrentFps() + " FPS";
+            int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
+            boxes.add(new HudBox("watermark", "Ватермарка", watermarkX, watermarkY, Math.max(w, 80), 16));
+        }
+        if (targetHudEnabled) {
+            boxes.add(new HudBox("targetHud", "Target HUD", targetHudX, targetHudY, 122, 42));
+        }
+        if (arrayListEnabled) {
+            boxes.add(new HudBox("arrayList", "Список модулей", arrayListX, arrayListY - 12, 90, 110));
+        }
+        if (keybindsHudEnabled) {
+            boxes.add(new HudBox("keybinds", "Клавиши", keybindsX, keybindsY - 12, 90, 48));
+        }
+        if (positionHudEnabled) {
+            boxes.add(new HudBox("position", "Координаты", positionX, positionY - 2, 72, 24));
+        }
+        if (armorHudEnabled) {
+            boxes.add(new HudBox("armor", "Броня", armorX, armorY - 2, 92, 24));
+        }
+        if (compassEnabled) {
+            int cx = (compassX >= 0) ? compassX : client.getWindow().getScaledWidth() / 2;
+            boxes.add(new HudBox("compass", "Компас", cx - 100, compassY, 200, 16));
+        }
+        if (viewModelEnabled) {
+            boxes.add(new HudBox("viewModel", "View Model", viewModelDragX, viewModelDragY, 60, 20));
+        }
+        return boxes;
+    }
+
+    public static boolean tryStartChatDrag(double mx, double my, int button) {
+        if (button != 0 && button != 1) return false;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.world == null) return false;
+        List<HudBox> boxes = getHudBoxes(client);
+        for (int i = boxes.size() - 1; i >= 0; i--) {
+            HudBox b = boxes.get(i);
+            if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+                chatDraggingHud = b.id;
+                chatDragOffX = mx - b.x;
+                chatDragOffY = my - b.y;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static boolean updateChatDrag(double mx, double my) {
+        if (chatDraggingHud == null) return false;
+        int nx = (int) (mx - chatDragOffX);
+        int ny = (int) (my - chatDragOffY);
+        switch (chatDraggingHud) {
+            case "watermark" -> { watermarkX = nx; watermarkY = ny; }
+            case "targetHud" -> { targetHudX = nx; targetHudY = ny; }
+            case "arrayList" -> { arrayListX = nx; arrayListY = ny + 12; }
+            case "keybinds" -> { keybindsX = nx; keybindsY = ny + 12; }
+            case "position" -> { positionX = nx; positionY = ny + 2; }
+            case "armor" -> { armorX = nx; armorY = ny + 2; }
+            case "compass" -> { compassX = nx + 100; compassY = ny; }
+            case "viewModel" -> {
+                viewModelDragX = nx;
+                viewModelDragY = ny;
+                MinecraftClient client = MinecraftClient.getInstance();
+                viewModelX = (viewModelDragX - (client.getWindow().getScaledWidth() / 2.0f)) / 100.0f;
+                viewModelY = (viewModelDragY - (client.getWindow().getScaledHeight() / 2.0f)) / 100.0f;
+            }
+        }
+        return true;
+    }
+
+    public static boolean stopChatDrag() {
+        if (chatDraggingHud == null) return false;
+        chatDraggingHud = null;
+        ConfigManager.save();
+        return true;
+    }
+
+    public static void renderChatDragOverlay(DrawContext context, int mouseX, int mouseY) {
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null || client.world == null) return;
+
+        List<HudBox> boxes = getHudBoxes(client);
+        for (HudBox b : boxes) {
+            boolean active = b.id.equals(chatDraggingHud);
+            boolean hover = mouseX >= b.x && mouseX <= b.x + b.w && mouseY >= b.y && mouseY <= b.y + b.h;
+            int borderCol = active ? 0xFF00FF00 : (hover ? 0xFF9B30FF : 0x909B30FF);
+            context.drawBorder(b.x, b.y, b.w, b.h, borderCol);
+            if (active || hover) {
+                int tw = client.textRenderer.getWidth(b.name) + 6;
+                context.fill(b.x, Math.max(0, b.y - 11), b.x + tw, b.y, 0xDD000000);
+                context.drawTextWithShadow(client.textRenderer, b.name, b.x + 3, Math.max(0, b.y - 9), 0xFFFFFF);
+            }
+        }
+
+        String tip = "ЛКМ / ПКМ по элементу — перетаскивай HUD";
+        int tw = client.textRenderer.getWidth(tip);
+        int sx = (client.getWindow().getScaledWidth() - tw) / 2;
+        context.fill(sx - 6, 4, sx + tw + 6, 18, 0xAA000000);
+        context.drawTextWithShadow(client.textRenderer, tip, sx, 7, 0xFFFFFF);
+    }
+
     // --- ЗВУК УДАРА ---
     private static void playHitSound(PlayerEntity player) {
         if (!hitSoundEnabled) return;
@@ -656,7 +778,7 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // --- КЛАСС СНЕЖИНКИ (для совместимости) ---
+    // --- КЛАСС СНЕЖИНКИ ---
     public static class Snowflake {
         public Vec3d pos;
         public float size;
@@ -865,7 +987,7 @@ public class CheatClient implements ClientModInitializer {
         return new float[]{screenX, screenY};
     }
 
-    // --- БЕЗОПАСНАЯ KILLAURA ---
+    // --- KILLAURA ---
     private void updateKillAura(MinecraftClient client) {
         if (client.player == null || client.world == null || client.getNetworkHandler() == null) return;
 
@@ -880,7 +1002,7 @@ public class CheatClient implements ClientModInitializer {
         if (client.player.getAttackCooldownProgress(0.5f) < 0.98f) return;
 
         Vec3d eyePos = client.player.getEyePos();
-        Box targetBox = killAuraTarget.getBoundingBox().expand(0.05); // ИСПРАВЛЕНО: expand вместо inflate
+        Box targetBox = killAuraTarget.getBoundingBox().expand(0.05);
         double maxReach = Math.min(Math.max(killAuraRange, 2.5f), 3.0f);
 
         Vec3d closest = new Vec3d(
