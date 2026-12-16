@@ -22,16 +22,23 @@ import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class MusicManager {
 
     public static class Track {
         public final String title, artist, url;
-        public Track(String title, String artist, String url) {
+        public final boolean needsResolve;
+
+        public Track(String title, String artist, String url, boolean needsResolve) {
             this.title = title;
             this.artist = artist;
             this.url = url;
+            this.needsResolve = needsResolve;
         }
     }
 
@@ -46,6 +53,7 @@ public class MusicManager {
     private static volatile Thread playThread = null;
     private static volatile boolean stopRequested = false;
     private static URLClassLoader jlayerLoader = null;
+    private static volatile String scClientId = null;
 
     public static List<Track> getResults() { return results; }
     public static boolean isLoading() { return loading; }
@@ -58,16 +66,67 @@ public class MusicManager {
         volume = Math.max(0f, Math.min(1f, v));
     }
 
-    public static void searchMusic(String query) {
+    // Автозагрузка твоих 3 треков dabbackwood
+    public static void loadDabbackwood() {
         if (loading) return;
-        if (query == null || query.trim().isEmpty()) return;
-
         loading = true;
         results.clear();
 
         new Thread(() -> {
             try {
-                searchDeezer(query.trim());
+                List<Track> found = new ArrayList<>();
+                found.addAll(searchSoundCloud("dabbackwood кошмары", 3));
+                found.addAll(searchSoundCloud("dabbackwood причины", 3));
+                found.addAll(searchSoundCloud("dabbackwood ghostbless", 3));
+                found.addAll(searchSoundCloud("dabbackwood", 10));
+
+                Set<String> seen = new HashSet<>();
+                for (Track t : found) {
+                    String key = (t.title + "|" + t.artist).toLowerCase();
+                    if (seen.add(key)) results.add(t);
+                }
+
+                if (results.isEmpty()) {
+                    CheatClient.sendNotification("Треки dabbackwood не найдены (проверь сеть/VPN)");
+                }
+            } catch (Throwable t) {
+                CheatClient.sendNotification("Ошибка загрузки dabbackwood");
+            } finally {
+                loading = false;
+            }
+        }, "D1dat-SC-Presets").start();
+    }
+
+    public static void searchMusic(String query) {
+        if (loading) return;
+        if (query == null || query.trim().isEmpty()) {
+            loadDabbackwood();
+            return;
+        }
+
+        loading = true;
+        results.clear();
+        String q = query.trim();
+
+        new Thread(() -> {
+            try {
+                List<Track> found = new ArrayList<>();
+                found.addAll(searchSoundCloud(q, 10));
+
+                // Если ищем dabbackwood/кошмары/причины/ghostbless — подмешиваем пресеты в начало
+                String low = q.toLowerCase();
+                if (low.contains("dabbackwood") || low.contains("кошмар") || low.contains("причин") || low.contains("ghostbless")) {
+                    found.addAll(0, searchSoundCloud("dabbackwood кошмары", 2));
+                    found.addAll(0, searchSoundCloud("dabbackwood причины", 2));
+                    found.addAll(0, searchSoundCloud("dabbackwood ghostbless", 2));
+                }
+
+                Set<String> seen = new HashSet<>();
+                for (Track t : found) {
+                    String key = (t.title + "|" + t.artist).toLowerCase();
+                    if (seen.add(key)) results.add(t);
+                }
+
                 if (results.isEmpty()) {
                     CheatClient.sendNotification("Музыка не найдена");
                 }
@@ -76,13 +135,58 @@ public class MusicManager {
             } finally {
                 loading = false;
             }
-        }, "D1dat-MusicSearch").start();
+        }, "D1dat-SC-Search").start();
     }
 
-    private static void searchDeezer(String q) {
+    private static String getScClientId() throws Exception {
+        if (scClientId != null) return scClientId;
+
+        HttpURLConnection conn = (HttpURLConnection) new URL("https://soundcloud.com/").openConnection();
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+
+        String html;
+        try (InputStream in = conn.getInputStream()) {
+            html = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        Matcher scriptMatcher = Pattern.compile("src=\"(https://a-v2\\.sndcdn\\.com/assets/[^\"]+\\.js)\"").matcher(html);
+        while (scriptMatcher.find()) {
+            String jsUrl = scriptMatcher.group(1);
+            try {
+                HttpURLConnection c2 = (HttpURLConnection) new URL(jsUrl).openConnection();
+                c2.setConnectTimeout(8000);
+                c2.setReadTimeout(8000);
+                c2.setRequestProperty("User-Agent", "Mozilla/5.0");
+                String js;
+                try (InputStream in2 = c2.getInputStream()) {
+                    js = new String(in2.readAllBytes(), StandardCharsets.UTF_8);
+                }
+
+                Matcher idM = Pattern.compile("client_id:\"([a-zA-Z0-9]{32})\"").matcher(js);
+                if (idM.find()) {
+                    scClientId = idM.group(1);
+                    return scClientId;
+                }
+                Matcher idM2 = Pattern.compile("client_id=\"([a-zA-Z0-9]{32})\"").matcher(js);
+                if (idM2.find()) {
+                    scClientId = idM2.group(1);
+                    return scClientId;
+                }
+            } catch (Throwable ignored) {}
+        }
+        throw new Exception("SoundCloud client_id not found");
+    }
+
+    private static List<Track> searchSoundCloud(String query, int limit) {
+        List<Track> list = new ArrayList<>();
         try {
-            String enc = URLEncoder.encode(q, StandardCharsets.UTF_8);
-            String api = "https://api.deezer.com/search?q=" + enc + "&limit=10";
+            String cid = getScClientId();
+            String api = "https://api-v2.soundcloud.com/search/tracks?q="
+                    + URLEncoder.encode(query, StandardCharsets.UTF_8)
+                    + "&client_id=" + cid + "&limit=" + limit;
+
             HttpURLConnection conn = (HttpURLConnection) new URL(api).openConnection();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
@@ -91,28 +195,75 @@ public class MusicManager {
             try (InputStream in = conn.getInputStream()) {
                 String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-                JsonArray arr = root.getAsJsonArray("data");
+                JsonArray arr = root.getAsJsonArray("collection");
+                if (arr == null) return list;
 
-                if (arr != null) {
-                    for (JsonElement el : arr) {
-                        if (!el.isJsonObject()) continue;
-                        JsonObject o = el.getAsJsonObject();
-                        if (!o.has("preview") || o.get("preview").isJsonNull()) continue;
+                for (JsonElement el : arr) {
+                    if (!el.isJsonObject()) continue;
+                    JsonObject obj = el.getAsJsonObject();
 
-                        String url = o.get("preview").getAsString();
-                        if (url.isEmpty()) continue;
+                    if (obj.has("streamable") && !obj.get("streamable").getAsBoolean()) continue;
 
-                        String title = o.has("title") ? o.get("title").getAsString() : "Unknown";
-                        String artist = "";
-                        if (o.has("artist") && o.get("artist").isJsonObject()) {
-                            JsonObject art = o.getAsJsonObject("artist");
-                            if (art.has("name")) artist = art.get("name").getAsString();
+                    String title = obj.has("title") ? obj.get("title").getAsString() : "Unknown";
+                    String artist = "";
+                    if (obj.has("user") && obj.get("user").isJsonObject()) {
+                        JsonObject u = obj.getAsJsonObject("user");
+                        if (u.has("username")) artist = u.get("username").getAsString();
+                    }
+
+                    String trackAuth = "";
+                    if (obj.has("track_authorization") && !obj.get("track_authorization").isJsonNull()) {
+                        trackAuth = obj.get("track_authorization").getAsString();
+                    }
+
+                    if (obj.has("media") && obj.get("media").isJsonObject()) {
+                        JsonObject media = obj.getAsJsonObject("media");
+                        if (media.has("transcodings") && media.get("transcodings").isJsonArray()) {
+                            JsonArray transcodings = media.getAsJsonArray("transcodings");
+                            String progressiveUrl = null;
+
+                            for (JsonElement te : transcodings) {
+                                if (!te.isJsonObject()) continue;
+                                JsonObject tObj = te.getAsJsonObject();
+                                if (!tObj.has("url") || !tObj.has("format")) continue;
+                                JsonObject fmt = tObj.getAsJsonObject("format");
+                                String protocol = fmt.has("protocol") ? fmt.get("protocol").getAsString() : "";
+                                String mime = fmt.has("mime_type") ? fmt.get("mime_type").getAsString() : "";
+
+                                if ("progressive".equals(protocol) && mime.contains("mpeg")) {
+                                    progressiveUrl = tObj.get("url").getAsString();
+                                    break;
+                                }
+                            }
+
+                            if (progressiveUrl != null) {
+                                String fullResolve = progressiveUrl + "?client_id=" + cid;
+                                if (!trackAuth.isEmpty()) {
+                                    fullResolve += "&track_authorization=" + URLEncoder.encode(trackAuth, StandardCharsets.UTF_8);
+                                }
+                                list.add(new Track(title, artist, fullResolve, true));
+                            }
                         }
-                        results.add(new Track(title, artist, url));
                     }
                 }
             }
         } catch (Throwable ignored) {}
+        return list;
+    }
+
+    private static String resolveTrackUrl(Track t) throws Exception {
+        if (!t.needsResolve) return t.url;
+        HttpURLConnection conn = (HttpURLConnection) new URL(t.url).openConnection();
+        conn.setConnectTimeout(8000);
+        conn.setReadTimeout(8000);
+        conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+
+        try (InputStream in = conn.getInputStream()) {
+            String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+            if (root.has("url")) return root.get("url").getAsString();
+        }
+        throw new Exception("No stream url");
     }
 
     public static void playTrack(int index) {
@@ -123,7 +274,15 @@ public class MusicManager {
         paused = false;
         currentName = tr.title + " - " + tr.artist;
 
-        playThread = new Thread(() -> runStream(tr.url), "D1dat-MusicPlay");
+        playThread = new Thread(() -> {
+            try {
+                String realUrl = resolveTrackUrl(tr);
+                runStream(realUrl);
+            } catch (Throwable t) {
+                CheatClient.sendNotification("Не удалось воспроизвести трек");
+                playing = false;
+            }
+        }, "D1dat-MusicPlay");
         playThread.setDaemon(true);
         playThread.start();
     }
@@ -161,7 +320,6 @@ public class MusicManager {
 
     private static void writeOpenAl(short[] samples, int offs, int len, int sampleRate) {
         if (stopRequested || samples == null || len <= 0) return;
-
         if (paused) {
             try { Thread.sleep(50); } catch (InterruptedException ignored) {}
             return;
@@ -179,9 +337,7 @@ public class MusicManager {
         AL10.alSourceQueueBuffers(src, buf);
 
         int state = AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE);
-        if (state != AL10.AL_PLAYING) {
-            AL10.alSourcePlay(src);
-        }
+        if (state != AL10.AL_PLAYING) AL10.alSourcePlay(src);
         playing = true;
 
         int processed = AL10.alGetSourcei(src, AL10.AL_BUFFERS_PROCESSED);
@@ -190,7 +346,6 @@ public class MusicManager {
             AL10.alDeleteBuffers(old);
             processed--;
         }
-
         try { Thread.sleep(8); } catch (InterruptedException ignored) {}
     }
 
@@ -288,4 +443,4 @@ public class MusicManager {
             playing = false;
         }
     }
-}
+                    }
