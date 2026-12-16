@@ -1,5 +1,6 @@
 package com.cheat;
 
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.util.InputUtil;
@@ -11,12 +12,11 @@ import java.util.List;
 
 public class ConfigScreen extends Screen {
 
-    public int currentTab = 1; // оставлено для совместимости с CheatClient
+    public int currentTab = 1; // для совместимости с CheatClient
+    public static boolean isRussian = true; // язык по умолчанию: русский
 
     private String searchQuery = "";
     private boolean searchFocused = false;
-
-    // Открытые настройки модуля (-1 = нет)
     private String openSettings = null;
 
     // Драг HUD
@@ -31,10 +31,10 @@ public class ConfigScreen extends Screen {
 
     private int waitingForBind = -1;
 
-    // Цвета в стиле скрина
-    private static final int COL_BG = 0xD0121118;
+    // Цвета
+    private static final int COL_BG = 0xF2100F17;
     private static final int COL_BORDER = 0xFF2B2838;
-    private static final int COL_HEADER_BG = 0xE01A1824;
+    private static final int COL_HEADER_BG = 0xFF1A1824;
     private static final int COL_LINE = 0xFF2E2B3D;
     private static final int TEXT_MAIN = 0xFFE6E4F0;
     private static final int TEXT_DIM = 0xFF8A869C;
@@ -49,22 +49,34 @@ public class ConfigScreen extends Screen {
         return mx >= rx && mx <= rx + rw && my >= ry && my <= ry + rh;
     }
 
+    private String L(String en, String ru) {
+        return isRussian ? ru : en;
+    }
+
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
         context.fill(0, 0, this.width, this.height, 0xA0080710);
     }
 
     private static class ModuleItem {
-        final String name;
-        final String category; // combat, movement, visuals, player, misc
+        final String id;
+        final String enName;
+        final String ruName;
+        final String category;
         final boolean enabled;
         final boolean hasSettings;
 
-        ModuleItem(String name, String category, boolean enabled, boolean hasSettings) {
-            this.name = name;
+        ModuleItem(String id, String enName, String ruName, String category, boolean enabled, boolean hasSettings) {
+            this.id = id;
+            this.enName = enName;
+            this.ruName = ruName;
             this.category = category;
             this.enabled = enabled;
             this.hasSettings = hasSettings;
+        }
+
+        String displayName(boolean russian) {
+            return russian ? ruName : enName;
         }
     }
 
@@ -72,307 +84,399 @@ public class ConfigScreen extends Screen {
         List<ModuleItem> list = new ArrayList<>();
 
         // Combat
-        list.add(new ModuleItem("KillAura", "Combat", CheatClient.killAuraEnabled, true));
-        list.add(new ModuleItem("AutoTotem", "Combat", CheatClient.autoTotemEnabled, true));
-        list.add(new ModuleItem("TriggerBot", "Combat", false, false));
-        list.add(new ModuleItem("NoFriendDamage", "Combat", true, false));
+        list.add(new ModuleItem("KillAura", "KillAura", "КиллАура", "Combat", CheatClient.killAuraEnabled, true));
+        list.add(new ModuleItem("AutoTotem", "AutoTotem", "Авто-Тотем", "Combat", CheatClient.autoTotemEnabled, true));
+        list.add(new ModuleItem("TriggerBot", "TriggerBot", "ТриггерБот", "Combat", false, false));
+        list.add(new ModuleItem("NoFriendDamage", "NoFriendDmg", "Без друзей", "Combat", true, false));
 
         // Movement
-        list.add(new ModuleItem("Scaffold", "Movement", CheatClient.scaffoldEnabled, true));
-        list.add(new ModuleItem("AutoSprint", "Movement", CheatClient.autosprintEnabled, false));
-        list.add(new ModuleItem("NoSlow", "Movement", false, false));
-        list.add(new ModuleItem("NoJumpDelay", "Movement", false, false));
-        list.add(new ModuleItem("NoPush", "Movement", false, false));
+        list.add(new ModuleItem("Scaffold", "Scaffold", "Скаффолд", "Movement", CheatClient.scaffoldEnabled, true));
+        list.add(new ModuleItem("AutoSprint", "AutoSprint", "Авто-Бег", "Movement", CheatClient.autosprintEnabled, false));
+        list.add(new ModuleItem("NoSlow", "NoSlow", "Без замедл.", "Movement", false, false));
+        list.add(new ModuleItem("NoJumpDelay", "NoJumpDelay", "Без задерж.", "Movement", false, false));
+        list.add(new ModuleItem("NoPush", "NoPush", "Без толчка", "Movement", false, false));
 
         // Visuals
-        list.add(new ModuleItem("ESP", "Visuals", CheatClient.espEnabled, true));
-        list.add(new ModuleItem("TargetESP", "Visuals", CheatClient.targetEspEnabled, true));
-        list.add(new ModuleItem("PlayerOutline", "Visuals", CheatClient.playerOutlineEnabled, false));
-        list.add(new ModuleItem("ChestESP", "Visuals", CheatClient.chestEspEnabled, true));
-        list.add(new ModuleItem("X-Ray", "Visuals", CheatClient.xrayEnabled, true));
-        list.add(new ModuleItem("GigaHat", "Visuals", CheatClient.gigaHatEnabled, false));
-        list.add(new ModuleItem("JumpCircle", "Visuals", CheatClient.jumpCircleEnabled, false));
-        list.add(new ModuleItem("BlockOverlay", "Visuals", CheatClient.blockOverlayEnabled, false));
-        list.add(new ModuleItem("Weather", "Visuals", CheatClient.weatherEnabled, false));
-        list.add(new ModuleItem("Fog", "Visuals", CheatClient.fogEnabled, false));
-        list.add(new ModuleItem("NoFire", "Visuals", CheatClient.noFireEnabled, false));
-        list.add(new ModuleItem("WorldParticles", "Visuals", CheatClient.worldParticlesEnabled, true));
-        list.add(new ModuleItem("WorldSnow", "Visuals", CheatClient.worldSnowEnabled, true));
-        list.add(new ModuleItem("ViewModel", "Visuals", CheatClient.viewModelEnabled, false));
+        list.add(new ModuleItem("ESP", "ESP", "ESP", "Visuals", CheatClient.espEnabled, true));
+        list.add(new ModuleItem("TargetESP", "TargetESP", "ESP цели", "Visuals", CheatClient.targetEspEnabled, true));
+        list.add(new ModuleItem("PlayerOutline", "Outline", "Обводка", "Visuals", CheatClient.playerOutlineEnabled, false));
+        list.add(new ModuleItem("ChestESP", "ChestESP", "ESP сундук.", "Visuals", CheatClient.chestEspEnabled, true));
+        list.add(new ModuleItem("X-Ray", "X-Ray", "X-Ray", "Visuals", CheatClient.xrayEnabled, true));
+        list.add(new ModuleItem("GigaHat", "GigaHat", "Гига-Шляпа", "Visuals", CheatClient.gigaHatEnabled, false));
+        list.add(new ModuleItem("JumpCircle", "JumpCircle", "Круг прыжка", "Visuals", CheatClient.jumpCircleEnabled, false));
+        list.add(new ModuleItem("BlockOverlay", "BlockOverlay", "Обводка бл.", "Visuals", CheatClient.blockOverlayEnabled, false));
+        list.add(new ModuleItem("Weather", "Weather", "Погода", "Visuals", CheatClient.weatherEnabled, false));
+        list.add(new ModuleItem("Fog", "Fog", "Туман", "Visuals", CheatClient.fogEnabled, false));
+        list.add(new ModuleItem("NoFire", "NoFire", "Убрать огонь", "Visuals", CheatClient.noFireEnabled, false));
+        list.add(new ModuleItem("WorldParticles", "Particles", "Частицы", "Visuals", CheatClient.worldParticlesEnabled, true));
+        list.add(new ModuleItem("WorldSnow", "WorldSnow", "Снег", "Visuals", CheatClient.worldSnowEnabled, true));
+        list.add(new ModuleItem("ViewModel", "ViewModel", "Руки (VM)", "Visuals", CheatClient.viewModelEnabled, false));
 
         // Player / HUD
-        list.add(new ModuleItem("Watermark", "Player", CheatClient.watermarkEnabled, false));
-        list.add(new ModuleItem("ArrayList", "Player", CheatClient.arrayListEnabled, false));
-        list.add(new ModuleItem("KeybindsHUD", "Player", CheatClient.keybindsHudEnabled, false));
-        list.add(new ModuleItem("PositionHUD", "Player", CheatClient.positionHudEnabled, false));
-        list.add(new ModuleItem("Compass", "Player", CheatClient.compassEnabled, false));
-        list.add(new ModuleItem("ArmorHUD", "Player", CheatClient.armorHudEnabled, false));
-        list.add(new ModuleItem("TargetHUD", "Player", CheatClient.targetHudEnabled, false));
+        list.add(new ModuleItem("Watermark", "Watermark", "Ватермарка", "Player", CheatClient.watermarkEnabled, false));
+        list.add(new ModuleItem("ArrayList", "ArrayList", "Список", "Player", CheatClient.arrayListEnabled, false));
+        list.add(new ModuleItem("KeybindsHUD", "Keybinds", "Клавиши", "Player", CheatClient.keybindsHudEnabled, false));
+        list.add(new ModuleItem("PositionHUD", "Position", "Координ.", "Player", CheatClient.positionHudEnabled, false));
+        list.add(new ModuleItem("Compass", "Compass", "Компас", "Player", CheatClient.compassEnabled, false));
+        list.add(new ModuleItem("ArmorHUD", "ArmorHUD", "Броня", "Player", CheatClient.armorHudEnabled, false));
+        list.add(new ModuleItem("TargetHUD", "TargetHUD", "Цель HUD", "Player", CheatClient.targetHudEnabled, false));
 
         // Miscellaneous
-        list.add(new ModuleItem("HitSound", "Miscellaneous", CheatClient.hitSoundEnabled, true));
-        list.add(new ModuleItem("SaveConfig", "Miscellaneous", false, false));
-        list.add(new ModuleItem("ResetConfig", "Miscellaneous", false, false));
+        list.add(new ModuleItem("HitSound", "HitSound", "Звук удара", "Miscellaneous", CheatClient.hitSoundEnabled, true));
+        list.add(new ModuleItem("SaveConfig", "SaveConfig", "Сохранить", "Miscellaneous", false, false));
+        list.add(new ModuleItem("ResetConfig", "ResetConfig", "Сброс", "Miscellaneous", false, false));
 
         return list;
+    }
+
+    // --- Округлые панели ---
+    private void drawRoundedRect(DrawContext context, int x, int y, int w, int h, int r, int color) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.min(r, Math.min(w / 2, h / 2));
+        for (int i = 0; i < h; i++) {
+            int inset = 0;
+            if (i < r) {
+                int dy = r - i;
+                inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
+            } else if (i >= h - r) {
+                int dy = i - (h - r - 1);
+                inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
+            }
+            context.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
+        }
+    }
+
+    private void drawRoundedPanel(DrawContext context, int x, int y, int w, int h, int r, int bg, int border) {
+        drawRoundedRect(context, x, y, w, h, r, border);
+        drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), bg);
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
-
-        // Снежинки на фоне меню
         Snowfall.render(context, this.width, this.height);
 
-        String[] cols = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
-        String[] keys = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
+        String[] catIds = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
+        String[] catEn = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
+        String[] catRu = {"Бой", "Движение", "Визуал", "Игрок", "Разное"};
 
-        int margin = 8;
-        int gap = 5;
-        int bottomBar = 34;
-        int colW = Math.max(88, (this.width - margin * 2 - gap * 4) / 5);
-        int totalW = colW * 5 + gap * 4;
+        // Компактные размеры, чтобы меню не растягивалось на весь экран
+        int gap = 4;
+        int totalW = Math.min(this.width - 110, 520);
+        if (totalW < 300) totalW = Math.max(240, this.width - 24);
+        int colW = (totalW - gap * 4) / 5;
+
+        int maxColH = 224;
+        int bottomSpace = 42;
+        int colH = Math.min(maxColH, this.height - bottomSpace - 20);
+        if (colH < 120) colH = Math.max(100, this.height - 30);
+
         int startX = (this.width - totalW) / 2;
-        int topY = 26;
-        int colH = this.height - topY - bottomBar - 8;
+        int topY = Math.max(14, (this.height - colH - bottomSpace) / 2 + 4);
+
+        // Верхняя подпись FPS
+        context.drawTextWithShadow(this.textRenderer,
+                "D1dat Client  |  " + MinecraftClient.getInstance().getCurrentFps() + " FPS",
+                startX, Math.max(4, topY - 12), 0xFFB9B4D0);
 
         List<ModuleItem> modules = getModules();
 
-        // Верхняя мини-плашка как в скрине (FPS/коорд)
-        context.drawTextWithShadow(this.textRenderer,
-                "D1dat Client  |  " + MinecraftClientFps() + " FPS",
-                8, 8, 0xFFB9B4D0);
+        // Адаптивная высота строки, чтобы все 14 модулей Visuals влезли
+        int listAreaH = colH - 24;
+        int rowH = 14;
+        int maxRowsInCol = 14;
+        if (listAreaH / maxRowsInCol < 14) {
+            rowH = Math.max(9, listAreaH / maxRowsInCol);
+        }
 
         for (int c = 0; c < 5; c++) {
             int x = startX + c * (colW + gap);
             int y = topY;
 
-            // Панель
-            context.fill(x, y, x + colW, y + colH, COL_BG);
-            context.drawBorder(x, y, colW, colH, COL_BORDER);
+            drawRoundedPanel(context, x, y, colW, colH, 8, COL_BG, COL_BORDER);
 
-            // Шапка
-            context.fill(x + 1, y + 1, x + colW - 1, y + 24, COL_HEADER_BG);
-            context.fill(x + 1, y + 24, x + colW - 1, y + 25, COL_LINE);
-            context.drawCenteredTextWithShadow(this.textRenderer, cols[c], x + colW / 2, y + 8, TEXT_MAIN);
+            // Шапка колонки
+            drawRoundedRect(context, x + 1, y + 1, colW - 2, 20, 7, COL_HEADER_BG);
+            context.fill(x + 4, y + 20, x + colW - 4, y + 21, COL_LINE);
 
-            // Модули
-            int listY = y + 30;
+            String header = isRussian ? catRu[c] : catEn[c];
+            context.drawCenteredTextWithShadow(this.textRenderer, header, x + colW / 2, y + 7, TEXT_MAIN);
+
+            int listY = y + 25;
             for (ModuleItem m : modules) {
-                if (!m.category.equals(keys[c])) continue;
-                if (!searchQuery.isEmpty() && !m.name.toLowerCase().contains(searchQuery.toLowerCase())) continue;
+                if (!m.category.equals(catIds[c])) continue;
 
-                int rowH = 16;
-                boolean hover = inRect(mouseX, mouseY, x + 2, listY - 2, colW - 4, rowH);
+                String disp = m.displayName(isRussian);
+                if (!searchQuery.isEmpty()) {
+                    String q = searchQuery.toLowerCase();
+                    if (!disp.toLowerCase().contains(q)
+                            && !m.enName.toLowerCase().contains(q)
+                            && !m.ruName.toLowerCase().contains(q)
+                            && !m.id.toLowerCase().contains(q)) {
+                        continue;
+                    }
+                }
 
+                boolean hover = inRect(mouseX, mouseY, x + 2, listY, colW - 4, rowH);
                 if (hover) {
-                    context.fill(x + 2, listY - 2, x + colW - 2, listY - 2 + rowH, 0x33FFFFFF);
+                    drawRoundedRect(context, x + 2, listY, colW - 4, rowH, 3, 0x33FFFFFF);
                 }
 
                 int nameColor = m.enabled ? ACCENT_SOFT : TEXT_MAIN;
-                context.drawTextWithShadow(this.textRenderer, m.name, x + 6, listY, nameColor);
+                context.drawTextWithShadow(this.textRenderer, disp, x + 5, listY + (rowH - 8) / 2, nameColor);
 
-                // Индикатор справа как на скрине
                 String mark = m.enabled ? "+" : "-";
                 int markColor = m.enabled ? ACCENT : TEXT_DIM;
-                context.drawTextWithShadow(this.textRenderer, mark, x + colW - 12, listY, markColor);
+                context.drawTextWithShadow(this.textRenderer, mark, x + colW - 10, listY + (rowH - 8) / 2, markColor);
 
                 listY += rowH;
             }
         }
 
-        // Нижняя панель: Search + подсказка
-        int searchW = Math.min(180, this.width / 2);
+        // Поиск внизу по центру
+        int searchW = 150;
+        int searchH = 16;
         int searchX = (this.width - searchW) / 2;
-        int searchY = this.height - 28;
+        int searchY = this.height - 24;
 
-        context.fill(searchX, searchY, searchX + searchW, searchY + 18, 0xE015141F);
-        context.drawBorder(searchX, searchY, searchW, 18, searchFocused ? ACCENT : COL_BORDER);
-        String shown = searchQuery.isEmpty() ? "Search" : searchQuery;
-        context.drawTextWithShadow(this.textRenderer, shown, searchX + 6, searchY + 5,
+        drawRoundedPanel(context, searchX, searchY, searchW, searchH, 5, 0xEE15141F, searchFocused ? ACCENT : COL_BORDER);
+        String shown = searchQuery.isEmpty() ? L("Search", "Поиск") : searchQuery;
+        context.drawTextWithShadow(this.textRenderer, shown, searchX + 6, searchY + 4,
                 searchQuery.isEmpty() ? TEXT_DIM : TEXT_MAIN);
 
-        context.drawCenteredTextWithShadow(this.textRenderer,
-                "Right click = settings | Middle click = toggle | CTRL + Alt = Reset",
-                this.width / 2, this.height - 8, TEXT_DIM);
+        // Подсказка
+        String hint = L("RMB = settings | LMB/MMB = toggle | R = close",
+                "ПКМ = настройки | ЛКМ = вкл/выкл | R = закрыть");
+        context.drawCenteredTextWithShadow(this.textRenderer, hint, this.width / 2, this.height - 8, TEXT_DIM);
 
-        // Подменю настроек
+        // Кнопка RU/EN в левом нижнем углу
+        drawLangButton(context, mouseX, mouseY);
+
+        // Окно настроек модуля
         if (openSettings != null) {
             renderSettingsOverlay(context, mouseX, mouseY);
         }
 
-        // Бинд ожидание
+        // Ожидание бинда
         if (waitingForBind != -1) {
             context.fill(0, 0, this.width, this.height, 0xAA000000);
-            context.drawCenteredTextWithShadow(this.textRenderer, "Press key...", this.width / 2, this.height / 2 - 10, 0xFFFFFF);
-            context.drawCenteredTextWithShadow(this.textRenderer, "ESC - clear", this.width / 2, this.height / 2 + 10, 0xAAAAAA);
+            context.drawCenteredTextWithShadow(this.textRenderer, L("Press key...", "Нажми клавишу..."), this.width / 2, this.height / 2 - 10, 0xFFFFFF);
+            context.drawCenteredTextWithShadow(this.textRenderer, L("ESC - clear", "ESC - очистить"), this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         }
     }
 
-    private int MinecraftClientFps() {
-        return net.minecraft.client.MinecraftClient.getInstance().getCurrentFps();
+    private void drawLangButton(DrawContext context, int mouseX, int mouseY) {
+        int bx = 8;
+        int by = this.height - 22;
+        int bw = 54;
+        int bh = 16;
+
+        drawRoundedPanel(context, bx, by, bw, bh, 5, 0xEE15141F, COL_BORDER);
+
+        boolean ruHover = inRect(mouseX, mouseY, bx, by, bw / 2, bh);
+        boolean enHover = inRect(mouseX, mouseY, bx + bw / 2, by, bw / 2, bh);
+
+        // Разделитель
+        context.fill(bx + bw / 2, by + 2, bx + bw / 2 + 1, by + bh - 2, COL_LINE);
+
+        // RU
+        int ruBg = isRussian ? ACCENT : (ruHover ? 0x44FFFFFF : 0);
+        if (ruBg != 0) drawRoundedRect(context, bx + 1, by + 1, bw / 2 - 1, bh - 2, 4, ruBg);
+        context.drawCenteredTextWithShadow(this.textRenderer, "RU", bx + bw / 4, by + 4,
+                isRussian ? 0xFFFFFF : (ruHover ? TEXT_MAIN : TEXT_DIM));
+
+        // EN
+        int enBg = !isRussian ? ACCENT : (enHover ? 0x44FFFFFF : 0);
+        if (enBg != 0) drawRoundedRect(context, bx + bw / 2 + 1, by + 1, bw / 2 - 2, bh - 2, 4, enBg);
+        context.drawCenteredTextWithShadow(this.textRenderer, "EN", bx + bw * 3 / 4, by + 4,
+                !isRussian ? 0xFFFFFF : (enHover ? TEXT_MAIN : TEXT_DIM));
     }
 
     private void renderSettingsOverlay(DrawContext context, int mouseX, int mouseY) {
-        int w = 280;
-        int h = 220;
+        int w = 220;
+        int h = 185;
         int x = (this.width - w) / 2;
         int y = (this.height - h) / 2;
 
-        context.fill(x, y, x + w, y + h, 0xF0121118);
-        context.drawBorder(x, y, w, h, ACCENT);
-        context.drawCenteredTextWithShadow(this.textRenderer, openSettings + " Settings", x + w / 2, y + 8, TEXT_MAIN);
-        context.fill(x + 1, y + 24, x + w - 1, y + 25, COL_LINE);
+        drawRoundedPanel(context, x, y, w, h, 10, 0xF5121118, ACCENT);
 
-        int rowY = y + 34;
+        String title = getModuleDisplayName(openSettings) + " - " + L("Settings", "Настройки");
+        context.drawCenteredTextWithShadow(this.textRenderer, title, x + w / 2, y + 8, TEXT_MAIN);
+        context.fill(x + 10, y + 22, x + w - 10, y + 23, COL_LINE);
+
+        int rowY = y + 30;
 
         if ("KillAura".equals(openSettings)) {
-            drawSetting(context, "Range", String.format("%.1f", CheatClient.killAuraRange), x + 12, rowY, mouseX, mouseY);
-            drawSetting(context, "CPS", String.valueOf(CheatClient.killAuraCps), x + 12, rowY + 26, mouseX, mouseY);
-            drawModeButton(context, "Bind: ", bindName(CheatClient.bindKillAura), x + 12, rowY + 52, mouseX, mouseY);
+            drawSetting(context, L("Range", "Дистанция"), String.format("%.1f", CheatClient.killAuraRange), x + 12, rowY, mouseX, mouseY);
+            drawSetting(context, L("CPS", "КПС"), String.valueOf(CheatClient.killAuraCps), x + 12, rowY + 26, mouseX, mouseY);
+            drawModeButton(context, L("Bind: ", "Клавиша: "), bindName(CheatClient.bindKillAura), x + 12, rowY + 52, mouseX, mouseY);
         } else if ("AutoTotem".equals(openSettings)) {
-            drawSetting(context, "Health", String.format("%.1f", CheatClient.autoTotemHealth), x + 12, rowY, mouseX, mouseY);
-            drawModeButton(context, "Bind: ", bindName(CheatClient.bindAutoTotem), x + 12, rowY + 26, mouseX, mouseY);
+            drawSetting(context, L("Health", "Здоровье"), String.format("%.1f", CheatClient.autoTotemHealth), x + 12, rowY, mouseX, mouseY);
+            drawModeButton(context, L("Bind: ", "Клавиша: "), bindName(CheatClient.bindAutoTotem), x + 12, rowY + 26, mouseX, mouseY);
         } else if ("Scaffold".equals(openSettings)) {
-            drawModeButton(context, "Mode: ", scaffoldModeName(CheatClient.scaffoldMode), x + 12, rowY, mouseX, mouseY);
-            drawModeButton(context, "Bind: ", bindName(CheatClient.bindScaffold), x + 12, rowY + 26, mouseX, mouseY);
+            drawModeButton(context, L("Mode: ", "Режим: "), scaffoldModeName(CheatClient.scaffoldMode), x + 12, rowY, mouseX, mouseY);
+            drawModeButton(context, L("Bind: ", "Клавиша: "), bindName(CheatClient.bindScaffold), x + 12, rowY + 26, mouseX, mouseY);
         } else if ("ESP".equals(openSettings)) {
-            drawModeButton(context, "Mode: ", CheatClient.espMode == 0 ? "3D Box" : "Skeleton", x + 12, rowY, mouseX, mouseY);
+            String mode = CheatClient.espMode == 0 ? L("3D Box", "3D Бокс") : L("Skeleton", "Скелет");
+            drawModeButton(context, L("Mode: ", "Режим: "), mode, x + 12, rowY, mouseX, mouseY);
         } else if ("TargetESP".equals(openSettings)) {
-            String[] modes = {"Spirits", "Spiral", "Marker"};
+            String[] enModes = {"Spirits", "Spiral", "Marker"};
+            String[] ruModes = {"Духи", "Спираль", "Маркер"};
             int m = Math.max(0, Math.min(CheatClient.targetEspMode, 2));
-            drawModeButton(context, "Visual: ", modes[m], x + 12, rowY, mouseX, mouseY);
+            drawModeButton(context, L("Visual: ", "Визуал: "), isRussian ? ruModes[m] : enModes[m], x + 12, rowY, mouseX, mouseY);
         } else if ("ChestESP".equals(openSettings)) {
-            drawSetting(context, "Range", (int) CheatClient.chestEspRange + "", x + 12, rowY, mouseX, mouseY);
+            drawSetting(context, L("Range", "Дистанция"), (int) CheatClient.chestEspRange + "", x + 12, rowY, mouseX, mouseY);
         } else if ("X-Ray".equals(openSettings)) {
-            drawSetting(context, "Range", (int) CheatClient.xrayRange + "", x + 12, rowY, mouseX, mouseY);
-            drawOreToggle(context, "Diamond", CheatClient.showDiamond, x + 12, rowY + 30, mouseX, mouseY);
-            drawOreToggle(context, "Gold", CheatClient.showGold, x + 92, rowY + 30, mouseX, mouseY);
-            drawOreToggle(context, "Iron", CheatClient.showIron, x + 172, rowY + 30, mouseX, mouseY);
-            drawOreToggle(context, "Coal", CheatClient.showCoal, x + 12, rowY + 50, mouseX, mouseY);
-            drawOreToggle(context, "Redstone", CheatClient.showRedstone, x + 92, rowY + 50, mouseX, mouseY);
-            drawOreToggle(context, "Lapis", CheatClient.showLapis, x + 172, rowY + 50, mouseX, mouseY);
-            drawOreToggle(context, "Emerald", CheatClient.showEmerald, x + 12, rowY + 70, mouseX, mouseY);
-            drawOreToggle(context, "Debris", CheatClient.showDebris, x + 92, rowY + 70, mouseX, mouseY);
+            drawSetting(context, L("Range", "Дистанция"), (int) CheatClient.xrayRange + "", x + 12, rowY, mouseX, mouseY);
+            drawOreToggle(context, L("Diamond", "Алмаз"), CheatClient.showDiamond, x + 12, rowY + 28, mouseX, mouseY);
+            drawOreToggle(context, L("Gold", "Золото"), CheatClient.showGold, x + 80, rowY + 28, mouseX, mouseY);
+            drawOreToggle(context, L("Iron", "Железо"), CheatClient.showIron, x + 148, rowY + 28, mouseX, mouseY);
+            drawOreToggle(context, L("Coal", "Уголь"), CheatClient.showCoal, x + 12, rowY + 46, mouseX, mouseY);
+            drawOreToggle(context, L("Redstone", "Редстоун"), CheatClient.showRedstone, x + 80, rowY + 46, mouseX, mouseY);
+            drawOreToggle(context, L("Lapis", "Лазурит"), CheatClient.showLapis, x + 148, rowY + 46, mouseX, mouseY);
+            drawOreToggle(context, L("Emerald", "Изумруд"), CheatClient.showEmerald, x + 12, rowY + 64, mouseX, mouseY);
+            drawOreToggle(context, L("Debris", "Обломок"), CheatClient.showDebris, x + 80, rowY + 64, mouseX, mouseY);
         } else if ("WorldSnow".equals(openSettings)) {
-            drawSetting(context, "Range", (int) CheatClient.snowRange + "", x + 12, rowY, mouseX, mouseY);
-            drawSetting(context, "Count", String.valueOf(CheatClient.snowCount), x + 12, rowY + 26, mouseX, mouseY);
-            drawSetting(context, "Size", String.format("%.1f", CheatClient.snowSize), x + 12, rowY + 52, mouseX, mouseY);
+            drawSetting(context, L("Range", "Дистанция"), (int) CheatClient.snowRange + "", x + 12, rowY, mouseX, mouseY);
+            drawSetting(context, L("Count", "Количество"), String.valueOf(CheatClient.snowCount), x + 12, rowY + 26, mouseX, mouseY);
+            drawSetting(context, L("Size", "Размер"), String.format("%.1f", CheatClient.snowSize), x + 12, rowY + 52, mouseX, mouseY);
         } else if ("WorldParticles".equals(openSettings)) {
-            String[] modes = {"Firefly", "Snow", "Heart", "Star"};
+            String[] enModes = {"Firefly", "Snow", "Heart", "Star"};
+            String[] ruModes = {"Светлячок", "Снег", "Сердечко", "Звезда"};
             int m = Math.max(0, Math.min(CheatClient.worldParticleType, 3));
-            drawModeButton(context, "Type: ", modes[m], x + 12, rowY, mouseX, mouseY);
+            drawModeButton(context, L("Type: ", "Тип: "), isRussian ? ruModes[m] : enModes[m], x + 12, rowY, mouseX, mouseY);
         } else if ("HitSound".equals(openSettings)) {
-            String[] modes = {"Cat", "Explode", "Bell", "Purr"};
+            String[] enModes = {"Cat", "Explode", "Bell", "Purr"};
+            String[] ruModes = {"Кошка", "Взрыв", "Колокол", "Мурчание"};
             int m = Math.max(0, Math.min(CheatClient.hitSoundType, 3));
-            drawModeButton(context, "Sound: ", modes[m], x + 12, rowY, mouseX, mouseY);
+            drawModeButton(context, L("Sound: ", "Звук: "), isRussian ? ruModes[m] : enModes[m], x + 12, rowY, mouseX, mouseY);
         } else {
-            context.drawTextWithShadow(this.textRenderer, "No settings for this module.", x + 12, rowY, TEXT_DIM);
+            context.drawTextWithShadow(this.textRenderer, L("No settings for this module.", "Нет настроек."), x + 12, rowY, TEXT_DIM);
         }
 
-        // Close button
-        int closeX = x + w - 58;
-        int closeY = y + 6;
-        boolean hoverClose = inRect(mouseX, mouseY, closeX, closeY, 50, 14);
-        context.fill(closeX, closeY, closeX + 50, closeY + 14, hoverClose ? ACCENT : 0xFF2A2738);
-        context.drawCenteredTextWithShadow(this.textRenderer, "Close", closeX + 25, closeY + 3, 0xFFFFFF);
+        // Кнопка Close / Закрыть
+        int closeW = 52;
+        int closeX = x + w - closeW - 6;
+        int closeY = y + 5;
+        boolean hoverClose = inRect(mouseX, mouseY, closeX, closeY, closeW, 14);
+        drawRoundedRect(context, closeX, closeY, closeW, 14, 4, hoverClose ? ACCENT : 0xFF2A2738);
+        context.drawCenteredTextWithShadow(this.textRenderer, L("Close", "Закрыть"), closeX + closeW / 2, closeY + 3, 0xFFFFFF);
+    }
+
+    private String getModuleDisplayName(String id) {
+        for (ModuleItem m : getModules()) {
+            if (m.id.equals(id)) return m.displayName(isRussian);
+        }
+        return id;
     }
 
     private String bindName(int key) {
-        if (key <= 0 || key == GLFW.GLFW_KEY_UNKNOWN) return "None";
+        if (key <= 0 || key == GLFW.GLFW_KEY_UNKNOWN) return L("None", "Нет");
         return InputUtil.fromKeyCode(key, 0).getLocalizedText().getString();
     }
 
     private String scaffoldModeName(int mode) {
         return switch (mode) {
-            case 0 -> "Normal";
-            case 1 -> "Tower";
-            case 2 -> "Forward";
-            default -> "Normal";
+            case 0 -> L("Normal", "Обычный");
+            case 1 -> L("Tower", "Башня");
+            case 2 -> L("Forward", "Вперед");
+            default -> L("Normal", "Обычный");
         };
     }
 
     private void drawSetting(DrawContext context, String name, String value, int x, int y, int mouseX, int mouseY) {
         context.drawTextWithShadow(this.textRenderer, name + ": " + value, x, y + 5, TEXT_MAIN);
-        boolean hMinus = inRect(mouseX, mouseY, x + 110, y, 20, 20);
-        boolean hPlus = inRect(mouseX, mouseY, x + 140, y, 20, 20);
-        context.fill(x + 110, y, x + 130, y + 20, hMinus ? ACCENT : 0xFF2A2738);
-        context.drawCenteredTextWithShadow(this.textRenderer, "-", x + 120, y + 6, 0xFFFFFF);
-        context.fill(x + 140, y, x + 160, y + 20, hPlus ? ACCENT : 0xFF2A2738);
-        context.drawCenteredTextWithShadow(this.textRenderer, "+", x + 150, y + 6, 0xFFFFFF);
+        boolean hMinus = inRect(mouseX, mouseY, x + 110, y, 20, 18);
+        boolean hPlus = inRect(mouseX, mouseY, x + 136, y, 20, 18);
+        drawRoundedRect(context, x + 110, y, 20, 18, 4, hMinus ? ACCENT : 0xFF2A2738);
+        context.drawCenteredTextWithShadow(this.textRenderer, "-", x + 120, y + 5, 0xFFFFFF);
+        drawRoundedRect(context, x + 136, y, 20, 18, 4, hPlus ? ACCENT : 0xFF2A2738);
+        context.drawCenteredTextWithShadow(this.textRenderer, "+", x + 146, y + 5, 0xFFFFFF);
     }
 
     private void drawModeButton(DrawContext context, String prefix, String value, int x, int y, int mouseX, int mouseY) {
-        boolean hover = inRect(mouseX, mouseY, x, y, 220, 20);
-        context.fill(x, y, x + 220, y + 20, hover ? ACCENT : 0xFF2A2738);
-        context.drawTextWithShadow(this.textRenderer, prefix + value, x + 6, y + 6, 0xFFFFFF);
+        boolean hover = inRect(mouseX, mouseY, x, y, 190, 18);
+        drawRoundedRect(context, x, y, 190, 18, 4, hover ? ACCENT : 0xFF2A2738);
+        context.drawTextWithShadow(this.textRenderer, prefix + value, x + 6, y + 5, 0xFFFFFF);
     }
 
     private void drawOreToggle(DrawContext context, String name, boolean state, int x, int y, int mouseX, int mouseY) {
-        boolean hover = inRect(mouseX, mouseY, x, y, 74, 16);
-        context.fill(x, y, x + 74, y + 16, hover ? 0xFF333044 : 0xFF1C1A26);
-        if (state) context.drawBorder(x, y, 74, 16, 0xFF00FF66);
+        boolean hover = inRect(mouseX, mouseY, x, y, 64, 15);
+        drawRoundedRect(context, x, y, 64, 15, 3, hover ? 0xFF333044 : 0xFF1C1A26);
+        if (state) drawRoundedRect(context, x, y, 64, 15, 3, 0x3300FF66);
         context.drawTextWithShadow(this.textRenderer, name, x + 4, y + 4, state ? 0xFFFFFF : TEXT_DIM);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // 1. Кнопка RU/EN
+        int bx = 8;
+        int by = this.height - 22;
+        int bw = 54;
+        int bh = 16;
+        if (inRect(mouseX, mouseY, bx, by, bw, bh)) {
+            if (mouseX < bx + bw / 2) isRussian = true;
+            else isRussian = false;
+            return true;
+        }
+
         if (waitingForBind != -1) return true;
 
-        // Поиск
-        int searchW = Math.min(180, this.width / 2);
+        // 2. Поиск
+        int searchW = 150;
+        int searchH = 16;
         int searchX = (this.width - searchW) / 2;
-        int searchY = this.height - 28;
-        if (inRect(mouseX, mouseY, searchX, searchY, searchW, 18)) {
+        int searchY = this.height - 24;
+        if (inRect(mouseX, mouseY, searchX, searchY, searchW, searchH)) {
             searchFocused = true;
             return true;
         } else {
             searchFocused = false;
         }
 
-        // Если открыто окно настроек
+        // 3. Окно настроек
         if (openSettings != null) {
-            int w = 280, h = 220;
+            int w = 220, h = 185;
             int ox = (this.width - w) / 2;
             int oy = (this.height - h) / 2;
 
-            if (inRect(mouseX, mouseY, ox + w - 58, oy + 6, 50, 14)) {
+            if (inRect(mouseX, mouseY, ox + w - 58, oy + 5, 52, 14)) {
                 openSettings = null;
                 return true;
             }
 
-            int rowY = oy + 34;
+            int rowY = oy + 30;
             if ("KillAura".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.killAuraRange = Math.max(2.0f, CheatClient.killAuraRange - 0.1f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.killAuraRange = Math.min(3.5f, CheatClient.killAuraRange + 0.1f); ConfigManager.save(); return true; }
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.killAuraCps = Math.max(2, CheatClient.killAuraCps - 1); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.killAuraCps = Math.min(16, CheatClient.killAuraCps + 1); ConfigManager.save(); return true; }
-                if (inRect(mouseX, mouseY, ox + 12, rowY + 52, 220, 20)) { waitingForBind = 0; openSettings = null; return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY + 52, 190, 18)) { waitingForBind = 0; openSettings = null; return true; }
             } else if ("AutoTotem".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.autoTotemHealth = Math.max(2.0f, CheatClient.autoTotemHealth - 1.0f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.autoTotemHealth = Math.min(20.0f, CheatClient.autoTotemHealth + 1.0f); ConfigManager.save(); return true; }
-                if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 220, 20)) { waitingForBind = 2; openSettings = null; return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 190, 18)) { waitingForBind = 2; openSettings = null; return true; }
             } else if ("Scaffold".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 220, 20)) { CheatClient.scaffoldMode = (CheatClient.scaffoldMode + 1) % 3; ConfigManager.save(); return true; }
-                if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 220, 20)) { waitingForBind = 1; openSettings = null; return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.scaffoldMode = (CheatClient.scaffoldMode + 1) % 3; ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 190, 18)) { waitingForBind = 1; openSettings = null; return true; }
             } else if ("ESP".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 220, 20)) { CheatClient.espMode = (CheatClient.espMode + 1) % 2; ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.espMode = (CheatClient.espMode + 1) % 2; ConfigManager.save(); return true; }
             } else if ("TargetESP".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 220, 20)) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; ConfigManager.save(); return true; }
             } else if ("ChestESP".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.chestEspRange = Math.max(8.0f, CheatClient.chestEspRange - 4.0f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.chestEspRange = Math.min(64.0f, CheatClient.chestEspRange + 4.0f); ConfigManager.save(); return true; }
             } else if ("X-Ray".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.xrayRange = Math.max(8.0f, CheatClient.xrayRange - 4.0f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.xrayRange = Math.min(64.0f, CheatClient.xrayRange + 4.0f); ConfigManager.save(); return true; }
-                if (clickOre(mouseX, mouseY, ox + 12, rowY + 30)) { CheatClient.showDiamond = !CheatClient.showDiamond; ConfigManager.save(); return true; }
-                if (clickOre(mouseX, mouseY, ox + 92, rowY + 30)) { CheatClient.showGold = !CheatClient.showGold; ConfigManager.save(); return true; }
-                if (clickOre(mouseX, mouseY, ox + 172, rowY + 30)) { CheatClient.showIron = !CheatClient.showIron; ConfigManager.save(); return true; }
-                if (clickOre(mouseX, mouseY, ox + 12, rowY + 50)) { CheatClient.showCoal = !CheatClient.showCoal; ConfigManager.save(); return true; }
-                if (clickOre(mouseX, mouseY, ox + 92, rowY + 50)) { CheatClient.showRedstone = !CheatClient.showRedstone; ConfigManager.save(); return true; }
-                if (clickOre(mouseX, mouseY, ox + 172, rowY + 50)) { CheatClient.showLapis = !CheatClient.showLapis; ConfigManager.save(); return true; }
-                if (clickOre(mouseX, mouseY, ox + 12, rowY + 70)) { CheatClient.showEmerald = !CheatClient.showEmerald; ConfigManager.save(); return true; }
-                if (clickOre(mouseX, mouseY, ox + 92, rowY + 70)) { CheatClient.showDebris = !CheatClient.showDebris; ConfigManager.save(); return true; }
+                if (clickOre(mouseX, mouseY, ox + 12, rowY + 28)) { CheatClient.showDiamond = !CheatClient.showDiamond; ConfigManager.save(); return true; }
+                if (clickOre(mouseX, mouseY, ox + 80, rowY + 28)) { CheatClient.showGold = !CheatClient.showGold; ConfigManager.save(); return true; }
+                if (clickOre(mouseX, mouseY, ox + 148, rowY + 28)) { CheatClient.showIron = !CheatClient.showIron; ConfigManager.save(); return true; }
+                if (clickOre(mouseX, mouseY, ox + 12, rowY + 46)) { CheatClient.showCoal = !CheatClient.showCoal; ConfigManager.save(); return true; }
+                if (clickOre(mouseX, mouseY, ox + 80, rowY + 46)) { CheatClient.showRedstone = !CheatClient.showRedstone; ConfigManager.save(); return true; }
+                if (clickOre(mouseX, mouseY, ox + 148, rowY + 46)) { CheatClient.showLapis = !CheatClient.showLapis; ConfigManager.save(); return true; }
+                if (clickOre(mouseX, mouseY, ox + 12, rowY + 64)) { CheatClient.showEmerald = !CheatClient.showEmerald; ConfigManager.save(); return true; }
+                if (clickOre(mouseX, mouseY, ox + 80, rowY + 64)) { CheatClient.showDebris = !CheatClient.showDebris; ConfigManager.save(); return true; }
             } else if ("WorldSnow".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.snowRange = Math.max(5.0f, CheatClient.snowRange - 1.0f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.snowRange = Math.min(50.0f, CheatClient.snowRange + 1.0f); ConfigManager.save(); return true; }
@@ -381,21 +485,31 @@ public class ConfigScreen extends Screen {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY + 52)) { CheatClient.snowSize = Math.max(0.5f, CheatClient.snowSize - 0.5f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY + 52)) { CheatClient.snowSize = Math.min(5.0f, CheatClient.snowSize + 0.5f); ConfigManager.save(); return true; }
             } else if ("WorldParticles".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 220, 20)) { CheatClient.worldParticleType = (CheatClient.worldParticleType + 1) % 4; ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.worldParticleType = (CheatClient.worldParticleType + 1) % 4; ConfigManager.save(); return true; }
             } else if ("HitSound".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 220, 20)) { CheatClient.hitSoundType = (CheatClient.hitSoundType + 1) % 4; ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.hitSoundType = (CheatClient.hitSoundType + 1) % 4; ConfigManager.save(); return true; }
             }
             return true;
         }
 
-        // Колонки
-        String[] cols = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
-        int margin = 8, gap = 5, bottomBar = 34;
-        int colW = Math.max(88, (this.width - margin * 2 - gap * 4) / 5);
-        int totalW = colW * 5 + gap * 4;
+        // 4. Панели модулей
+        String[] catIds = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
+        int gap = 4;
+        int totalW = Math.min(this.width - 110, 520);
+        if (totalW < 300) totalW = Math.max(240, this.width - 24);
+        int colW = (totalW - gap * 4) / 5;
+
+        int maxColH = 224;
+        int bottomSpace = 42;
+        int colH = Math.min(maxColH, this.height - bottomSpace - 20);
+        if (colH < 120) colH = Math.max(100, this.height - 30);
+
         int startX = (this.width - totalW) / 2;
-        int topY = 26;
-        int colH = this.height - topY - bottomBar - 8;
+        int topY = Math.max(14, (this.height - colH - bottomSpace) / 2 + 4);
+
+        int listAreaH = colH - 24;
+        int rowH = 14;
+        if (listAreaH / 14 < 14) rowH = Math.max(9, listAreaH / 14);
 
         List<ModuleItem> modules = getModules();
 
@@ -404,25 +518,34 @@ public class ConfigScreen extends Screen {
             int y = topY;
             if (!inRect(mouseX, mouseY, x, y, colW, colH)) continue;
 
-            int listY = y + 30;
+            int listY = y + 25;
             for (ModuleItem m : modules) {
-                if (!m.category.equals(cols[c])) continue;
-                if (!searchQuery.isEmpty() && !m.name.toLowerCase().contains(searchQuery.toLowerCase())) continue;
+                if (!m.category.equals(catIds[c])) continue;
 
-                int rowH = 16;
-                if (inRect(mouseX, mouseY, x + 2, listY - 2, colW - 4, rowH)) {
-                    if (button == 0) {
-                        if ("SaveConfig".equals(m.name)) {
+                String disp = m.displayName(isRussian);
+                if (!searchQuery.isEmpty()) {
+                    String q = searchQuery.toLowerCase();
+                    if (!disp.toLowerCase().contains(q)
+                            && !m.enName.toLowerCase().contains(q)
+                            && !m.ruName.toLowerCase().contains(q)
+                            && !m.id.toLowerCase().contains(q)) {
+                        continue;
+                    }
+                }
+
+                if (inRect(mouseX, mouseY, x + 2, listY, colW - 4, rowH)) {
+                    if (button == 0 || button == 2) {
+                        if ("SaveConfig".equals(m.id)) {
                             ConfigManager.save();
-                            CheatClient.sendNotification("Config saved!");
-                        } else if ("ResetConfig".equals(m.name)) {
+                            CheatClient.sendNotification(isRussian ? "Конфиг сохранен!" : "Config saved!");
+                        } else if ("ResetConfig".equals(m.id)) {
                             resetDefaults();
-                            CheatClient.sendNotification("Config reset!");
+                            CheatClient.sendNotification(isRussian ? "Конфиг сброшен!" : "Config reset!");
                         } else {
-                            toggleModule(m.name);
+                            toggleModule(m.id);
                         }
                     } else if (button == 1) {
-                        if (m.hasSettings) openSettings = m.name;
+                        if (m.hasSettings) openSettings = m.id;
                     }
                     return true;
                 }
@@ -430,9 +553,8 @@ public class ConfigScreen extends Screen {
             }
         }
 
-        // Драг HUD (вкладка Player)
+        // 5. Драг HUD
         if (inRect(mouseX, mouseY, startX, topY, totalW, colH)) {
-            // включаем перетаскивание HUD элементов
             if (CheatClient.watermarkEnabled && inRect(mouseX, mouseY, CheatClient.watermarkX, CheatClient.watermarkY, 100, 14)) {
                 isDraggingWatermark = true; dragOffsetX = mouseX - CheatClient.watermarkX; dragOffsetY = mouseY - CheatClient.watermarkY; return true;
             }
@@ -504,13 +626,13 @@ public class ConfigScreen extends Screen {
     }
 
     private boolean clickMinus(double mx, double my, int x, int y) {
-        return inRect(mx, my, x + 110, y, 20, 20);
+        return inRect(mx, my, x + 110, y, 20, 18);
     }
     private boolean clickPlus(double mx, double my, int x, int y) {
-        return inRect(mx, my, x + 140, y, 20, 20);
+        return inRect(mx, my, x + 136, y, 20, 18);
     }
     private boolean clickOre(double mx, double my, int x, int y) {
-        return inRect(mx, my, x, y, 74, 16);
+        return inRect(mx, my, x, y, 64, 15);
     }
 
     @Override
@@ -580,11 +702,8 @@ public class ConfigScreen extends Screen {
                 return true;
             }
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-                if (!searchQuery.isEmpty()) {
-                    searchQuery = "";
-                } else {
-                    searchFocused = false;
-                }
+                if (!searchQuery.isEmpty()) searchQuery = "";
+                else searchFocused = false;
                 return true;
             }
         }
@@ -598,4 +717,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                                   }
+        }
