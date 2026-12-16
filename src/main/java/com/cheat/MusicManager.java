@@ -17,14 +17,9 @@ import java.util.List;
 public class MusicManager {
 
     public static class Track {
-        public final String title;
-        public final String artist;
-        public final String url;
-
+        public final String title, artist, url;
         public Track(String title, String artist, String url) {
-            this.title = title;
-            this.artist = artist;
-            this.url = url;
+            this.title = title; this.artist = artist; this.url = url;
         }
     }
 
@@ -35,8 +30,13 @@ public class MusicManager {
     private static volatile String currentName = "Ничего не играет";
     private static volatile float volume = 0.7f;
 
+    // --- MediaPlayer ---
     private static volatile Object mediaPlayer = null;
     private static volatile Method mpStart, mpPause, mpStop, mpRelease, mpPrepare, mpSetVolume;
+
+    // Поток с Looper для всех операций с MediaPlayer
+    private static Object handlerThread = null;
+    private static Object handler = null;
 
     public static List<Track> getResults() { return results; }
     public static boolean isLoading() { return loading; }
@@ -56,18 +56,15 @@ public class MusicManager {
     public static void searchMusic(String query) {
         if (loading) return;
         if (query == null || query.trim().isEmpty()) return;
-
         loading = true;
         results.clear();
 
         new Thread(() -> {
             try {
                 searchDeezer(query.trim());
-                if (results.isEmpty()) {
-                    searchITunes(query.trim());
-                }
+                if (results.isEmpty()) searchITunes(query.trim());
             } catch (Throwable t) {
-                CheatClient.sendNotification("Ошибка поиска музыки");
+                CheatClient.sendNotification("Ошибка поиска");
             } finally {
                 loading = false;
             }
@@ -79,15 +76,13 @@ public class MusicManager {
             String enc = URLEncoder.encode(q, StandardCharsets.UTF_8);
             String api = "https://api.deezer.com/search?q=" + enc + "&limit=10";
             HttpURLConnection conn = (HttpURLConnection) new URL(api).openConnection();
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(8000);
+            conn.setConnectTimeout(8000); conn.setReadTimeout(8000);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
 
             try (InputStream in = conn.getInputStream()) {
                 String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 JsonObject root = JsonParser.parseString(json).getAsJsonObject();
                 JsonArray arr = root.getAsJsonArray("data");
-
                 if (arr != null) {
                     for (JsonElement el : arr) {
                         if (!el.isJsonObject()) continue;
@@ -113,8 +108,7 @@ public class MusicManager {
             String enc = URLEncoder.encode(q, StandardCharsets.UTF_8);
             String api = "https://itunes.apple.com/search?term=" + enc + "&limit=10&media=music";
             HttpURLConnection conn = (HttpURLConnection) new URL(api).openConnection();
-            conn.setConnectTimeout(8000);
-            conn.setReadTimeout(8000);
+            conn.setConnectTimeout(8000); conn.setReadTimeout(8000);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
 
             try (InputStream in = conn.getInputStream()) {
@@ -143,14 +137,46 @@ public class MusicManager {
         paused = false;
         currentName = tr.title + " - " + tr.artist;
 
-        new Thread(() -> {
+        // Запускаем воспроизведение в потоке с Looper
+        runOnPlayerThread(() -> {
             try {
                 playWithAndroidPlayer(tr.url);
             } catch (Throwable t) {
-                CheatClient.sendNotification("Не удалось включить трек");
+                // Показываем точную ошибку, чтобы понять причину
+                CheatClient.sendNotification("Ошибка плеера: " + t.getClass().getSimpleName() + ": " + t.getMessage());
                 playing = false;
             }
-        }, "D1dat-MediaPlay").start();
+        });
+    }
+
+    // --- Поток с Looper для MediaPlayer ---
+    private static void ensurePlayerThread() {
+        if (handler != null) return;
+        try {
+            Class<?> handlerThreadClass = Class.forName("android.os.HandlerThread");
+            handlerThread = handlerThreadClass.getConstructor(String.class).newInstance("D1dat-MediaThread");
+            handlerThreadClass.getMethod("start").invoke(handlerThread);
+
+            Object looper = handlerThreadClass.getMethod("getLooper").invoke(handlerThread);
+            Class<?> handlerClass = Class.forName("android.os.Handler");
+            handler = handlerClass.getConstructor(Class.forName("android.os.Looper")).newInstance(looper);
+        } catch (Throwable t) {
+            CheatClient.sendNotification("Не удалось создать поток плеера: " + t);
+        }
+    }
+
+    private static void runOnPlayerThread(Runnable r) {
+        ensurePlayerThread();
+        if (handler == null) {
+            r.run(); // если не вышло, пробуем в текущем потоке
+            return;
+        }
+        try {
+            Method post = handler.getClass().getMethod("post", Runnable.class);
+            post.invoke(handler, r);
+        } catch (Throwable t) {
+            r.run();
+        }
     }
 
     private static void playWithAndroidPlayer(String url) throws Exception {
@@ -162,7 +188,7 @@ public class MusicManager {
 
         try {
             Method setAudioStreamType = mpClass.getMethod("setAudioStreamType", int.class);
-            setAudioStreamType.invoke(mp, 3);
+            setAudioStreamType.invoke(mp, 3); // STREAM_MUSIC
         } catch (Throwable ignored) {}
 
         mpSetVolume = mpClass.getMethod("setVolume", float.class, float.class);
@@ -180,6 +206,7 @@ public class MusicManager {
         mediaPlayer = mp;
         playing = true;
 
+        // Ждём окончания или остановки
         while (playing && !paused) {
             try {
                 Method isPlayingM = mpClass.getMethod("isPlaying");
@@ -187,10 +214,6 @@ public class MusicManager {
                 if (!still) break;
             } catch (Throwable ignored) {}
             Thread.sleep(250);
-        }
-
-        if (playing && !paused) {
-            playing = false;
         }
     }
 
