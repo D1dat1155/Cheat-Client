@@ -19,6 +19,7 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
+import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundEvents;
@@ -864,7 +865,7 @@ public class CheatClient implements ClientModInitializer {
         return new float[]{screenX, screenY};
     }
 
-    // --- НОВАЯ БЕЗОПАСНАЯ KILLAURA ---
+    // --- БЕЗОПАСНАЯ KILLAURA ---
     private void updateKillAura(MinecraftClient client) {
         if (client.player == null || client.world == null || client.getNetworkHandler() == null) return;
 
@@ -879,7 +880,7 @@ public class CheatClient implements ClientModInitializer {
         if (client.player.getAttackCooldownProgress(0.5f) < 0.98f) return;
 
         Vec3d eyePos = client.player.getEyePos();
-        Box targetBox = killAuraTarget.getBoundingBox().inflate(0.05);
+        Box targetBox = killAuraTarget.getBoundingBox().expand(0.05); // ИСПРАВЛЕНО: expand вместо inflate
         double maxReach = Math.min(Math.max(killAuraRange, 2.5f), 3.0f);
 
         Vec3d closest = new Vec3d(
@@ -1052,11 +1053,11 @@ public class CheatClient implements ClientModInitializer {
             float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
             float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
             float oldYaw = client.player.getYaw(); float oldPitch = client.player.getPitch(); int oldSlot = client.player.getInventory().selectedSlot;
-            client.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
+            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
             client.player.setYaw(targetYaw); client.player.setPitch(targetPitch); client.player.getInventory().selectedSlot = slot;
             client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, new BlockHitResult(hitVec, face, neighbor, false));
             client.player.setYaw(oldYaw); client.player.setPitch(oldPitch); client.player.getInventory().selectedSlot = oldSlot;
-            client.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
+            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
             lastScaffoldPlace = currentTime;
         }
     }
