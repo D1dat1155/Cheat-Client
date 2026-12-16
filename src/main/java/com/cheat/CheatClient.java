@@ -8,11 +8,6 @@ import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BarrelBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.ChestBlockEntity;
-import net.minecraft.block.entity.EnderChestBlockEntity;
-import net.minecraft.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.option.KeyBinding;
@@ -25,9 +20,9 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -46,7 +41,7 @@ import java.util.List;
 import java.util.Random;
 
 public class CheatClient implements ClientModInitializer {
-    
+
     // --- НАСТРОЙКИ HUD ---
     public static boolean watermarkEnabled = true;
     public static boolean arrayListEnabled = true;
@@ -62,12 +57,12 @@ public class CheatClient implements ClientModInitializer {
     public static float viewModelX = 0.0f;
     public static float viewModelY = 0.0f;
     public static float viewModelZ = 0.0f;
-    public static int viewModelDragX = 100; 
-    public static int viewModelDragY = 100; 
+    public static int viewModelDragX = 100;
+    public static int viewModelDragY = 100;
 
     // --- ЧАСТИЦЫ В МИРЕ ---
     public static boolean worldParticlesEnabled = false;
-    public static int worldParticleType = 0; 
+    public static int worldParticleType = 0;
     public static List<WorldParticle> particles = new ArrayList<>();
 
     // --- СНЕЖИНКИ В МИРЕ ---
@@ -76,6 +71,7 @@ public class CheatClient implements ClientModInitializer {
     public static int snowCount = 150;
     public static float snowSize = 2.0f;
     public static List<Snowflake> snowflakes = new ArrayList<>();
+    private static float snowSpawnAccumulator = 0f;
 
     // --- ЗВУКИ УДАРА ---
     public static boolean hitSoundEnabled = true;
@@ -85,10 +81,10 @@ public class CheatClient implements ClientModInitializer {
     public static boolean chestEspEnabled = false;
     public static float chestEspRange = 32.0f;
     public static List<BlockPos> foundChests = new ArrayList<>();
-    
+
     // --- X-RAY ---
     public static boolean xrayEnabled = false;
-    public static float xrayRange = 80.0f; 
+    public static float xrayRange = 80.0f;
     public static boolean showDiamond = true;
     public static boolean showGold = true;
     public static boolean showIron = true;
@@ -99,15 +95,15 @@ public class CheatClient implements ClientModInitializer {
     public static boolean showDebris = true;
     public static List<BlockPos> foundOres = new ArrayList<>();
 
-    public static boolean autosprintEnabled = false; 
-    public static boolean scaffoldEnabled = false; 
+    public static boolean autosprintEnabled = false;
+    public static boolean scaffoldEnabled = false;
     public static int scaffoldMode = 0;
-    public static boolean targetHudEnabled = true; 
-    public static boolean espEnabled = true; 
-    public static int espMode = 0; 
+    public static boolean targetHudEnabled = true;
+    public static boolean espEnabled = true;
+    public static int espMode = 0;
     public static boolean targetEspEnabled = true;
-    public static int targetEspMode = 0; 
-    public static boolean playerOutlineEnabled = true; 
+    public static int targetEspMode = 0;
+    public static boolean playerOutlineEnabled = true;
 
     public static boolean weatherEnabled = false;
     public static boolean fogEnabled = false;
@@ -115,7 +111,7 @@ public class CheatClient implements ClientModInitializer {
 
     public static boolean gigaHatEnabled = true;
     public static int gigaHatColor = 0x809B30FF;
-    public static int gigaHatMode = 0; 
+    public static int gigaHatMode = 0;
 
     public static boolean blockOverlayEnabled = true;
     public static int overlayColor = 0xFFFF9B30;
@@ -123,12 +119,12 @@ public class CheatClient implements ClientModInitializer {
 
     public static boolean jumpCircleEnabled = true;
     public static int jumpCircleColor = 0xFF9B30FF;
-    public static int jumpTimer = 0; 
+    public static int jumpTimer = 0;
     public static Vec3d jumpStartPos = new Vec3d(0, 0, 0);
 
     public static boolean killAuraEnabled = false;
-    public static float killAuraRange = 3.0f; 
-    public static int killAuraCps = 10;       
+    public static float killAuraRange = 3.0f;
+    public static int killAuraCps = 10;
     private static LivingEntity killAuraTarget = null;
     private static long lastAttackTime = 0;
     private static final Random random = new Random();
@@ -146,6 +142,7 @@ public class CheatClient implements ClientModInitializer {
 
     public static String notificationText = "";
     public static long notificationEndTime = 0;
+
     public static void sendNotification(String text) {
         notificationText = text;
         notificationEndTime = System.currentTimeMillis() + 2000;
@@ -180,7 +177,7 @@ public class CheatClient implements ClientModInitializer {
             }
 
             while (guiKey.wasPressed()) client.setScreen(new ConfigScreen());
-            
+
             if (autosprintEnabled && client.player != null && client.currentScreen == null) {
                 if (client.options.forwardKey.isPressed()) client.player.setSprinting(true);
             }
@@ -215,23 +212,28 @@ public class CheatClient implements ClientModInitializer {
                 }
             }
 
-            // --- СНЕЖИНКИ В МИРЕ ---
+            // --- СНЕЖИНКИ В МИРЕ (ванильные частицы) ---
             if (worldSnowEnabled && client.player != null && client.world != null) {
-                while (snowflakes.size() < snowCount) {
-                    Vec3d p = client.player.getPos();
-                    double rx = (Math.random() - 0.5) * 2 * snowRange;
-                    double rz = (Math.random() - 0.5) * 2 * snowRange;
-                    double ry = Math.random() * 15;
-                    Vec3d pos = new Vec3d(p.x + rx, p.y + ry, p.z + rz);
-                    snowflakes.add(new Snowflake(pos, snowSize * (0.5f + (float)Math.random()), 0.02f + (float)Math.random() * 0.03f, (float)(Math.random() - 0.5) * 0.01f));
+                float range = Math.max(5f, snowRange);
+                int targetPerSecond = Math.max(10, Math.min(snowCount, 400));
+                snowSpawnAccumulator += targetPerSecond / 20f;
+                int toSpawn = (int) snowSpawnAccumulator;
+                snowSpawnAccumulator -= toSpawn;
+                toSpawn = Math.min(toSpawn, 8);
+
+                Vec3d p = client.player.getPos();
+                for (int i = 0; i < toSpawn; i++) {
+                    double x = p.x + (Math.random() - 0.5) * 2 * range;
+                    double y = p.y + 2.0 + Math.random() * 12.0;
+                    double z = p.z + (Math.random() - 0.5) * 2 * range;
+                    double vx = (Math.random() - 0.5) * 0.02;
+                    double vy = -0.02 - Math.random() * 0.03;
+                    double vz = (Math.random() - 0.5) * 0.02;
+                    client.particleManager.addParticle(ParticleTypes.SNOWFLAKE, x, y, z, vx, vy, vz);
                 }
-                Iterator<Snowflake> it = snowflakes.iterator();
-                while (it.hasNext()) {
-                    Snowflake s = it.next();
-                    s.update();
-                    if (s.pos.y < client.player.getY() - 5 || s.pos.distanceTo(client.player.getPos()) > snowRange * 1.5) it.remove();
-                }
-            } else snowflakes.clear();
+            } else {
+                snowSpawnAccumulator = 0f;
+            }
 
             // --- ЧАСТИЦЫ ---
             if (worldParticlesEnabled && client.player != null && client.world != null) {
@@ -293,7 +295,7 @@ public class CheatClient implements ClientModInitializer {
                         ConfigManager.save();
                     } catch (Exception ignored) {}
                 }
-                return false; 
+                return false;
             }
             return true;
         });
@@ -305,21 +307,9 @@ public class CheatClient implements ClientModInitializer {
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
 
-            // --- СНЕЖИНКИ В МИРЕ ---
-            if (worldSnowEnabled) {
-                for (Snowflake s : snowflakes) {
-                    float[] p = project2D(s.pos, client);
-                    if (p != null) {
-                        int alpha = 200;
-                        int color = (alpha << 24) | 0xFFFFFF;
-                        drawFlake(drawContext, (int)p[0], (int)p[1], (int)s.size, color);
-                    }
-                }
-            }
-
             // --- CHEST ESP ---
             if (chestEspEnabled) {
-                for (BlockPos pos : foundChests) drawBlockBox(drawContext, pos, client, 0xFF00FFFF); 
+                for (BlockPos pos : foundChests) drawBlockBox(drawContext, pos, client, 0xFF00FFFF);
             }
 
             // --- X-RAY ---
@@ -368,7 +358,7 @@ public class CheatClient implements ClientModInitializer {
                         drawContext.drawCenteredTextWithShadow(client.textRenderer, dirs[i], x, cy + 3, 0xFFFFFF);
                     }
                 }
-                drawContext.fill(cx, cy, cx + 1, cy + 14, 0xFFFF0000); 
+                drawContext.fill(cx, cy, cx + 1, cy + 14, 0xFFFF0000);
             }
 
             List<String> activeModules = new ArrayList<>();
@@ -428,14 +418,14 @@ public class CheatClient implements ClientModInitializer {
             }
 
             if (armorHudEnabled) {
-                int ax = armorX; 
+                int ax = armorX;
                 int ay = armorY;
                 for (int i = 3; i >= 0; i--) {
                     ItemStack stack = client.player.getInventory().getArmorStack(i);
                     if (!stack.isEmpty()) {
                         drawContext.drawItem(stack, ax, ay);
                         drawContext.drawItemInSlot(client.textRenderer, stack, ax, ay);
-                        ax += 18; 
+                        ax += 18;
                     }
                 }
                 ItemStack offhand = client.player.getOffHandStack();
@@ -448,7 +438,7 @@ public class CheatClient implements ClientModInitializer {
             if (client.currentScreen instanceof ConfigScreen && ((ConfigScreen) client.currentScreen).currentTab == 1) {
                 if (viewModelEnabled) {
                     drawContext.fill(viewModelDragX, viewModelDragY, viewModelDragX + 60, viewModelDragY + 20, 0x90000000);
-                    drawContext.drawBorder(viewModelDragX, viewModelDragY, 60, 20, 0xFF00FF);
+                    drawContext.drawBorder(viewModelDragX, viewModelDragY, 60, 20, 0xFFFF00FF);
                     drawContext.drawTextWithShadow(client.textRenderer, "View Model", viewModelDragX + 5, viewModelDragY + 6, 0xFFFFFF);
                 }
             }
@@ -491,7 +481,7 @@ public class CheatClient implements ClientModInitializer {
                 for (Entity entity : client.world.getEntities()) {
                     if (entity instanceof LivingEntity living && entity != client.player && entity.isAlive()) {
                         if (client.player.distanceTo(entity) > 128) continue;
-                        if (espMode == 0) { 
+                        if (espMode == 0) {
                             Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
                             Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
                             float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
@@ -534,7 +524,7 @@ public class CheatClient implements ClientModInitializer {
                     float alpha = 1.0f - (timeSince / 5000.0f);
                     int alphaInt = (int)(alpha * 255) << 24;
                     int color = alphaInt | (0x9B30FF);
-                    if (targetEspMode == 0) { 
+                    if (targetEspMode == 0) {
                         double timeSec = time / 1000.0;
                         for (int i = 0; i < 4; i++) {
                             double angle = timeSec * 2.0 + (i * Math.PI / 2);
@@ -547,7 +537,7 @@ public class CheatClient implements ClientModInitializer {
                                 drawFilledCircle(drawContext, (int)p[0], (int)p[1], radius - 1, 0xFFFFFFFF);
                             }
                         }
-                    } else if (targetEspMode == 1) { 
+                    } else if (targetEspMode == 1) {
                         float[] prev = null;
                         for (int i = 0; i <= 30; i++) {
                             double angle = (time / 200.0) + (i * Math.PI / 5);
@@ -559,7 +549,7 @@ public class CheatClient implements ClientModInitializer {
                                 prev = p;
                             } else prev = null;
                         }
-                    } else if (targetEspMode == 2) { 
+                    } else if (targetEspMode == 2) {
                         Vec3d topPos = lerpedPos.add(0, targetEntity.getHeight() + 0.3, 0);
                         float[] p = project2D(topPos, client);
                         if (p != null) {
@@ -606,11 +596,11 @@ public class CheatClient implements ClientModInitializer {
 
             if (jumpCircleEnabled && jumpTimer > 0) {
                 float progress = (20f - jumpTimer) / 20f;
-                float radius = 0.1f + (progress * 1.5f); 
+                float radius = 0.1f + (progress * 1.5f);
                 int alpha = (int) ((1.0f - progress) * 255);
                 int currentColor = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
                 float[] prevPoint = null;
-                for (int i = 0; i <= 360; i += 15) { 
+                for (int i = 0; i <= 360; i += 15) {
                     double angle = Math.toRadians(i);
                     float[] p2d = project2D(new Vec3d(jumpStartPos.x + Math.cos(angle) * radius, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(angle) * radius), client);
                     if (p2d != null) {
@@ -665,7 +655,7 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // --- КЛАСС СНЕЖИНКИ ---
+    // --- КЛАСС СНЕЖИНКИ (оставлен для совместимости) ---
     public static class Snowflake {
         public Vec3d pos;
         public float size;
@@ -749,29 +739,24 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    private void drawFlake(net.minecraft.client.gui.DrawContext context, int x, int y, int size, int color) {
-        context.fill(x - size, y, x + size, y + 1, color);
-        context.fill(x, y - size, x + 1, y + size, color);
-    }
-
     private void drawWorldParticle(net.minecraft.client.gui.DrawContext context, int x, int y, int type, int alpha) {
         int a = Math.min(255, Math.max(0, alpha));
         int col = 0xFFFFFF;
-        if (type == 0) { 
+        if (type == 0) {
             col = (a << 24) | 0xCCFF00;
             drawFilledCircle(context, x, y, 2, (a << 24) | 0x222200);
             drawFilledCircle(context, x, y, 1, col);
-        } else if (type == 1) { 
+        } else if (type == 1) {
             col = (a << 24) | 0xCCEEFF;
             drawFilledCircle(context, x, y, 1, (a << 24) | 0x222233);
             drawFilledCircle(context, x, y, 2, col);
-        } else if (type == 2) { 
+        } else if (type == 2) {
             col = (a << 24) | 0xFF3366;
             context.fill(x - 2, y - 1, x + 3, y + 2, col);
             context.fill(x - 1, y - 3, x + 2, y + 1, col);
             context.fill(x - 3, y - 2, x - 1, y + 1, col);
             context.fill(x + 2, y - 2, x + 4, y + 1, col);
-        } else if (type == 3) { 
+        } else if (type == 3) {
             col = (a << 24) | 0x00FFFF;
             drawDiamond(context, x, y, 2, col);
             drawDiamond(context, x, y, 1, 0xFFFFFFFF);
@@ -943,7 +928,7 @@ public class CheatClient implements ClientModInitializer {
             if (time - lastTotemSwap < 200) return;
             for (int i = 0; i < 36; i++) {
                 if (client.player.getInventory().getStack(i).getItem() == Items.TOTEM_OF_UNDYING) {
-                    int slot = i < 9 ? i + 36 : i; 
+                    int slot = i < 9 ? i + 36 : i;
                     client.interactionManager.clickSlot(client.player.playerScreenHandler.syncId, slot, 40, SlotActionType.SWAP, client.player);
                     lastTotemSwap = time; break;
                 }
@@ -953,13 +938,13 @@ public class CheatClient implements ClientModInitializer {
 
     private void updateScaffold(MinecraftClient client) {
         long currentTime = System.currentTimeMillis();
-        if (currentTime - lastScaffoldPlace < 80) return; 
+        if (currentTime - lastScaffoldPlace < 80) return;
         BlockPos playerPos = client.player.getBlockPos(); BlockPos targetPos = playerPos.down();
-        if (scaffoldMode == 0) { 
+        if (scaffoldMode == 0) {
             if (!client.world.getBlockState(targetPos).isAir() || client.player.getVelocity().y >= 0) return;
-        } else if (scaffoldMode == 1) { 
+        } else if (scaffoldMode == 1) {
             if (!client.options.jumpKey.isPressed() || !client.world.getBlockState(targetPos).isAir()) return;
-        } else if (scaffoldMode == 2) { 
+        } else if (scaffoldMode == 2) {
             targetPos = playerPos.down().offset(client.player.getHorizontalFacing());
             if (!client.world.getBlockState(targetPos).isAir()) return;
         }
@@ -968,7 +953,7 @@ public class CheatClient implements ClientModInitializer {
         if (slot == -1) return;
         BlockPos neighbor = null; Direction face = null;
         for (Direction dir : Direction.values()) {
-            if (dir == Direction.UP) continue; 
+            if (dir == Direction.UP) continue;
             BlockPos n = targetPos.offset(dir);
             if (!client.world.getBlockState(n).isAir()) { neighbor = n; face = dir.getOpposite(); break; }
         }
@@ -988,4 +973,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-                                 }
+                        }
