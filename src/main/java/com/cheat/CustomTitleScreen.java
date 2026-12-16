@@ -49,7 +49,6 @@ public class CustomTitleScreen extends TitleScreen {
         }
         context.drawTextWithShadow(this.textRenderer, "D1dat Client", 5, 5, 0xFF9B30FF);
         
-        // СНЕЖИНКИ В МЕНЮ
         Snowfall.render(context, this.width, this.height);
     }
 
