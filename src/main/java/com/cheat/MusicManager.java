@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.ALC10;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -18,6 +19,7 @@ import java.net.URLClassLoader;
 import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.IntBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +42,7 @@ public class MusicManager {
     private static volatile String currentName = "Ничего не играет";
     private static volatile float volume = 0.7f;
 
-    private static volatile int sourceId = -1;
+    private static volatile int sourceId = 0;
     private static volatile Thread playThread = null;
     private static volatile boolean stopRequested = false;
     private static URLClassLoader jlayerLoader = null;
@@ -54,22 +56,18 @@ public class MusicManager {
 
     public static void setVolume(float v) {
         volume = Math.max(0f, Math.min(1f, v));
-        int src = sourceId;
-        if (src != -1) {
-            try { AL10.alSourcef(src, AL10.AL_GAIN, volume); } catch (Throwable ignored) {}
-        }
     }
 
     public static void searchMusic(String query) {
         if (loading) return;
         if (query == null || query.trim().isEmpty()) return;
+
         loading = true;
         results.clear();
 
         new Thread(() -> {
             try {
                 searchDeezer(query.trim());
-                if (results.isEmpty()) searchITunes(query.trim());
             } catch (Throwable t) {
                 CheatClient.sendNotification("Ошибка поиска музыки");
             } finally {
@@ -83,53 +81,30 @@ public class MusicManager {
             String enc = URLEncoder.encode(q, StandardCharsets.UTF_8);
             String api = "https://api.deezer.com/search?q=" + enc + "&limit=10";
             HttpURLConnection conn = (HttpURLConnection) new URL(api).openConnection();
-            conn.setConnectTimeout(8000); conn.setReadTimeout(8000);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(8000);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
 
             try (InputStream in = conn.getInputStream()) {
                 String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 JsonObject root = JsonParser.parseString(json).getAsJsonObject();
                 JsonArray arr = root.getAsJsonArray("data");
+
                 if (arr != null) {
                     for (JsonElement el : arr) {
                         if (!el.isJsonObject()) continue;
                         JsonObject o = el.getAsJsonObject();
                         if (!o.has("preview") || o.get("preview").isJsonNull()) continue;
+
                         String url = o.get("preview").getAsString();
-                        if (url.isEmpty()) continue;
+                        if (url.isEmpty() || !url.endsWith(".mp3")) continue;
+
                         String title = o.has("title") ? o.get("title").getAsString() : "Unknown";
                         String artist = "";
                         if (o.has("artist") && o.get("artist").isJsonObject()) {
                             JsonObject art = o.getAsJsonObject("artist");
                             if (art.has("name")) artist = art.get("name").getAsString();
                         }
-                        results.add(new Track(title, artist, url));
-                    }
-                }
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private static void searchITunes(String q) {
-        try {
-            String enc = URLEncoder.encode(q, StandardCharsets.UTF_8);
-            String api = "https://itunes.apple.com/search?term=" + enc + "&limit=10&media=music";
-            HttpURLConnection conn = (HttpURLConnection) new URL(api).openConnection();
-            conn.setConnectTimeout(8000); conn.setReadTimeout(8000);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
-
-            try (InputStream in = conn.getInputStream()) {
-                String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-                JsonArray arr = root.getAsJsonArray("results");
-                if (arr != null) {
-                    for (JsonElement el : arr) {
-                        if (!el.isJsonObject()) continue;
-                        JsonObject o = el.getAsJsonObject();
-                        if (!o.has("previewUrl")) continue;
-                        String url = o.get("previewUrl").getAsString();
-                        String title = o.has("trackName") ? o.get("trackName").getAsString() : "Unknown";
-                        String artist = o.has("artistName") ? o.get("artistName").getAsString() : "";
                         results.add(new Track(title, artist, url));
                     }
                 }
@@ -153,50 +128,46 @@ public class MusicManager {
     public static void togglePause() {
         if (!playing) return;
         paused = !paused;
-        int src = sourceId;
-        if (src != -1) {
-            try {
-                if (paused) AL10.alSourcePause(src);
-                else AL10.alSourcePlay(src);
-            } catch (Throwable ignored) {}
-        }
     }
 
     public static void stop() {
         stopRequested = true;
-        paused = false;
         playing = false;
+        paused = false;
         Thread t = playThread;
         playThread = null;
         if (t != null) {
             try { t.interrupt(); } catch (Throwable ignored) {}
         }
-        int src = sourceId;
-        sourceId = -1;
-        if (src != -1) {
-            try {
-                AL10.alSourceStop(src);
-                AL10.alSourcei(src, AL10.AL_BUFFER, 0);
-                AL10.alDeleteSources(src);
-            } catch (Throwable ignored) {}
-        }
     }
 
     private static int ensureSource() {
         int src = sourceId;
-        if (src == -1) {
+        if (src == 0) {
             src = AL10.alGenSources();
             sourceId = src;
-            AL10.alSourcef(src, AL10.AL_GAIN, volume);
+            if (src != 0) {
+                AL10.alSourcei(src, AL10.AL_SOURCE_RELATIVE, AL10.AL_TRUE);
+                AL10.alSource3f(src, AL10.AL_POSITION, 0f, 0f, 0f);
+                AL10.alSourcef(src, AL10.AL_ROLLOFF_FACTOR, 0f);
+                AL10.alSourcef(src, AL10.AL_GAIN, volume);
+            }
         }
         return src;
     }
 
     private static void writeOpenAl(short[] samples, int offs, int len, int sampleRate) {
         if (stopRequested || samples == null || len <= 0) return;
-        int src = ensureSource();
-        int buf = AL10.alGenBuffers();
 
+        if (paused) {
+            try { Thread.sleep(50); } catch (InterruptedException ignored) {}
+            return;
+        }
+
+        int src = ensureSource();
+        if (src == 0) return;
+
+        int buf = AL10.alGenBuffers();
         ByteBuffer bb = ByteBuffer.allocateDirect(len * 2).order(ByteOrder.nativeOrder());
         for (int i = 0; i < len; i++) bb.putShort(samples[offs + i]);
         bb.flip();
@@ -205,7 +176,9 @@ public class MusicManager {
         AL10.alSourceQueueBuffers(src, buf);
 
         int state = AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE);
-        if (!paused && state != AL10.AL_PLAYING) AL10.alSourcePlay(src);
+        if (state != AL10.AL_PLAYING) {
+            AL10.alSourcePlay(src);
+        }
         playing = true;
 
         int processed = AL10.alGetSourcei(src, AL10.AL_BUFFERS_PROCESSED);
@@ -214,6 +187,7 @@ public class MusicManager {
             AL10.alDeleteBuffers(old);
             processed--;
         }
+
         try { Thread.sleep(8); } catch (InterruptedException ignored) {}
     }
 
@@ -225,7 +199,8 @@ public class MusicManager {
         if (!jar.exists()) {
             URL url = new URL("https://repo1.maven.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1.jar");
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(7000); conn.setReadTimeout(7000);
+            conn.setConnectTimeout(7000);
+            conn.setReadTimeout(7000);
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(jar)) {
                 byte[] buf = new byte[8192];
                 int r;
@@ -237,7 +212,21 @@ public class MusicManager {
     }
 
     private static void runStream(String urlStr) {
+        long oldCtx = 0;
+        long ownCtx = 0;
+        long ownDev = 0;
+
         try {
+            // Привязываем OpenAL-контекст к потоку
+            try { oldCtx = ALC10.alcGetCurrentContext(); } catch (Throwable ignored) {}
+            if (oldCtx == 0) {
+                ownDev = ALC10.alcOpenDevice((CharSequence) null);
+                if (ownDev != 0) {
+                    ownCtx = ALC10.alcCreateContext(ownDev, (IntBuffer) null);
+                    if (ownCtx != 0) ALC10.alcMakeContextCurrent(ownCtx);
+                }
+            }
+
             URLClassLoader loader = getJLayerLoader();
             Class<?> audioDeviceClass = loader.loadClass("javazoom.jl.player.AudioDevice");
 
@@ -251,13 +240,15 @@ public class MusicManager {
                     int offs = (Integer) args[1];
                     int len = (Integer) args[2];
                     writeOpenAl(samples, offs, len, 44100);
+                    return len; // ВАЖНО: int, а не null
                 }
                 return null;
             });
 
             URL u = new URL(urlStr);
             HttpURLConnection conn = (HttpURLConnection) u.openConnection();
-            conn.setConnectTimeout(8000); conn.setReadTimeout(20000);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(20000);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
 
             try (InputStream in = conn.getInputStream()) {
@@ -270,7 +261,29 @@ public class MusicManager {
         } catch (Throwable t) {
             CheatClient.sendNotification("Не удалось воспроизвести трек");
         } finally {
+            int src = sourceId;
+            sourceId = 0;
+            if (src != 0) {
+                try {
+                    AL10.alSourceStop(src);
+                    int q = AL10.alGetSourcei(src, AL10.AL_BUFFERS_QUEUED);
+                    while (q-- > 0) {
+                        int b = AL10.alSourceUnqueueBuffers(src);
+                        AL10.alDeleteBuffers(b);
+                    }
+                    AL10.alDeleteSources(src);
+                } catch (Throwable ignored) {}
+            }
+            if (ownCtx != 0) {
+                try {
+                    ALC10.alcMakeContextCurrent(oldCtx);
+                    ALC10.alcDestroyContext(ownCtx);
+                } catch (Throwable ignored) {}
+            }
+            if (ownDev != 0) {
+                try { ALC10.alcCloseDevice(ownDev); } catch (Throwable ignored) {}
+            }
             playing = false;
         }
     }
-            }
+                }
