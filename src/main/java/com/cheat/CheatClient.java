@@ -70,7 +70,7 @@ public class CheatClient implements ClientModInitializer {
     public static int worldParticleType = 0; 
     public static List<WorldParticle> particles = new ArrayList<>();
 
-    // --- НОВОГОДНИЕ СНЕЖИНКИ В МИРЕ ---
+    // --- СНЕЖИНКИ В МИРЕ ---
     public static boolean worldSnowEnabled = true;
     public static float snowRange = 25.0f;
     public static int snowCount = 150;
@@ -79,7 +79,7 @@ public class CheatClient implements ClientModInitializer {
 
     // --- ЗВУКИ УДАРА ---
     public static boolean hitSoundEnabled = true;
-    public static int hitSoundType = 0; // 0 - Кошка, 1 - Взрыв, 2 - Колокольчик, 3 - Мурчание
+    public static int hitSoundType = 0;
 
     // --- CHEST ESP ---
     public static boolean chestEspEnabled = false;
@@ -193,11 +193,12 @@ public class CheatClient implements ClientModInitializer {
                 if (client.player != null && client.world != null) {
                     if (chestEspEnabled) {
                         foundChests.clear();
-                        for (BlockEntity be : client.world.getBlockEntities()) {
-                            if (be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity || be instanceof EnderChestBlockEntity || be instanceof ShulkerBoxBlockEntity) {
-                                if (client.player.getBlockPos().getSquaredDistance(be.getPos()) < chestEspRange * chestEspRange) {
-                                    foundChests.add(be.getPos());
-                                }
+                        int r = (int) chestEspRange;
+                        BlockPos pPos = client.player.getBlockPos();
+                        for (BlockPos pos : BlockPos.iterate(pPos.add(-r, -10, -r), pPos.add(r, 10, r))) {
+                            Block block = client.world.getBlockState(pos).getBlock();
+                            if (block instanceof net.minecraft.block.ChestBlock || block instanceof net.minecraft.block.BarrelBlock || block instanceof net.minecraft.block.EnderChestBlock || block instanceof net.minecraft.block.ShulkerBoxBlock) {
+                                foundChests.add(pos.toImmutable());
                             }
                         }
                     } else foundChests.clear();
@@ -658,8 +659,8 @@ public class CheatClient implements ClientModInitializer {
         if (!hitSoundEnabled) return;
         switch (hitSoundType) {
             case 0 -> player.playSound(SoundEvents.ENTITY_CAT_AMBIENT, 0.7f, 1.0f);
-            case 1 -> player.playSound(SoundEvents.ENTITY_GENERIC_EXPLODE, 0.5f, 1.0f);
-            case 2 -> player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_PLING, 0.7f, 1.5f);
+            case 1 -> player.playSound(SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 0.5f, 1.0f);
+            case 2 -> player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 0.7f, 1.5f);
             case 3 -> player.playSound(SoundEvents.ENTITY_CAT_PURR, 0.7f, 1.0f);
         }
     }
@@ -681,7 +682,7 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // --- ОСТАЛЬНЫЕ ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ---
+    // --- КЛАСС ЧАСТИЦЫ ---
     public static class WorldParticle {
         public Vec3d pos; public Vec3d vel; public int type; public float life; public float maxLife;
         public WorldParticle(Vec3d pos, int type) {
@@ -987,4 +988,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-                    }
+                                 }
