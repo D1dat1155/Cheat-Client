@@ -19,7 +19,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundEvents;
@@ -31,6 +30,7 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.RaycastContext;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
@@ -655,7 +655,7 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // --- КЛАСС СНЕЖИНКИ (оставлен для совместимости) ---
+    // --- КЛАСС СНЕЖИНКИ (для совместимости) ---
     public static class Snowflake {
         public Vec3d pos;
         public float size;
@@ -864,43 +864,130 @@ public class CheatClient implements ClientModInitializer {
         return new float[]{screenX, screenY};
     }
 
+    // --- НОВАЯ БЕЗОПАСНАЯ KILLAURA ---
     private void updateKillAura(MinecraftClient client) {
+        if (client.player == null || client.world == null || client.getNetworkHandler() == null) return;
+
         killAuraTarget = findBestTarget(client);
         if (killAuraTarget == null) return;
+
         long currentTime = System.currentTimeMillis();
-        int baseDelay = 1000 / killAuraCps;
-        long randomizedDelay = baseDelay + random.nextInt(100) - 50;
-        if (currentTime - lastAttackTime < Math.max(randomizedDelay, 55)) return;
-        if (client.player.getAttackCooldownProgress(0.5f) < 0.9f) return;
-        if (client.player.distanceTo(killAuraTarget) > killAuraRange) return;
-        Vec3d targetPos = killAuraTarget.getBoundingBox().getCenter();
-        Vec3d playerEye = client.player.getEyePos();
-        double dx = targetPos.x - playerEye.x; double dy = targetPos.y - playerEye.y; double dz = targetPos.z - playerEye.z;
-        double distSq = dx * dx + dz * dz;
-        float idealYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
-        float idealPitch = (float) (-Math.toDegrees(Math.atan2(dy, Math.sqrt(distSq))));
-        float gcd = 0.15f;
-        float finalYaw = Math.round(idealYaw / gcd) * gcd;
-        float finalPitch = Math.round(idealPitch / gcd) * gcd;
-        float oldYaw = client.player.getYaw(); float oldPitch = client.player.getPitch();
-        client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(finalYaw, finalPitch, client.player.isOnGround()));
-        client.player.setYaw(finalYaw); client.player.setPitch(finalPitch);
-        client.interactionManager.attackEntity(client.player, killAuraTarget); client.player.swingHand(Hand.MAIN_HAND);
-        if (hitSoundEnabled) playHitSound(client.player);
-        client.player.setYaw(oldYaw); client.player.setPitch(oldPitch);
-        client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
-        lastAttackTime = currentTime;
+        int cps = Math.max(2, Math.min(killAuraCps, 10));
+        long minDelay = 1000L / cps;
+        if (currentTime - lastAttackTime < Math.max(minDelay, 120)) return;
+
+        if (client.player.getAttackCooldownProgress(0.5f) < 0.98f) return;
+
+        Vec3d eyePos = client.player.getEyePos();
+        Box targetBox = killAuraTarget.getBoundingBox().inflate(0.05);
+        double maxReach = Math.min(Math.max(killAuraRange, 2.5f), 3.0f);
+
+        Vec3d closest = new Vec3d(
+                MathHelper.clamp(eyePos.x, targetBox.minX, targetBox.maxX),
+                MathHelper.clamp(eyePos.y, targetBox.minY, targetBox.maxY),
+                MathHelper.clamp(eyePos.z, targetBox.minZ, targetBox.maxZ)
+        );
+
+        double dist = eyePos.distanceTo(closest);
+        if (dist > maxReach) return;
+
+        BlockHitResult wallCheck = client.world.raycast(new RaycastContext(
+                eyePos,
+                closest,
+                RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE,
+                client.player
+        ));
+        if (wallCheck.getType() == HitResult.Type.BLOCK &&
+                eyePos.distanceTo(Vec3d.ofCenter(wallCheck.getBlockPos())) < dist - 0.05) {
+            return;
+        }
+
+        double dx = closest.x - eyePos.x;
+        double dy = closest.y - eyePos.y;
+        double dz = closest.z - eyePos.z;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+
+        float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
+        float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, horiz)));
+
+        float curYaw = client.player.getYaw();
+        float curPitch = client.player.getPitch();
+
+        float yawDiff = MathHelper.wrapDegrees(targetYaw - curYaw);
+        float pitchDiff = MathHelper.wrapDegrees(targetPitch - curPitch);
+
+        if (Math.abs(yawDiff) > 35f || Math.abs(pitchDiff) > 35f) {
+            applySmoothRotation(client, curYaw, curPitch, targetYaw, targetPitch, 22f);
+            return;
+        }
+
+        float stepYaw = MathHelper.clamp(yawDiff, -28f, 28f);
+        float stepPitch = MathHelper.clamp(pitchDiff, -22f, 22f);
+
+        float sensitivity = client.options.getMouseSensitivity().getValue().floatValue();
+        float f = sensitivity * 0.6f + 0.2f;
+        float gcd = f * f * f * 8.0f * 0.15f;
+        if (gcd > 0.0001f) {
+            stepYaw = Math.round(stepYaw / gcd) * gcd;
+            stepPitch = Math.round(stepPitch / gcd) * gcd;
+        }
+
+        float newYaw = curYaw + stepYaw + (random.nextFloat() - 0.5f) * 0.25f;
+        float newPitch = MathHelper.clamp(curPitch + stepPitch + (random.nextFloat() - 0.5f) * 0.15f, -89f, 89f);
+
+        client.player.setYaw(newYaw);
+        client.player.setPitch(newPitch);
+
+        if (Math.abs(MathHelper.wrapDegrees(targetYaw - newYaw)) <= 4.5f &&
+                Math.abs(targetPitch - newPitch) <= 4.5f) {
+            boolean wasSprinting = client.player.isSprinting();
+            if (wasSprinting) client.player.setSprinting(false);
+
+            client.interactionManager.attackEntity(client.player, killAuraTarget);
+            client.player.swingHand(Hand.MAIN_HAND);
+            if (hitSoundEnabled) playHitSound(client.player);
+
+            if (wasSprinting) client.player.setSprinting(true);
+            lastAttackTime = currentTime;
+        }
+    }
+
+    private void applySmoothRotation(MinecraftClient client, float curYaw, float curPitch, float targetYaw, float targetPitch, float maxStep) {
+        float yawDiff = MathHelper.wrapDegrees(targetYaw - curYaw);
+        float pitchDiff = MathHelper.wrapDegrees(targetPitch - curPitch);
+        float stepYaw = MathHelper.clamp(yawDiff, -maxStep, maxStep);
+        float stepPitch = MathHelper.clamp(pitchDiff, -maxStep * 0.8f, maxStep * 0.8f);
+        client.player.setYaw(curYaw + stepYaw + (random.nextFloat() - 0.5f) * 0.2f);
+        client.player.setPitch(MathHelper.clamp(curPitch + stepPitch + (random.nextFloat() - 0.5f) * 0.1f, -89f, 89f));
     }
 
     private LivingEntity findBestTarget(MinecraftClient client) {
-        LivingEntity bestTarget = null; double bestDistance = Double.MAX_VALUE;
+        LivingEntity best = null;
+        double bestScore = Double.MAX_VALUE;
+        Vec3d eye = client.player.getEyePos();
+
         for (Entity entity : client.world.getEntities()) {
-            if (entity instanceof LivingEntity living && living != client.player && living.isAlive()) {
-                double dist = client.player.distanceTo(living);
-                if (dist <= killAuraRange && dist < bestDistance) { bestDistance = dist; bestTarget = living; }
+            if (entity == client.player) continue;
+            if (!(entity instanceof LivingEntity living) || !living.isAlive()) continue;
+            if (living.isInvisible()) continue;
+
+            double dist = eye.distanceTo(living.getBoundingBox().getCenter());
+            if (dist > 3.4) continue;
+
+            double dx = living.getX() - client.player.getX();
+            double dz = living.getZ() - client.player.getZ();
+            float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
+            float diff = Math.abs(MathHelper.wrapDegrees(targetYaw - client.player.getYaw()));
+            if (diff > 75f) continue;
+
+            double score = dist + diff * 0.01;
+            if (score < bestScore) {
+                bestScore = score;
+                best = living;
             }
         }
-        return bestTarget;
+        return best;
     }
 
     private void handleBinds(MinecraftClient client) {
@@ -965,12 +1052,12 @@ public class CheatClient implements ClientModInitializer {
             float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
             float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
             float oldYaw = client.player.getYaw(); float oldPitch = client.player.getPitch(); int oldSlot = client.player.getInventory().selectedSlot;
-            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
+            client.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
             client.player.setYaw(targetYaw); client.player.setPitch(targetPitch); client.player.getInventory().selectedSlot = slot;
             client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, new BlockHitResult(hitVec, face, neighbor, false));
             client.player.setYaw(oldYaw); client.player.setPitch(oldPitch); client.player.getInventory().selectedSlot = oldSlot;
-            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
+            client.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
             lastScaffoldPlace = currentTime;
         }
     }
-                        }
+    }
