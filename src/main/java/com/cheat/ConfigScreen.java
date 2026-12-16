@@ -47,6 +47,7 @@ public class ConfigScreen extends Screen {
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
+        Snowfall.render(context, this.width, this.height);
 
         int x = (this.width - WIN_W) / 2;
         int y = (this.height - WIN_H) / 2;
@@ -120,13 +121,11 @@ public class ConfigScreen extends Screen {
                     drawCardWithSettings(context, "Scaffold", "Ставит блоки под ноги", modX, modY, CheatClient.scaffoldEnabled, mouseX, mouseY, CheatClient.bindScaffold);
                     drawCard(context, "Авто-Спринт", "Всегда бежит", modX, modY + 45, CheatClient.autosprintEnabled, mouseX, mouseY);
                 } else if (currentCategory == 2) {
-                    // Левая колонка
                     drawCardWithSettings(context, "ESP", "Подсветка сущностей", modX, modY, CheatClient.espEnabled, mouseX, mouseY, 0);
                     drawCard(context, "Обводка игроков", "Белое свечение", modX, modY + 45, CheatClient.playerOutlineEnabled, mouseX, mouseY);
                     drawCard(context, "Jump Circle", "Круг при прыжке", modX, modY + 90, CheatClient.jumpCircleEnabled, mouseX, mouseY);
                     drawCardWithSettings(context, "Chest ESP", "Подсветка контейнеров", modX, modY + 135, CheatClient.chestEspEnabled, mouseX, mouseY, 0);
 
-                    // Правая колонка
                     drawCardWithSettings(context, "Target ESP", "Эффекты на цели", modX2, modY, CheatClient.targetEspEnabled, mouseX, mouseY, 0);
                     drawCard(context, "GigaHat", "Крутая шляпа", modX2, modY + 45, CheatClient.gigaHatEnabled, mouseX, mouseY);
                     drawCard(context, "Block Overlay", "Обводка блока", modX2, modY + 90, CheatClient.blockOverlayEnabled, mouseX, mouseY);
@@ -181,14 +180,12 @@ public class ConfigScreen extends Screen {
             int modX2 = x + 360;
             int modY = y + 40;
 
-            // Левая колонка
             drawCard(context, "Погода (Дождь)", "Включает осадки", modX, modY, CheatClient.weatherEnabled, mouseX, mouseY);
             drawCard(context, "Туман (Виньетка)", "Красивое затемнение", modX, modY + 45, CheatClient.fogEnabled, mouseX, mouseY);
             drawCard(context, "Свечение игроков", "Видно от 3-го лица", modX, modY + 90, CheatClient.playerOutlineEnabled, mouseX, mouseY);
             drawCard(context, "Убрать огонь", "No Fire Overlay", modX, modY + 135, CheatClient.noFireEnabled, mouseX, mouseY);
             drawModeButton(context, "Тип частиц: ", CheatClient.worldParticleType, modX, modY + 185, mouseX, mouseY, 3);
 
-            // Правая колонка
             drawCard(context, "Частицы в мире", "Летающие эффекты", modX2, modY, CheatClient.worldParticlesEnabled, mouseX, mouseY);
             drawCard(context, "View Model", "Движение рук", modX2, modY + 45, CheatClient.viewModelEnabled, mouseX, mouseY);
             drawCard(context, "Снег в мире", "Новогодние снежинки", modX2, modY + 90, CheatClient.worldSnowEnabled, mouseX, mouseY);
@@ -207,8 +204,6 @@ public class ConfigScreen extends Screen {
             context.drawCenteredTextWithShadow(this.textRenderer, "Нажми клавишу...", this.width / 2, this.height / 2 - 10, 0xFFFFFF);
             context.drawCenteredTextWithShadow(this.textRenderer, "ESC - очистить", this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         }
-
-        Snowfall.render(context, this.width, this.height);
     }
 
     private void drawOreToggle(DrawContext context, String name, boolean state, int x, int y, int mouseX, int mouseY) {
@@ -232,17 +227,14 @@ public class ConfigScreen extends Screen {
         context.drawTextWithShadow(this.textRenderer, title, x + 8, y + 6, 0xFFFFFF);
         context.drawTextWithShadow(this.textRenderer, desc, x + 8, y + 20, 0x888888);
 
-        // Переключатель (x + 185 .. 210)
         int toggleX = x + 185;
         context.fill(toggleX, y + 12, toggleX + 25, y + 24, enabled ? 0xFF9B30FF : 0xFF444444);
         int circleX = enabled ? toggleX + 14 : toggleX + 2;
         context.fill(circleX, y + 14, circleX + 8, y + 22, 0xFFFFFFFF);
 
-        // Шестерёнка (x + 158 .. 173)
         boolean gearHover = inRect(mouseX, mouseY, x + 158, y + 12, 15, 15);
         context.drawCenteredTextWithShadow(this.textRenderer, "Н", x + 165, y + 16, gearHover ? 0xFFFFFF : 0x9B30FF);
 
-        // Бинд (только если bind != 0)
         if (bind != 0) {
             String bindName = (bind == GLFW.GLFW_KEY_UNKNOWN) ? "..." : InputUtil.fromKeyCode(bind, 0).getLocalizedText().getString();
             boolean bindHover = inRect(mouseX, mouseY, x + 115, y + 12, 38, 15);
@@ -300,12 +292,10 @@ public class ConfigScreen extends Screen {
         int x = (this.width - WIN_W) / 2;
         int y = (this.height - WIN_H) / 2;
 
-        // Вкладки
         if (inRect(mouseX, mouseY, x + 100, y + 5, 80, 20)) { currentTab = 0; return true; }
         if (inRect(mouseX, mouseY, x + 190, y + 5, 80, 20)) { currentTab = 1; return true; }
         if (inRect(mouseX, mouseY, x + 280, y + 5, 80, 20)) { currentTab = 2; return true; }
 
-        // Если это не HUD-вкладка и клик вне окна — игнорируем
         if (currentTab != 1 && !inRect(mouseX, mouseY, x, y, WIN_W, WIN_H)) {
             return super.mouseClicked(mouseX, mouseY, button);
         }
@@ -330,7 +320,6 @@ public class ConfigScreen extends Screen {
             int modX2 = x + 360;
             int modY = y + 40;
 
-            // Закрытие подменю кнопкой "Назад"
             if ((isKillAuraSettingsOpen || isScaffoldSettingsOpen || isTotemSettingsOpen || isEspSettingsOpen || isTargetEspSettingsOpen || isChestEspSettingsOpen || isXraySettingsOpen)
                     && inRect(mouseX, mouseY, modX + 160, modY + 10, 60, 15)) {
                 isKillAuraSettingsOpen = false;
@@ -386,7 +375,6 @@ public class ConfigScreen extends Screen {
                     if (clickCardBind(mouseX, mouseY, modX, modY)) { waitingForBind = 1; return true; }
                     if (clickCardToggle(mouseX, mouseY, modX, modY + 45)) { CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled; ConfigManager.save(); return true; }
                 } else if (currentCategory == 2) {
-                    // Левая колонка
                     if (clickCardToggle(mouseX, mouseY, modX, modY)) { CheatClient.espEnabled = !CheatClient.espEnabled; ConfigManager.save(); return true; }
                     if (clickCardGear(mouseX, mouseY, modX, modY)) { isEspSettingsOpen = true; return true; }
                     if (clickCardToggle(mouseX, mouseY, modX, modY + 45)) { CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled; ConfigManager.save(); return true; }
@@ -394,7 +382,6 @@ public class ConfigScreen extends Screen {
                     if (clickCardToggle(mouseX, mouseY, modX, modY + 135)) { CheatClient.chestEspEnabled = !CheatClient.chestEspEnabled; ConfigManager.save(); return true; }
                     if (clickCardGear(mouseX, mouseY, modX, modY + 135)) { isChestEspSettingsOpen = true; return true; }
 
-                    // Правая колонка
                     if (clickCardToggle(mouseX, mouseY, modX2, modY)) { CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled; ConfigManager.save(); return true; }
                     if (clickCardGear(mouseX, mouseY, modX2, modY)) { isTargetEspSettingsOpen = true; return true; }
                     if (clickCardToggle(mouseX, mouseY, modX2, modY + 45)) { CheatClient.gigaHatEnabled = !CheatClient.gigaHatEnabled; ConfigManager.save(); return true; }
@@ -436,14 +423,12 @@ public class ConfigScreen extends Screen {
             int modX2 = x + 360;
             int modY = y + 40;
 
-            // Левая колонка
             if (clickCardToggle(mouseX, mouseY, modX, modY)) { CheatClient.weatherEnabled = !CheatClient.weatherEnabled; ConfigManager.save(); return true; }
             if (clickCardToggle(mouseX, mouseY, modX, modY + 45)) { CheatClient.fogEnabled = !CheatClient.fogEnabled; ConfigManager.save(); return true; }
             if (clickCardToggle(mouseX, mouseY, modX, modY + 90)) { CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled; ConfigManager.save(); return true; }
             if (clickCardToggle(mouseX, mouseY, modX, modY + 135)) { CheatClient.noFireEnabled = !CheatClient.noFireEnabled; ConfigManager.save(); return true; }
             if (inRect(mouseX, mouseY, modX, modY + 185, CARD_W, 20)) { CheatClient.worldParticleType = (CheatClient.worldParticleType + 1) % 4; ConfigManager.save(); return true; }
 
-            // Правая колонка
             if (clickCardToggle(mouseX, mouseY, modX2, modY)) { CheatClient.worldParticlesEnabled = !CheatClient.worldParticlesEnabled; ConfigManager.save(); return true; }
             if (clickCardToggle(mouseX, mouseY, modX2, modY + 45)) { CheatClient.viewModelEnabled = !CheatClient.viewModelEnabled; ConfigManager.save(); return true; }
             if (clickCardToggle(mouseX, mouseY, modX2, modY + 90)) { CheatClient.worldSnowEnabled = !CheatClient.worldSnowEnabled; ConfigManager.save(); return true; }
@@ -540,4 +525,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                             }
+                     }
