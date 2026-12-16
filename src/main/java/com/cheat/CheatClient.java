@@ -183,32 +183,32 @@ public class CheatClient implements ClientModInitializer {
                 "key.cheatclient.gui", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_R, "category.cheatclient"
         ));
 
-        // --- РЕГИСТРАЦИЯ ПЕРЕТАСКИВАНИЯ HUD В ЧАТЕ ---
+        // --- РЕГИСТРАЦИЯ ПЕРЕТАСКИВАНИЯ HUD В ЧАТЕ (без allowMouseDrag) ---
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (screen instanceof ChatScreen) {
-                // Клик
                 ScreenMouseEvents.allowMouseClick(screen).register((screen1, mouseX, mouseY, button) -> {
                     if (tryStartChatDrag(mouseX, mouseY, button)) {
-                        return false; // отменяем стандартный клик
-                    }
-                    return true;
-                });
-                // Перетаскивание
-                ScreenMouseEvents.allowMouseDrag(screen).register((screen1, mouseX, mouseY, button, deltaX, deltaY) -> {
-                    if (updateChatDrag(mouseX, mouseY)) {
                         return false;
                     }
                     return true;
                 });
-                // Отпускание
                 ScreenMouseEvents.allowMouseRelease(screen).register((screen1, mouseX, mouseY, button) -> {
                     if (stopChatDrag()) {
                         return false;
                     }
                     return true;
                 });
-                // Отрисовка оверлея поверх чата
                 ScreenEvents.afterRender(screen).register((screen1, drawContext, mouseX, mouseY, tickDelta) -> {
+                    long window = client.getWindow().getHandle();
+                    boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+                    boolean rightDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+                    if (chatDraggingHud != null) {
+                        if (leftDown || rightDown) {
+                            updateChatDrag(mouseX, mouseY);
+                        } else {
+                            stopChatDrag();
+                        }
+                    }
                     renderChatDragOverlay(drawContext, mouseX, mouseY);
                 });
             }
