@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;          // <-- ДОБАВЛЕН ИМПОРТ
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.option.KeyBinding;
@@ -157,7 +158,7 @@ public class CheatClient implements ClientModInitializer {
     public static int keybindsX = 10; public static int keybindsY = 200;
     public static int positionX = 10; public static int positionY = 260;
     public static int armorX = 10; public static int armorY = 300;
-    public static int compassX = -1; public static int compassY = 10; // -1 = по центру
+    public static int compassX = -1; public static int compassY = 10;
 
     // --- ПЕРЕТАСКИВАНИЕ ЧЕРЕЗ ЧАТ ---
     public static String chatDraggingHud = null;
@@ -1183,4 +1184,4 @@ public class CheatClient implements ClientModInitializer {
             lastScaffoldPlace = currentTime;
         }
     }
-    }
+}
