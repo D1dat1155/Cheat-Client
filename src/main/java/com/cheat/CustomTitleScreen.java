@@ -10,20 +10,24 @@ import net.minecraft.client.realms.gui.screen.RealmsMainScreen;
 
 public class CustomTitleScreen extends TitleScreen {
     private final String[] buttonNames = {"Одиночная игра", "Сетевая игра", "Minecraft Realms", "Настройки...", "Выйти из игры"};
-    
+
     public CustomTitleScreen() {
-        super(false); 
+        super(false);
     }
 
     @Override
     protected void init() {
-        this.clearChildren(); 
+        this.clearChildren();
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta); 
-        context.fill(0, 0, this.width, this.height, 0x709B30FF); 
+        super.render(context, mouseX, mouseY, delta);
+        context.fill(0, 0, this.width, this.height, 0x709B30FF);
+
+        // Снежинки на фоне (под кнопками и лого)
+        Snowfall.render(context, this.width, this.height);
+
         int logoY = 30;
         int logoWidth = 350;
         int logoHeight = 60;
@@ -33,6 +37,7 @@ public class CustomTitleScreen extends TitleScreen {
         context.getMatrices().scale(3.0f, 3.0f, 1.0f);
         context.drawCenteredTextWithShadow(this.textRenderer, "D1dat Client", 0, 0, 0xFF9B30FF);
         context.getMatrices().pop();
+
         int startX = 30;
         int startY = this.height / 2 - 50;
         int buttonWidth = 200;
@@ -48,8 +53,6 @@ public class CustomTitleScreen extends TitleScreen {
             context.drawCenteredTextWithShadow(this.textRenderer, buttonNames[i], startX + buttonWidth / 2, btnY + (buttonHeight - 8) / 2, 0xFFFFFF);
         }
         context.drawTextWithShadow(this.textRenderer, "D1dat Client", 5, 5, 0xFF9B30FF);
-        
-        Snowfall.render(context, this.width, this.height);
     }
 
     @Override
@@ -96,4 +99,4 @@ public class CustomTitleScreen extends TitleScreen {
             context.fill(x + currentRadius, y + i, x + width - currentRadius, y + i + 1, color);
         }
     }
-                     }
+}
