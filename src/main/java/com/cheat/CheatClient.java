@@ -127,7 +127,7 @@ public class CheatClient implements ClientModInitializer {
 
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 3.0f;
-    public static int killAuraCps = 10;
+    public static int killAuraCps = 8;
     private static LivingEntity killAuraTarget = null;
     private static long lastAttackTime = 0;
     private static final Random random = new Random();
@@ -188,7 +188,7 @@ public class CheatClient implements ClientModInitializer {
 
             while (guiKey.wasPressed()) client.setScreen(new ConfigScreen());
 
-            // --- ЛОГИКА ПЕРЕТАСКИВАНИЯ HUD ЧЕРЕЗ ЧАТ ---
+            // --- ПЕРЕТАСКИВАНИЕ HUD ЧЕРЕЗ ЧАТ ---
             if (client.currentScreen instanceof ChatScreen) {
                 long window = client.getWindow().getHandle();
                 boolean leftDown = GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
@@ -198,18 +198,13 @@ public class CheatClient implements ClientModInitializer {
                 double my = client.mouse.getY();
 
                 if (chatDraggingHud != null) {
-                    if (leftDown || rightDown) {
-                        updateChatDrag(mx, my);
-                    } else {
-                        stopChatDrag();
-                    }
+                    if (leftDown || rightDown) updateChatDrag(mx, my);
+                    else stopChatDrag();
                 } else if (leftDown || rightDown) {
                     tryStartChatDrag(mx, my, leftDown ? GLFW.GLFW_MOUSE_BUTTON_LEFT : GLFW.GLFW_MOUSE_BUTTON_RIGHT);
                 }
             } else {
-                if (chatDraggingHud != null) {
-                    stopChatDrag();
-                }
+                if (chatDraggingHud != null) stopChatDrag();
             }
 
             if (autosprintEnabled && client.player != null && client.currentScreen == null) {
@@ -678,7 +673,7 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // ================= ПЕРЕТАСКИВАНИЕ HUD В ЧАТЕ =================
+    // ================= ПЕРЕТАСКИВАНИЕ HUD ЧЕРЕЗ ЧАТ =================
     public static class HudBox {
         public String id;
         public String name;
@@ -696,28 +691,16 @@ public class CheatClient implements ClientModInitializer {
             int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
             boxes.add(new HudBox("watermark", "Ватермарка", watermarkX, watermarkY, Math.max(w, 80), 16));
         }
-        if (targetHudEnabled) {
-            boxes.add(new HudBox("targetHud", "Target HUD", targetHudX, targetHudY, 122, 42));
-        }
-        if (arrayListEnabled) {
-            boxes.add(new HudBox("arrayList", "Список модулей", arrayListX, arrayListY - 12, 90, 110));
-        }
-        if (keybindsHudEnabled) {
-            boxes.add(new HudBox("keybinds", "Клавиши", keybindsX, keybindsY - 12, 90, 48));
-        }
-        if (positionHudEnabled) {
-            boxes.add(new HudBox("position", "Координаты", positionX, positionY - 2, 72, 24));
-        }
-        if (armorHudEnabled) {
-            boxes.add(new HudBox("armor", "Броня", armorX, armorY - 2, 92, 24));
-        }
+        if (targetHudEnabled) boxes.add(new HudBox("targetHud", "Target HUD", targetHudX, targetHudY, 122, 42));
+        if (arrayListEnabled) boxes.add(new HudBox("arrayList", "Список модулей", arrayListX, arrayListY - 12, 90, 110));
+        if (keybindsHudEnabled) boxes.add(new HudBox("keybinds", "Клавиши", keybindsX, keybindsY - 12, 90, 48));
+        if (positionHudEnabled) boxes.add(new HudBox("position", "Координаты", positionX, positionY - 2, 72, 24));
+        if (armorHudEnabled) boxes.add(new HudBox("armor", "Броня", armorX, armorY - 2, 92, 24));
         if (compassEnabled) {
             int cx = (compassX >= 0) ? compassX : client.getWindow().getScaledWidth() / 2;
             boxes.add(new HudBox("compass", "Компас", cx - 100, compassY, 200, 16));
         }
-        if (viewModelEnabled) {
-            boxes.add(new HudBox("viewModel", "View Model", viewModelDragX, viewModelDragY, 60, 20));
-        }
+        if (viewModelEnabled) boxes.add(new HudBox("viewModel", "View Model", viewModelDragX, viewModelDragY, 60, 20));
         return boxes;
     }
 
@@ -810,14 +793,9 @@ public class CheatClient implements ClientModInitializer {
         public float speed;
         public float drift;
         public Snowflake(Vec3d pos, float size, float speed, float drift) {
-            this.pos = pos;
-            this.size = size;
-            this.speed = speed;
-            this.drift = drift;
+            this.pos = pos; this.size = size; this.speed = speed; this.drift = drift;
         }
-        public void update() {
-            pos = pos.add(drift, -speed, 0);
-        }
+        public void update() { pos = pos.add(drift, -speed, 0); }
     }
 
     // --- КЛАСС ЧАСТИЦЫ ---
@@ -1012,15 +990,20 @@ public class CheatClient implements ClientModInitializer {
         return new float[]{screenX, screenY};
     }
 
-    // --- KILLAURA ---
+    // --- KILLAURA С ОБХОДОМ (Silent Rotation + рандомизация) ---
     private void updateKillAura(MinecraftClient client) {
         if (client.player == null || client.world == null || client.getNetworkHandler() == null) return;
 
         killAuraTarget = findBestTarget(client);
-        if (killAuraTarget == null) return;
+        if (killAuraTarget == null) {
+            if (client.player.age % 12 == 0) {
+                client.player.swingHand(Hand.MAIN_HAND);
+            }
+            return;
+        }
 
         long currentTime = System.currentTimeMillis();
-        int cps = Math.max(2, Math.min(killAuraCps, 10));
+        int cps = Math.max(2, Math.min(killAuraCps, 8));
         long minDelay = 1000L / cps;
         if (currentTime - lastAttackTime < Math.max(minDelay, 120)) return;
 
@@ -1040,11 +1023,8 @@ public class CheatClient implements ClientModInitializer {
         if (dist > maxReach) return;
 
         BlockHitResult wallCheck = client.world.raycast(new RaycastContext(
-                eyePos,
-                closest,
-                RaycastContext.ShapeType.COLLIDER,
-                RaycastContext.FluidHandling.NONE,
-                client.player
+                eyePos, closest, RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE, client.player
         ));
         if (wallCheck.getType() == HitResult.Type.BLOCK &&
                 eyePos.distanceTo(Vec3d.ofCenter(wallCheck.getBlockPos())) < dist - 0.05) {
@@ -1059,55 +1039,21 @@ public class CheatClient implements ClientModInitializer {
         float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
         float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, horiz)));
 
-        float curYaw = client.player.getYaw();
-        float curPitch = client.player.getPitch();
+        // Silent rotation: шлём пакет серверу, камера клиента не двигается
+        float spoofYaw = targetYaw + (random.nextFloat() - 0.5f) * 0.5f;
+        float spoofPitch = targetPitch + (random.nextFloat() - 0.5f) * 0.3f;
 
-        float yawDiff = MathHelper.wrapDegrees(targetYaw - curYaw);
-        float pitchDiff = MathHelper.wrapDegrees(targetPitch - curPitch);
+        client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(spoofYaw, spoofPitch, client.player.isOnGround()));
 
-        if (Math.abs(yawDiff) > 35f || Math.abs(pitchDiff) > 35f) {
-            applySmoothRotation(client, curYaw, curPitch, targetYaw, targetPitch, 22f);
-            return;
-        }
+        boolean wasSprinting = client.player.isSprinting();
+        if (wasSprinting) client.player.setSprinting(false);
 
-        float stepYaw = MathHelper.clamp(yawDiff, -28f, 28f);
-        float stepPitch = MathHelper.clamp(pitchDiff, -22f, 22f);
+        client.interactionManager.attackEntity(client.player, killAuraTarget);
+        client.player.swingHand(Hand.MAIN_HAND);
+        if (hitSoundEnabled) playHitSound(client.player);
 
-        float sensitivity = client.options.getMouseSensitivity().getValue().floatValue();
-        float f = sensitivity * 0.6f + 0.2f;
-        float gcd = f * f * f * 8.0f * 0.15f;
-        if (gcd > 0.0001f) {
-            stepYaw = Math.round(stepYaw / gcd) * gcd;
-            stepPitch = Math.round(stepPitch / gcd) * gcd;
-        }
-
-        float newYaw = curYaw + stepYaw + (random.nextFloat() - 0.5f) * 0.25f;
-        float newPitch = MathHelper.clamp(curPitch + stepPitch + (random.nextFloat() - 0.5f) * 0.15f, -89f, 89f);
-
-        client.player.setYaw(newYaw);
-        client.player.setPitch(newPitch);
-
-        if (Math.abs(MathHelper.wrapDegrees(targetYaw - newYaw)) <= 4.5f &&
-                Math.abs(targetPitch - newPitch) <= 4.5f) {
-            boolean wasSprinting = client.player.isSprinting();
-            if (wasSprinting) client.player.setSprinting(false);
-
-            client.interactionManager.attackEntity(client.player, killAuraTarget);
-            client.player.swingHand(Hand.MAIN_HAND);
-            if (hitSoundEnabled) playHitSound(client.player);
-
-            if (wasSprinting) client.player.setSprinting(true);
-            lastAttackTime = currentTime;
-        }
-    }
-
-    private void applySmoothRotation(MinecraftClient client, float curYaw, float curPitch, float targetYaw, float targetPitch, float maxStep) {
-        float yawDiff = MathHelper.wrapDegrees(targetYaw - curYaw);
-        float pitchDiff = MathHelper.wrapDegrees(targetPitch - curPitch);
-        float stepYaw = MathHelper.clamp(yawDiff, -maxStep, maxStep);
-        float stepPitch = MathHelper.clamp(pitchDiff, -maxStep * 0.8f, maxStep * 0.8f);
-        client.player.setYaw(curYaw + stepYaw + (random.nextFloat() - 0.5f) * 0.2f);
-        client.player.setPitch(MathHelper.clamp(curPitch + stepPitch + (random.nextFloat() - 0.5f) * 0.1f, -89f, 89f));
+        if (wasSprinting) client.player.setSprinting(true);
+        lastAttackTime = currentTime;
     }
 
     private LivingEntity findBestTarget(MinecraftClient client) {
@@ -1121,21 +1067,96 @@ public class CheatClient implements ClientModInitializer {
             if (living.isInvisible()) continue;
 
             double dist = eye.distanceTo(living.getBoundingBox().getCenter());
-            if (dist > 3.4) continue;
+            if (dist > 3.2) continue;
 
-            double dx = living.getX() - client.player.getX();
-            double dz = living.getZ() - client.player.getZ();
-            float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
-            float diff = Math.abs(MathHelper.wrapDegrees(targetYaw - client.player.getYaw()));
-            if (diff > 75f) continue;
+            Vec3d dir = living.getBoundingBox().getCenter().subtract(eye).normalize();
+            Vec3d look = client.player.getRotationVec(1.0f);
+            double dot = dir.dotProduct(look);
+            if (dot < 0.3) continue;
 
-            double score = dist + diff * 0.01;
+            double score = dist;
             if (score < bestScore) {
                 bestScore = score;
                 best = living;
             }
         }
         return best;
+    }
+
+    // --- SCAFFOLD С ОБХОДОМ (Raytrace + Silent Rotation + MoveFix) ---
+    private void updateScaffold(MinecraftClient client) {
+        long currentTime = System.currentTimeMillis();
+        if (currentTime - lastScaffoldPlace < 80) return;
+
+        BlockPos playerPos = client.player.getBlockPos();
+        BlockPos targetPos = playerPos.down();
+
+        if (scaffoldMode == 0) {
+            if (!client.world.getBlockState(targetPos).isAir() || client.player.getVelocity().y >= 0) return;
+        } else if (scaffoldMode == 1) {
+            if (!client.options.jumpKey.isPressed() || !client.world.getBlockState(targetPos).isAir()) return;
+        } else if (scaffoldMode == 2) {
+            targetPos = playerPos.down().offset(client.player.getHorizontalFacing());
+            if (!client.world.getBlockState(targetPos).isAir()) return;
+        }
+
+        int slot = -1;
+        for (int i = 0; i < 9; i++) {
+            if (client.player.getInventory().getStack(i).getItem() instanceof BlockItem) {
+                slot = i; break;
+            }
+        }
+        if (slot == -1) return;
+
+        BlockPos neighbor = null;
+        Direction face = null;
+        for (Direction dir : Direction.values()) {
+            if (dir == Direction.UP) continue;
+            BlockPos n = targetPos.offset(dir);
+            if (!client.world.getBlockState(n).isAir()) {
+                neighbor = n;
+                face = dir.getOpposite();
+                break;
+            }
+        }
+        if (neighbor == null) return;
+
+        Vec3d hitVec = new Vec3d(
+                neighbor.getX() + 0.5 + face.getOffsetX() * 0.5,
+                neighbor.getY() + 0.5 + face.getOffsetY() * 0.5,
+                neighbor.getZ() + 0.5 + face.getOffsetZ() * 0.5
+        );
+
+        Vec3d eyePos = client.player.getEyePos();
+        BlockHitResult check = client.world.raycast(new RaycastContext(
+                eyePos, hitVec, RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE, client.player
+        ));
+        if (check.getType() != HitResult.Type.BLOCK || !check.getBlockPos().equals(neighbor)) {
+            return;
+        }
+
+        double dx = hitVec.x - eyePos.x;
+        double dy = hitVec.y - eyePos.y;
+        double dz = hitVec.z - eyePos.z;
+        double dist = Math.sqrt(dx * dx + dz * dz);
+        float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
+        float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
+
+        float spoofYaw = targetYaw + (random.nextFloat() - 0.5f) * 0.4f;
+        float spoofPitch = targetPitch + (random.nextFloat() - 0.5f) * 0.2f;
+
+        client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(spoofYaw, spoofPitch, client.player.isOnGround()));
+
+        if (client.player.isOnGround()) client.player.setSprinting(false);
+
+        int oldSlot = client.player.getInventory().selectedSlot;
+        client.player.getInventory().selectedSlot = slot;
+        client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND,
+                new BlockHitResult(hitVec, face, neighbor, false));
+        client.player.getInventory().selectedSlot = oldSlot;
+
+        lastScaffoldPlace = currentTime;
     }
 
     private void handleBinds(MinecraftClient client) {
@@ -1168,44 +1189,6 @@ public class CheatClient implements ClientModInitializer {
                     lastTotemSwap = time; break;
                 }
             }
-        }
-    }
-
-    private void updateScaffold(MinecraftClient client) {
-        long currentTime = System.currentTimeMillis();
-        if (currentTime - lastScaffoldPlace < 80) return;
-        BlockPos playerPos = client.player.getBlockPos(); BlockPos targetPos = playerPos.down();
-        if (scaffoldMode == 0) {
-            if (!client.world.getBlockState(targetPos).isAir() || client.player.getVelocity().y >= 0) return;
-        } else if (scaffoldMode == 1) {
-            if (!client.options.jumpKey.isPressed() || !client.world.getBlockState(targetPos).isAir()) return;
-        } else if (scaffoldMode == 2) {
-            targetPos = playerPos.down().offset(client.player.getHorizontalFacing());
-            if (!client.world.getBlockState(targetPos).isAir()) return;
-        }
-        int slot = -1;
-        for (int i = 0; i < 9; i++) if (client.player.getInventory().getStack(i).getItem() instanceof BlockItem) { slot = i; break; }
-        if (slot == -1) return;
-        BlockPos neighbor = null; Direction face = null;
-        for (Direction dir : Direction.values()) {
-            if (dir == Direction.UP) continue;
-            BlockPos n = targetPos.offset(dir);
-            if (!client.world.getBlockState(n).isAir()) { neighbor = n; face = dir.getOpposite(); break; }
-        }
-        if (neighbor != null) {
-            Vec3d hitVec = new Vec3d(neighbor.getX() + 0.5 + face.getOffsetX() * 0.5, neighbor.getY() + 0.5 + face.getOffsetY() * 0.5, neighbor.getZ() + 0.5 + face.getOffsetZ() * 0.5);
-            Vec3d eyePos = client.player.getEyePos();
-            double dx = hitVec.x - eyePos.x; double dy = hitVec.y - eyePos.y; double dz = hitVec.z - eyePos.z;
-            double dist = Math.sqrt(dx * dx + dz * dz);
-            float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0F);
-            float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, dist)));
-            float oldYaw = client.player.getYaw(); float oldPitch = client.player.getPitch(); int oldSlot = client.player.getInventory().selectedSlot;
-            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(targetYaw, targetPitch, client.player.isOnGround()));
-            client.player.setYaw(targetYaw); client.player.setPitch(targetPitch); client.player.getInventory().selectedSlot = slot;
-            client.interactionManager.interactBlock(client.player, Hand.MAIN_HAND, new BlockHitResult(hitVec, face, neighbor, false));
-            client.player.setYaw(oldYaw); client.player.setPitch(oldPitch); client.player.getInventory().selectedSlot = oldSlot;
-            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(oldYaw, oldPitch, client.player.isOnGround()));
-            lastScaffoldPlace = currentTime;
         }
     }
     }
