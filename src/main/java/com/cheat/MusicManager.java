@@ -28,6 +28,7 @@ public class MusicManager {
         public final String title;
         public final String artist;
         public final String url;
+
         public Track(String title, String artist, String url) {
             this.title = title;
             this.artist = artist;
@@ -38,19 +39,14 @@ public class MusicManager {
     private static final List<Track> results = new ArrayList<>();
     private static volatile boolean loading = false;
     private static volatile boolean playing = false;
-    private volatile static boolean paused = false;
+    private static volatile boolean paused = false;
     private static volatile String currentName = "Ничего не играет";
     private static volatile float volume = 0.7f;
 
     private static volatile int sourceId = -1;
     private static volatile Thread playThread = null;
     private static volatile boolean stopRequested = false;
-
     private static URLClassLoader jlayerLoader = null;
-
-    // Токен ВК (замени на свой)
-    private static final String VK_TOKEN = "ВСТАВЬ_СЮДА_ТОКЕН";
-    private static final String VK_API_VERSION = "5.199";
 
     public static List<Track> getResults() { return results; }
     public static boolean isLoading() { return loading; }
@@ -69,50 +65,43 @@ public class MusicManager {
 
     public static void searchMusic(String query) {
         if (loading) return;
+        if (query == null || query.trim().isEmpty()) return;
+
         loading = true;
         results.clear();
-
-        if (query == null || query.trim().isEmpty()) {
-            loading = false;
-            return;
-        }
 
         new Thread(() -> {
             try {
                 String enc = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
-                String api = "https://api.vk.com/method/audio.search?access_token=" + VK_TOKEN
-                        + "&v=" + VK_API_VERSION + "&q=" + enc + "&count=10";
+                String api = "https://itunes.apple.com/search?term=" + enc + "&limit=10&media=music";
                 HttpURLConnection conn = (HttpURLConnection) new URL(api).openConnection();
-                conn.setConnectTimeout(7000);
-                conn.setReadTimeout(7000);
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(8000);
                 conn.setRequestProperty("User-Agent", "Mozilla/5.0");
 
                 try (InputStream in = conn.getInputStream()) {
                     String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                     JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-                    if (root.has("error")) {
-                        CheatClient.sendNotification("Ошибка ВК: " + root.getAsJsonObject("error").get("error_msg").getAsString());
-                        return;
-                    }
-                    JsonArray arr = root.getAsJsonArray("response");
+                    JsonArray arr = root.getAsJsonArray("results");
+
                     if (arr != null) {
                         for (JsonElement el : arr) {
                             if (!el.isJsonObject()) continue;
                             JsonObject obj = el.getAsJsonObject();
-                            if (!obj.has("url")) continue;
-                            String url = obj.get("url").getAsString();
-                            String title = obj.has("title") ? obj.get("title").getAsString() : "Unknown";
-                            String artist = obj.has("artist") ? obj.get("artist").getAsString() : "";
+                            if (!obj.has("previewUrl")) continue;
+                            String url = obj.get("previewUrl").getAsString();
+                            String title = obj.has("trackName") ? obj.get("trackName").getAsString() : "Unknown";
+                            String artist = obj.has("artistName") ? obj.get("artistName").getAsString() : "";
                             results.add(new Track(title, artist, url));
                         }
                     }
                 }
             } catch (Throwable t) {
-                CheatClient.sendNotification("Ошибка поиска ВК");
+                CheatClient.sendNotification("Ошибка поиска iTunes");
             } finally {
                 loading = false;
             }
-        }, "D1dat-VKSearch").start();
+        }, "D1dat-ITunesSearch").start();
     }
 
     public static void playTrack(int index) {
@@ -123,7 +112,7 @@ public class MusicManager {
         paused = false;
         currentName = track.title + " - " + track.artist;
 
-        playThread = new Thread(() -> runStream(track.url), "D1dat-VKPlay");
+        playThread = new Thread(() -> runStream(track.url), "D1dat-ITunesPlay");
         playThread.setDaemon(true);
         playThread.start();
     }
@@ -176,18 +165,14 @@ public class MusicManager {
         int buf = AL10.alGenBuffers();
 
         ByteBuffer bb = ByteBuffer.allocateDirect(len * 2).order(ByteOrder.nativeOrder());
-        for (int i = 0; i < len; i++) {
-            bb.putShort(samples[offs + i]);
-        }
+        for (int i = 0; i < len; i++) bb.putShort(samples[offs + i]);
         bb.flip();
 
         AL10.alBufferData(buf, AL10.AL_FORMAT_MONO16, bb, sampleRate);
         AL10.alSourceQueueBuffers(src, buf);
 
         int state = AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE);
-        if (!paused && state != AL10.AL_PLAYING) {
-            AL10.alSourcePlay(src);
-        }
+        if (!paused && state != AL10.AL_PLAYING) AL10.alSourcePlay(src);
         playing = true;
 
         int processed = AL10.alGetSourcei(src, AL10.AL_BUFFERS_PROCESSED);
@@ -196,7 +181,6 @@ public class MusicManager {
             AL10.alDeleteBuffers(old);
             processed--;
         }
-
         try { Thread.sleep(8); } catch (InterruptedException ignored) {}
     }
 
@@ -241,8 +225,8 @@ public class MusicManager {
 
             URL u = new URL(urlStr);
             HttpURLConnection conn = (HttpURLConnection) u.openConnection();
-            conn.setConnectTimeout(7000);
-            conn.setReadTimeout(15000);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(20000);
             conn.setRequestProperty("User-Agent", "Mozilla/5.0");
 
             try (InputStream in = conn.getInputStream()) {
@@ -258,4 +242,4 @@ public class MusicManager {
             playing = false;
         }
     }
-}
+            }
