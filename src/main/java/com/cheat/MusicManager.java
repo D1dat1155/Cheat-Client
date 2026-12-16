@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.lwjgl.openal.AL10;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -25,32 +24,35 @@ import java.util.List;
 
 public class MusicManager {
 
-    public static class Station {
-        public final String name;
+    public static class Track {
+        public final String title;
+        public final String artist;
         public final String url;
-        public final boolean builtin;
-        public Station(String name, String url, boolean builtin) {
-            this.name = name;
+        public Track(String title, String artist, String url) {
+            this.title = title;
+            this.artist = artist;
             this.url = url;
-            this.builtin = builtin;
         }
     }
 
-    private static final List<Station> results = new ArrayList<>();
+    private static final List<Track> results = new ArrayList<>();
     private static volatile boolean loading = false;
     private static volatile boolean playing = false;
-    private static volatile boolean paused = false;
-    private static volatile String currentName = "None";
+    private volatile static boolean paused = false;
+    private static volatile String currentName = "Ничего не играет";
     private static volatile float volume = 0.7f;
 
     private static volatile int sourceId = -1;
     private static volatile Thread playThread = null;
     private static volatile boolean stopRequested = false;
-    private static volatile int builtinTrack = -1;
 
     private static URLClassLoader jlayerLoader = null;
 
-    public static List<Station> getResults() { return results; }
+    // Токен ВК (замени на свой)
+    private static final String VK_TOKEN = "ВСТАВЬ_СЮДА_ТОКЕН";
+    private static final String VK_API_VERSION = "5.199";
+
+    public static List<Track> getResults() { return results; }
     public static boolean isLoading() { return loading; }
     public static boolean isPlaying() { return playing && !paused; }
     public static boolean isPaused() { return paused; }
@@ -70,77 +72,60 @@ public class MusicManager {
         loading = true;
         results.clear();
 
-        // Встроенные треки всегда сверху
-        results.add(new Station("D1dat Synthwave (Built-in)", "builtin:0", true));
-        results.add(new Station("D1dat Phonk (Built-in)", "builtin:1", true));
-        results.add(new Station("D1dat Lo-Fi (Built-in)", "builtin:2", true));
-
         if (query == null || query.trim().isEmpty()) {
-            loading = false;
-            return;
-        }
-
-        String q = query.trim();
-        if (q.startsWith("http://") || q.startsWith("https://")) {
-            results.add(0, new Station(q, q, false));
             loading = false;
             return;
         }
 
         new Thread(() -> {
             try {
-                String enc = URLEncoder.encode(q, StandardCharsets.UTF_8);
-                String api = "https://de1.api.radio-browser.info/json/stations/search?limit=12&hidebroken=true&name=" + enc;
+                String enc = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8);
+                String api = "https://api.vk.com/method/audio.search?access_token=" + VK_TOKEN
+                        + "&v=" + VK_API_VERSION + "&q=" + enc + "&count=10";
                 HttpURLConnection conn = (HttpURLConnection) new URL(api).openConnection();
-                conn.setConnectTimeout(4500);
-                conn.setReadTimeout(4500);
-                conn.setRequestProperty("User-Agent", "D1datClient/1.0");
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(7000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0");
 
                 try (InputStream in = conn.getInputStream()) {
                     String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                    JsonElement root = JsonParser.parseString(json);
-                    if (root.isJsonArray()) {
-                        JsonArray arr = root.getAsJsonArray();
+                    JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+                    if (root.has("error")) {
+                        CheatClient.sendNotification("Ошибка ВК: " + root.getAsJsonObject("error").get("error_msg").getAsString());
+                        return;
+                    }
+                    JsonArray arr = root.getAsJsonArray("response");
+                    if (arr != null) {
                         for (JsonElement el : arr) {
                             if (!el.isJsonObject()) continue;
                             JsonObject obj = el.getAsJsonObject();
-                            String name = obj.has("name") ? obj.get("name").getAsString() : "Station";
-                            String url = obj.has("url_resolved") ? obj.get("url_resolved").getAsString() : "";
-                            if (url.isEmpty() && obj.has("url")) url = obj.get("url").getAsString();
-                            if (!url.isEmpty()) {
-                                results.add(new Station(name, url, false));
-                            }
+                            if (!obj.has("url")) continue;
+                            String url = obj.get("url").getAsString();
+                            String title = obj.has("title") ? obj.get("title").getAsString() : "Unknown";
+                            String artist = obj.has("artist") ? obj.get("artist").getAsString() : "";
+                            results.add(new Track(title, artist, url));
                         }
                     }
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                CheatClient.sendNotification("Ошибка поиска ВК");
             } finally {
                 loading = false;
             }
-        }, "D1dat-MusicSearch").start();
+        }, "D1dat-VKSearch").start();
     }
 
-    public static void playStation(int index) {
+    public static void playTrack(int index) {
         if (index < 0 || index >= results.size()) return;
-        Station st = results.get(index);
+        Track track = results.get(index);
         stop();
         stopRequested = false;
         paused = false;
-        currentName = st.name;
+        currentName = track.title + " - " + track.artist;
 
-        if (st.builtin) {
-            int trackId = 0;
-            try { trackId = Integer.parseInt(st.url.substring("builtin:".length())); } catch (Throwable ignored) {}
-            builtinTrack = trackId;
-            playThread = new Thread(MusicManager::runBuiltinSynth, "D1dat-MusicSynth");
-            playThread.setDaemon(true);
-            playThread.start();
-        } else {
-            builtinTrack = -1;
-            playThread = new Thread(() -> runStream(st.url), "D1dat-MusicStream");
-            playThread.setDaemon(true);
-            playThread.start();
-        }
+        playThread = new Thread(() -> runStream(track.url), "D1dat-VKPlay");
+        playThread.setDaemon(true);
+        playThread.start();
     }
 
     public static void togglePause() {
@@ -205,7 +190,6 @@ public class MusicManager {
         }
         playing = true;
 
-        // Очистка проигранных буферов и лёгкий контроль очереди
         int processed = AL10.alGetSourcei(src, AL10.AL_BUFFERS_PROCESSED);
         while (processed > 0) {
             int old = AL10.alSourceUnqueueBuffers(src);
@@ -224,8 +208,8 @@ public class MusicManager {
         if (!jar.exists()) {
             URL url = new URL("https://repo1.maven.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1.jar");
             HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(6000);
-            conn.setReadTimeout(6000);
+            conn.setConnectTimeout(7000);
+            conn.setReadTimeout(7000);
             try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(jar)) {
                 byte[] buf = new byte[8192];
                 int r;
@@ -257,10 +241,9 @@ public class MusicManager {
 
             URL u = new URL(urlStr);
             HttpURLConnection conn = (HttpURLConnection) u.openConnection();
-            conn.setConnectTimeout(6000);
+            conn.setConnectTimeout(7000);
             conn.setReadTimeout(15000);
-            conn.setRequestProperty("User-Agent", "D1datClient/1.0");
-            conn.setRequestProperty("Icy-MetaData", "0");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
 
             try (InputStream in = conn.getInputStream()) {
                 Class<?> playerClass = loader.loadClass("javazoom.jl.player.Player");
@@ -270,51 +253,9 @@ public class MusicManager {
                 play.invoke(playerObj);
             }
         } catch (Throwable t) {
-            if (!stopRequested) {
-                CheatClient.sendNotification("Поток не поддерживается, вкл. встроенный трек");
-                playStation(0);
-            }
+            CheatClient.sendNotification("Не удалось воспроизвести трек");
         } finally {
             playing = false;
         }
     }
-
-    private static void runBuiltinSynth() {
-        int track = builtinTrack;
-        int sampleRate = 44100;
-        double t = 0;
-        short[] chunk = new short[4096];
-
-        try {
-            while (!stopRequested && !Thread.currentThread().isInterrupted()) {
-                for (int i = 0; i < chunk.length; i++) {
-                    double time = t / sampleRate;
-                    double sample = 0;
-
-                    if (track == 0) { // Synthwave
-                        double bass = Math.sin(2 * Math.PI * (55.0 * Math.pow(2, ((int)(time * 2) % 4) / 12.0)) * time);
-                        double lead = Math.sin(2 * Math.PI * 220.0 * time) * 0.3 + Math.sin(2 * Math.PI * 329.63 * time) * 0.15;
-                        double pulse = (time % 0.5 < 0.08) ? Math.sin(2 * Math.PI * 60 * time) * 0.5 : 0;
-                        sample = bass * 0.4 + lead * 0.25 + pulse;
-                    } else if (track == 1) { // Phonk / Cowbell style
-                        double bass = Math.sin(2 * Math.PI * 45.0 * time) * 0.5;
-                        double cow = Math.sin(2 * Math.PI * 540.0 * time) * Math.exp(-((time % 0.35) * 10));
-                        double hihat = (time % 0.25 < 0.02) ? (Math.random() * 2 - 1) * 0.15 : 0;
-                        sample = bass + cow * 0.35 + hihat;
-                    } else { // Lo-Fi Chill
-                        double chord = (Math.sin(2 * Math.PI * 130.81 * time)
-                                + Math.sin(2 * Math.PI * 164.81 * time)
-                                + Math.sin(2 * Math.PI * 196.00 * time)) / 3.0;
-                        sample = chord * 0.35;
-                    }
-
-                    sample *= volume;
-                    int val = (int) (Math.max(-1.0, Math.min(1.0, sample)) * 16000);
-                    chunk[i] = (short) val;
-                    t++;
-                }
-                writeOpenAl(chunk, 0, chunk.length, sampleRate);
-            }
-        } catch (Throwable ignored) {}
-    }
-                                    }
+}
