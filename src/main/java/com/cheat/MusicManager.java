@@ -68,6 +68,9 @@ public class MusicManager {
         new Thread(() -> {
             try {
                 searchDeezer(query.trim());
+                if (results.isEmpty()) {
+                    CheatClient.sendNotification("Музыка не найдена");
+                }
             } catch (Throwable t) {
                 CheatClient.sendNotification("Ошибка поиска музыки");
             } finally {
@@ -97,7 +100,7 @@ public class MusicManager {
                         if (!o.has("preview") || o.get("preview").isJsonNull()) continue;
 
                         String url = o.get("preview").getAsString();
-                        if (url.isEmpty() || !url.endsWith(".mp3")) continue;
+                        if (url.isEmpty()) continue;
 
                         String title = o.has("title") ? o.get("title").getAsString() : "Unknown";
                         String artist = "";
@@ -217,7 +220,6 @@ public class MusicManager {
         long ownDev = 0;
 
         try {
-            // Привязываем OpenAL-контекст к потоку
             try { oldCtx = ALC10.alcGetCurrentContext(); } catch (Throwable ignored) {}
             if (oldCtx == 0) {
                 ownDev = ALC10.alcOpenDevice((CharSequence) null);
@@ -240,7 +242,7 @@ public class MusicManager {
                     int offs = (Integer) args[1];
                     int len = (Integer) args[2];
                     writeOpenAl(samples, offs, len, 44100);
-                    return len; // ВАЖНО: int, а не null
+                    return len;
                 }
                 return null;
             });
@@ -286,4 +288,4 @@ public class MusicManager {
             playing = false;
         }
     }
-                }
+}
