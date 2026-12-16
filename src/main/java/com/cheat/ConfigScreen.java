@@ -180,7 +180,6 @@ public class ConfigScreen extends Screen {
             context.drawCenteredTextWithShadow(this.textRenderer, "ESC - очистить", this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         }
         
-        // СНЕЖИНКИ В МЕНЮ
         Snowfall.render(context, this.width, this.height);
     }
 
@@ -419,4 +418,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                      }
+                           }
