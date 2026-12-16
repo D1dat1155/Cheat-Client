@@ -4,12 +4,20 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import org.lwjgl.openal.AL10;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLClassLoader;
 import java.net.URLEncoder;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,7 +27,9 @@ public class MusicManager {
     public static class Track {
         public final String title, artist, url;
         public Track(String title, String artist, String url) {
-            this.title = title; this.artist = artist; this.url = url;
+            this.title = title;
+            this.artist = artist;
+            this.url = url;
         }
     }
 
@@ -30,13 +40,10 @@ public class MusicManager {
     private static volatile String currentName = "Ничего не играет";
     private static volatile float volume = 0.7f;
 
-    // --- MediaPlayer ---
-    private static volatile Object mediaPlayer = null;
-    private static volatile Method mpStart, mpPause, mpStop, mpRelease, mpPrepare, mpSetVolume;
-
-    // Поток с Looper для всех операций с MediaPlayer
-    private static Object handlerThread = null;
-    private static Object handler = null;
+    private static volatile int sourceId = -1;
+    private static volatile Thread playThread = null;
+    private static volatile boolean stopRequested = false;
+    private static URLClassLoader jlayerLoader = null;
 
     public static List<Track> getResults() { return results; }
     public static boolean isLoading() { return loading; }
@@ -47,9 +54,9 @@ public class MusicManager {
 
     public static void setVolume(float v) {
         volume = Math.max(0f, Math.min(1f, v));
-        Object mp = mediaPlayer;
-        if (mp != null && mpSetVolume != null) {
-            try { mpSetVolume.invoke(mp, volume, volume); } catch (Throwable ignored) {}
+        int src = sourceId;
+        if (src != -1) {
+            try { AL10.alSourcef(src, AL10.AL_GAIN, volume); } catch (Throwable ignored) {}
         }
     }
 
@@ -64,7 +71,7 @@ public class MusicManager {
                 searchDeezer(query.trim());
                 if (results.isEmpty()) searchITunes(query.trim());
             } catch (Throwable t) {
-                CheatClient.sendNotification("Ошибка поиска");
+                CheatClient.sendNotification("Ошибка поиска музыки");
             } finally {
                 loading = false;
             }
@@ -134,109 +141,136 @@ public class MusicManager {
         if (index < 0 || index >= results.size()) return;
         Track tr = results.get(index);
         stop();
+        stopRequested = false;
         paused = false;
         currentName = tr.title + " - " + tr.artist;
 
-        // Запускаем воспроизведение в потоке с Looper
-        runOnPlayerThread(() -> {
-            try {
-                playWithAndroidPlayer(tr.url);
-            } catch (Throwable t) {
-                // Показываем точную ошибку, чтобы понять причину
-                CheatClient.sendNotification("Ошибка плеера: " + t.getClass().getSimpleName() + ": " + t.getMessage());
-                playing = false;
-            }
-        });
-    }
-
-    // --- Поток с Looper для MediaPlayer ---
-    private static void ensurePlayerThread() {
-        if (handler != null) return;
-        try {
-            Class<?> handlerThreadClass = Class.forName("android.os.HandlerThread");
-            handlerThread = handlerThreadClass.getConstructor(String.class).newInstance("D1dat-MediaThread");
-            handlerThreadClass.getMethod("start").invoke(handlerThread);
-
-            Object looper = handlerThreadClass.getMethod("getLooper").invoke(handlerThread);
-            Class<?> handlerClass = Class.forName("android.os.Handler");
-            handler = handlerClass.getConstructor(Class.forName("android.os.Looper")).newInstance(looper);
-        } catch (Throwable t) {
-            CheatClient.sendNotification("Не удалось создать поток плеера: " + t);
-        }
-    }
-
-    private static void runOnPlayerThread(Runnable r) {
-        ensurePlayerThread();
-        if (handler == null) {
-            r.run(); // если не вышло, пробуем в текущем потоке
-            return;
-        }
-        try {
-            Method post = handler.getClass().getMethod("post", Runnable.class);
-            post.invoke(handler, r);
-        } catch (Throwable t) {
-            r.run();
-        }
-    }
-
-    private static void playWithAndroidPlayer(String url) throws Exception {
-        Class<?> mpClass = Class.forName("android.media.MediaPlayer");
-        Object mp = mpClass.getDeclaredConstructor().newInstance();
-
-        Method setDataSource = mpClass.getMethod("setDataSource", String.class);
-        setDataSource.invoke(mp, url);
-
-        try {
-            Method setAudioStreamType = mpClass.getMethod("setAudioStreamType", int.class);
-            setAudioStreamType.invoke(mp, 3); // STREAM_MUSIC
-        } catch (Throwable ignored) {}
-
-        mpSetVolume = mpClass.getMethod("setVolume", float.class, float.class);
-        mpSetVolume.invoke(mp, volume, volume);
-
-        mpPrepare = mpClass.getMethod("prepare");
-        mpStart = mpClass.getMethod("start");
-        mpPause = mpClass.getMethod("pause");
-        mpStop = mpClass.getMethod("stop");
-        mpRelease = mpClass.getMethod("release");
-
-        mpPrepare.invoke(mp);
-        mpStart.invoke(mp);
-
-        mediaPlayer = mp;
-        playing = true;
-
-        // Ждём окончания или остановки
-        while (playing && !paused) {
-            try {
-                Method isPlayingM = mpClass.getMethod("isPlaying");
-                boolean still = (Boolean) isPlayingM.invoke(mp);
-                if (!still) break;
-            } catch (Throwable ignored) {}
-            Thread.sleep(250);
-        }
+        playThread = new Thread(() -> runStream(tr.url), "D1dat-MusicPlay");
+        playThread.setDaemon(true);
+        playThread.start();
     }
 
     public static void togglePause() {
         if (!playing) return;
         paused = !paused;
-        Object mp = mediaPlayer;
-        if (mp != null) {
+        int src = sourceId;
+        if (src != -1) {
             try {
-                if (paused && mpPause != null) mpPause.invoke(mp);
-                else if (!paused && mpStart != null) mpStart.invoke(mp);
+                if (paused) AL10.alSourcePause(src);
+                else AL10.alSourcePlay(src);
             } catch (Throwable ignored) {}
         }
     }
 
     public static void stop() {
-        playing = false;
+        stopRequested = true;
         paused = false;
-        Object mp = mediaPlayer;
-        mediaPlayer = null;
-        if (mp != null) {
-            try { if (mpStop != null) mpStop.invoke(mp); } catch (Throwable ignored) {}
-            try { if (mpRelease != null) mpRelease.invoke(mp); } catch (Throwable ignored) {}
+        playing = false;
+        Thread t = playThread;
+        playThread = null;
+        if (t != null) {
+            try { t.interrupt(); } catch (Throwable ignored) {}
+        }
+        int src = sourceId;
+        sourceId = -1;
+        if (src != -1) {
+            try {
+                AL10.alSourceStop(src);
+                AL10.alSourcei(src, AL10.AL_BUFFER, 0);
+                AL10.alDeleteSources(src);
+            } catch (Throwable ignored) {}
         }
     }
+
+    private static int ensureSource() {
+        int src = sourceId;
+        if (src == -1) {
+            src = AL10.alGenSources();
+            sourceId = src;
+            AL10.alSourcef(src, AL10.AL_GAIN, volume);
+        }
+        return src;
+    }
+
+    private static void writeOpenAl(short[] samples, int offs, int len, int sampleRate) {
+        if (stopRequested || samples == null || len <= 0) return;
+        int src = ensureSource();
+        int buf = AL10.alGenBuffers();
+
+        ByteBuffer bb = ByteBuffer.allocateDirect(len * 2).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < len; i++) bb.putShort(samples[offs + i]);
+        bb.flip();
+
+        AL10.alBufferData(buf, AL10.AL_FORMAT_MONO16, bb, sampleRate);
+        AL10.alSourceQueueBuffers(src, buf);
+
+        int state = AL10.alGetSourcei(src, AL10.AL_SOURCE_STATE);
+        if (!paused && state != AL10.AL_PLAYING) AL10.alSourcePlay(src);
+        playing = true;
+
+        int processed = AL10.alGetSourcei(src, AL10.AL_BUFFERS_PROCESSED);
+        while (processed > 0) {
+            int old = AL10.alSourceUnqueueBuffers(src);
+            AL10.alDeleteBuffers(old);
+            processed--;
+        }
+        try { Thread.sleep(8); } catch (InterruptedException ignored) {}
+    }
+
+    private static URLClassLoader getJLayerLoader() throws Exception {
+        if (jlayerLoader != null) return jlayerLoader;
+        File dir = new File(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().toFile(), "d1dat");
+        if (!dir.exists()) dir.mkdirs();
+        File jar = new File(dir, "jlayer-1.0.1.jar");
+        if (!jar.exists()) {
+            URL url = new URL("https://repo1.maven.org/maven2/javazoom/jlayer/1.0.1/jlayer-1.0.1.jar");
+            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(7000); conn.setReadTimeout(7000);
+            try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(jar)) {
+                byte[] buf = new byte[8192];
+                int r;
+                while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+            }
+        }
+        jlayerLoader = new URLClassLoader(new URL[]{jar.toURI().toURL()}, MusicManager.class.getClassLoader());
+        return jlayerLoader;
+    }
+
+    private static void runStream(String urlStr) {
+        try {
+            URLClassLoader loader = getJLayerLoader();
+            Class<?> audioDeviceClass = loader.loadClass("javazoom.jl.player.AudioDevice");
+
+            Object proxy = Proxy.newProxyInstance(loader, new Class<?>[]{audioDeviceClass}, (p, method, args) -> {
+                String m = method.getName();
+                if ("open".equals(m) || "close".equals(m) || "flush".equals(m)) return null;
+                if ("isOpen".equals(m)) return !stopRequested;
+                if ("getPosition".equals(m)) return 0;
+                if ("write".equals(m)) {
+                    short[] samples = (short[]) args[0];
+                    int offs = (Integer) args[1];
+                    int len = (Integer) args[2];
+                    writeOpenAl(samples, offs, len, 44100);
                 }
+                return null;
+            });
+
+            URL u = new URL(urlStr);
+            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
+            conn.setConnectTimeout(8000); conn.setReadTimeout(20000);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+
+            try (InputStream in = conn.getInputStream()) {
+                Class<?> playerClass = loader.loadClass("javazoom.jl.player.Player");
+                Constructor<?> ctor = playerClass.getConstructor(InputStream.class, audioDeviceClass);
+                Object playerObj = ctor.newInstance(in, proxy);
+                Method play = playerClass.getMethod("play");
+                play.invoke(playerObj);
+            }
+        } catch (Throwable t) {
+            CheatClient.sendNotification("Не удалось воспроизвести трек");
+        } finally {
+            playing = false;
+        }
+    }
+                                    }
