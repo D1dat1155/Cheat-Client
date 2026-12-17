@@ -140,6 +140,7 @@ public class CheatClient implements ClientModInitializer {
     public static int armorX = 10, armorY = 300;
     public static int compassX = -1, compassY = 10;
 
+    // --- MUSIC HUD ---
     public static boolean musicHudEnabled = true;
     public static int musicHudX = 10, musicHudY = 340;
 
@@ -149,6 +150,11 @@ public class CheatClient implements ClientModInitializer {
     public static LivingEntity targetEntity = null;
     public static long lastHitTime = 0;
     public static int hitTicks = 0;
+
+    // --- TARGET HUD ANIM ---
+    private static float targetHudAnimHp = 0f;
+    private static float targetHudAnimAlpha = 0f;
+    private static String lastTargetName = "";
 
     private static long lastScaffoldPlace = 0, lastBlockScan = 0;
     private static KeyBinding guiKey;
@@ -259,6 +265,7 @@ public class CheatClient implements ClientModInitializer {
             if (noFriendDamageEnabled && teamCheckEnabled && TeamManager.isTeammate(entity)) return net.minecraft.util.ActionResult.FAIL;
             if (entity instanceof LivingEntity livingEntity) {
                 targetEntity = livingEntity; lastHitTime = System.currentTimeMillis(); hitTicks = 10;
+                lastTargetName = livingEntity.getName().getString();
                 if (hitSoundEnabled) playHitSound(player);
             }
             return net.minecraft.util.ActionResult.PASS;
@@ -527,26 +534,21 @@ public class CheatClient implements ClientModInitializer {
                 drawContext.drawTextWithShadow(client.textRenderer, t2, watermarkX + 6 + client.textRenderer.getWidth(t1) + 4, watermarkY + 3, 0xFFFFFF);
             }
 
-            if (targetHudEnabled && targetEntity != null && targetEntity.isAlive()) {
-                long timeSince = System.currentTimeMillis() - lastHitTime;
-                if (timeSince < 5000) {
-                    float alpha = 1.0f - (timeSince / 5000.0f);
-                    int bgAlpha = (int)(alpha * 120) << 24, borderAlpha = (int)(alpha * 255) << 24;
-                    int w = 120, h = 40;
-                    drawContext.fill(targetHudX + 2, targetHudY, targetHudX + w - 2, targetHudY + h, bgAlpha | 0x151515);
-                    drawContext.fill(targetHudX, targetHudY + 2, targetHudX + w, targetHudY + h - 2, bgAlpha | 0x151515);
-                    drawContext.fill(targetHudX + 2, targetHudY, targetHudX + w - 2, targetHudY + 1, borderAlpha | 0x9B30FF);
-                    drawContext.fill(targetHudX + 2, targetHudY + h - 1, targetHudX + w - 2, targetHudY + h, borderAlpha | 0x9B30FF);
-                    int faceColor = hitTicks > 0 ? 0xFFFF5555 : 0xFFAAAAAA;
-                    drawContext.fill(targetHudX + 5, targetHudY + 5, targetHudX + 35, targetHudY + 35, faceColor);
-                    drawContext.drawTextWithShadow(client.textRenderer, targetEntity.getName().getString(), targetHudX + 40, targetHudY + 6, 0xFFFFFF);
-                    float health = targetEntity.getHealth();
-                    int hpWidth = (int)(70 * Math.max(0, Math.min(1, health / targetEntity.getMaxHealth())));
-                    drawContext.fill(targetHudX + 40, targetHudY + 18, targetHudX + 110, targetHudY + 24, 0xFF333333);
-                    drawContext.fill(targetHudX + 40, targetHudY + 18, targetHudX + 40 + hpWidth, targetHudY + 24, 0xFF00FF00);
-                    drawContext.drawTextWithShadow(client.textRenderer, String.format("%.1f HP", health), targetHudX + 40, targetHudY + 27, 0xFFFFFF);
-                    drawContext.drawTextWithShadow(client.textRenderer, (int) client.player.distanceTo(targetEntity) + "m", targetHudX + 95, targetHudY + 27, 0xFFAAAAAA);
-                }
+            // ================= КРАСИВЫЙ TARGET HUD =================
+            boolean hasTarget = targetEntity != null && targetEntity.isAlive()
+                    && (System.currentTimeMillis() - lastHitTime < 5000);
+            if (hasTarget) {
+                lastTargetName = targetEntity.getName().getString();
+                float hpRatio = Math.max(0f, Math.min(1f, targetEntity.getHealth() / targetEntity.getMaxHealth()));
+                targetHudAnimHp += (hpRatio - targetHudAnimHp) * 0.18f;
+                targetHudAnimAlpha += (1f - targetHudAnimAlpha) * 0.18f;
+            } else {
+                targetHudAnimAlpha += (0f - targetHudAnimAlpha) * 0.15f;
+                targetHudAnimHp += (0f - targetHudAnimHp) * 0.15f;
+            }
+
+            if (targetHudEnabled && targetHudAnimAlpha > 0.02f) {
+                drawModernTargetHud(drawContext, client, targetHudAnimAlpha, targetHudAnimHp);
             }
 
             // --- MUSIC HUD WIDGET ---
@@ -556,6 +558,65 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
+    // ================= MODERN TARGET HUD =================
+    private void drawModernTargetHud(DrawContext context, MinecraftClient client, float alpha, float animHp) {
+        int x = targetHudX, y = targetHudY;
+        int w = 144, h = 46;
+
+        int a = Math.max(0, Math.min(255, (int)(alpha * 255)));
+        int bgCol = (a << 24) | 0x121018;
+        int borderCol = (a << 24) | 0x9B30FF;
+        int avatarBg = (a << 24) | 0x2A1B3D;
+        int barBg = (a << 24) | 0x231F30;
+
+        // Тень
+        drawRoundedRect(context, x + 1, y + 1, w, h, 9, ((int)(a * 0.35f) << 24));
+        // Внешняя рамка + фон
+        drawRoundedRect(context, x, y, w, h, 8, borderCol);
+        drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, 7, bgCol);
+
+        // Аватарка (квадрат с буквой)
+        drawRoundedRect(context, x + 6, y + 6, 34, 34, 6, avatarBg);
+        drawRoundedRect(context, x + 6, y + 6, 34, 34, 6, 0x00000000);
+        context.drawBorder(x + 6, y + 6, 34, 34, borderCol);
+        String initial = lastTargetName.isEmpty() ? "?" : lastTargetName.substring(0, 1).toUpperCase();
+        context.drawCenteredTextWithShadow(client.textRenderer, initial, x + 23, y + 18, (a << 24) | 0xC45CFF);
+
+        // Имя
+        String name = lastTargetName;
+        if (name.length() > 12) name = name.substring(0, 11) + "…";
+        context.drawTextWithShadow(client.textRenderer, name, x + 46, y + 6, (a << 24) | 0xFFFFFF);
+
+        // Дистанция справа сверху
+        String distStr = "0m";
+        if (targetEntity != null && client.player != null) {
+            distStr = String.format("%.1fm", client.player.distanceTo(targetEntity));
+        }
+        int dw = client.textRenderer.getWidth(distStr);
+        context.drawTextWithShadow(client.textRenderer, distStr, x + w - dw - 8, y + 6, (a << 24) | 0xAAAAAA);
+
+        // Полоса HP
+        int barX = x + 46, barY = y + 20, barW = 90, barH = 8;
+        drawRoundedRect(context, barX, barY, barW, barH, 4, barBg);
+
+        int fillW = Math.max(0, Math.min(barW, (int)(barW * animHp)));
+        if (fillW > 0) {
+            int hpColor;
+            if (animHp > 0.6f) hpColor = 0xFF4CFF6A;
+            else if (animHp > 0.3f) hpColor = 0xFFFFC83D;
+            else hpColor = 0xFFFF4C4C;
+
+            drawRoundedRect(context, barX, barY, fillW, barH, 4, (a << 24) | (hpColor & 0x00FFFFFF));
+            // Блик сверху полоски
+            context.fill(barX + 2, barY + 1, barX + Math.max(2, fillW - 2), barY + 2, (a << 24) | 0x55FFFFFF);
+        }
+
+        // Текст HP снизу
+        String hpText = "HP: " + String.format("%.1f", animHp * 20f);
+        context.drawTextWithShadow(client.textRenderer, hpText, x + 46, y + 32, (a << 24) | 0xB9B4D0);
+    }
+
+    // ================= MUSIC HUD =================
     private static boolean inRect(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx <= x + w && my >= y && my <= y + h;
     }
@@ -577,7 +638,6 @@ public class CheatClient implements ClientModInitializer {
         drawRoundedRect(context, x, y, w, h, 8, 0xFF9B30FF);
         drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, 7, 0xE8121118);
 
-        // Обложка-заглушка
         drawRoundedRect(context, x + 6, y + 7, 42, 42, 6, 0xFF2A1B3D);
         context.drawBorder(x + 6, y + 7, 42, 42, 0xFF9B30FF);
         context.drawCenteredTextWithShadow(client.textRenderer, "♫", x + 27, y + 22, 0xFFC45CFF);
@@ -591,12 +651,10 @@ public class CheatClient implements ClientModInitializer {
         context.drawTextWithShadow(client.textRenderer, title, x + 54, y + 7, 0xFFE6E4F0);
         context.drawTextWithShadow(client.textRenderer, artist, x + 54, y + 18, 0xFF8A869C);
 
-        // Прогресс-бар
         context.fill(x + 54, y + 30, x + 180, y + 33, 0xFF2E2B3D);
         int pw = (int)(126 * MusicManager.getProgress());
         context.fill(x + 54, y + 30, x + 54 + pw, y + 33, 0xFF9B30FF);
 
-        // Кнопки: prev, play/pause, next, stop
         drawRoundedRect(context, x + 54, y + 38, 20, 14, 3, 0xFF2A2738);
         context.drawCenteredTextWithShadow(client.textRenderer, "|<", x + 64, y + 41, 0xFFFFFF);
         drawRoundedRect(context, x + 76, y + 38, 20, 14, 3, 0xFF2A2738);
@@ -623,7 +681,7 @@ public class CheatClient implements ClientModInitializer {
             int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
             boxes.add(new HudBox("watermark", "Ватермарка", watermarkX, watermarkY, Math.max(w, 80), 16));
         }
-        if (targetHudEnabled) boxes.add(new HudBox("targetHud", "Target HUD", targetHudX, targetHudY, 122, 42));
+        if (targetHudEnabled) boxes.add(new HudBox("targetHud", "Target HUD", targetHudX, targetHudY, 144, 46));
         if (arrayListEnabled) boxes.add(new HudBox("arrayList", "Список модулей", arrayListX, arrayListY - 12, 90, 110));
         if (keybindsHudEnabled) boxes.add(new HudBox("keybinds", "Клавиши", keybindsX, keybindsY - 12, 90, 48));
         if (positionHudEnabled) boxes.add(new HudBox("position", "Координаты", positionX, positionY - 2, 72, 24));
@@ -642,7 +700,6 @@ public class CheatClient implements ClientModInitializer {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null || client.world == null) return false;
 
-        // Кнопки музыкального HUD
         if (musicHudEnabled && MusicManager.hasTrack()) {
             int bx = musicHudX, by = musicHudY;
             if (inRect(mx, my, bx + 54, by + 38, 20, 14)) { MusicManager.prevTrack(); return true; }
@@ -710,7 +767,7 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    // --- SILENT KILLAURA (Nursultan-style) ---
+    // --- SILENT KILLAURA ---
     private void updateKillAura(MinecraftClient client) {
         if (client.player == null || client.world == null || client.getNetworkHandler() == null) return;
 
@@ -752,6 +809,13 @@ public class CheatClient implements ClientModInitializer {
         client.interactionManager.attackEntity(client.player, killAuraTarget);
         client.player.swingHand(Hand.MAIN_HAND);
         if (hitSoundEnabled) playHitSound(client.player);
+
+        // Обновляем Target HUD и при атаке KillAura
+        targetEntity = killAuraTarget;
+        lastHitTime = now;
+        hitTicks = 10;
+        lastTargetName = killAuraTarget.getName().getString();
+
         lastAttackTime = now;
     }
 
@@ -1011,4 +1075,4 @@ public class CheatClient implements ClientModInitializer {
         if (screenX < -1000 || screenX > client.getWindow().getScaledWidth() + 1000 || screenY < -1000 || screenY > client.getWindow().getScaledHeight() + 1000) return null;
         return new float[]{screenX, screenY};
     }
-    }
+                }
