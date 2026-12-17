@@ -57,6 +57,9 @@ public class ConfigManager {
         data.killAuraEnabled = CheatClient.killAuraEnabled;
         data.killAuraRange = CheatClient.killAuraRange;
         data.killAuraCps = CheatClient.killAuraCps;
+        data.noFriendDamageEnabled = CheatClient.noFriendDamageEnabled;
+        data.teamCheckEnabled = CheatClient.teamCheckEnabled;
+
         data.scaffoldEnabled = CheatClient.scaffoldEnabled;
         data.scaffoldMode = CheatClient.scaffoldMode;
         data.autoTotemEnabled = CheatClient.autoTotemEnabled;
@@ -81,6 +84,10 @@ public class ConfigManager {
         data.positionX = CheatClient.positionX; data.positionY = CheatClient.positionY;
         data.armorX = CheatClient.armorX; data.armorY = CheatClient.armorY;
         data.compassX = CheatClient.compassX; data.compassY = CheatClient.compassY;
+
+        data.musicHudEnabled = CheatClient.musicHudEnabled;
+        data.musicHudX = CheatClient.musicHudX;
+        data.musicHudY = CheatClient.musicHudY;
 
         data.bindKillAura = CheatClient.bindKillAura;
         data.bindScaffold = CheatClient.bindScaffold;
@@ -118,22 +125,17 @@ public class ConfigManager {
             CheatClient.worldParticleType = data.worldParticleType;
 
             CheatClient.worldSnowEnabled = data.worldSnowEnabled;
-            CheatClient.snowRange = data.snowRange;
-            CheatClient.snowCount = data.snowCount;
-            CheatClient.snowSize = data.snowSize;
-
-            if (CheatClient.snowRange <= 0f) CheatClient.snowRange = 25.0f;
-            if (CheatClient.snowCount <= 0) CheatClient.snowCount = 150;
-            if (CheatClient.snowSize <= 0f) CheatClient.snowSize = 2.0f;
-
+            CheatClient.snowRange = data.snowRange > 0 ? data.snowRange : 25f;
+            CheatClient.snowCount = data.snowCount > 0 ? data.snowCount : 150;
+            CheatClient.snowSize = data.snowSize > 0 ? data.snowSize : 2f;
             CheatClient.hitSoundEnabled = data.hitSoundEnabled;
             CheatClient.hitSoundType = data.hitSoundType;
 
             CheatClient.chestEspEnabled = data.chestEspEnabled;
-            CheatClient.chestEspRange = data.chestEspRange;
+            CheatClient.chestEspRange = data.chestEspRange > 0 ? data.chestEspRange : 32f;
 
             CheatClient.xrayEnabled = data.xrayEnabled;
-            CheatClient.xrayRange = data.xrayRange;
+            CheatClient.xrayRange = data.xrayRange > 0 ? data.xrayRange : 80f;
             CheatClient.showDiamond = data.showDiamond;
             CheatClient.showGold = data.showGold;
             CheatClient.showIron = data.showIron;
@@ -144,12 +146,15 @@ public class ConfigManager {
             CheatClient.showDebris = data.showDebris;
 
             CheatClient.killAuraEnabled = data.killAuraEnabled;
-            CheatClient.killAuraRange = data.killAuraRange;
-            CheatClient.killAuraCps = data.killAuraCps;
+            CheatClient.killAuraRange = (data.killAuraRange >= 2.0f && data.killAuraRange <= 3.5f) ? data.killAuraRange : 2.8f;
+            CheatClient.killAuraCps = Math.max(2, Math.min(data.killAuraCps > 0 ? data.killAuraCps : 5, 8));
+            CheatClient.noFriendDamageEnabled = data.noFriendDamageEnabled;
+            CheatClient.teamCheckEnabled = data.teamCheckEnabled;
+
             CheatClient.scaffoldEnabled = data.scaffoldEnabled;
             CheatClient.scaffoldMode = data.scaffoldMode;
             CheatClient.autoTotemEnabled = data.autoTotemEnabled;
-            CheatClient.autoTotemHealth = data.autoTotemHealth;
+            CheatClient.autoTotemHealth = data.autoTotemHealth > 0 ? data.autoTotemHealth : 10f;
             CheatClient.espEnabled = data.espEnabled;
             CheatClient.espMode = data.espMode;
             CheatClient.targetEspEnabled = data.targetEspEnabled;
@@ -169,8 +174,11 @@ public class ConfigManager {
             CheatClient.keybindsX = data.keybindsX; CheatClient.keybindsY = data.keybindsY;
             CheatClient.positionX = data.positionX; CheatClient.positionY = data.positionY;
             CheatClient.armorX = data.armorX; CheatClient.armorY = data.armorY;
-            CheatClient.compassX = data.compassX; CheatClient.compassY = (data.compassY > 0 ? data.compassY : 10);
-            if (CheatClient.compassX < -1) CheatClient.compassX = -1;
+            CheatClient.compassX = data.compassX; CheatClient.compassY = data.compassY > 0 ? data.compassY : 10;
+
+            CheatClient.musicHudEnabled = data.musicHudEnabled;
+            CheatClient.musicHudX = data.musicHudX;
+            CheatClient.musicHudY = data.musicHudY;
 
             CheatClient.bindKillAura = data.bindKillAura;
             CheatClient.bindScaffold = data.bindScaffold;
@@ -182,41 +190,26 @@ public class ConfigManager {
     }
 
     static class ConfigData {
-        boolean watermarkEnabled; boolean arrayListEnabled; boolean keybindsHudEnabled;
-        boolean positionHudEnabled; boolean compassEnabled; boolean armorHudEnabled;
-        boolean noFireEnabled;
-
-        boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ;
-        int viewModelDragX, viewModelDragY;
-
+        boolean watermarkEnabled, arrayListEnabled, keybindsHudEnabled, positionHudEnabled;
+        boolean compassEnabled, armorHudEnabled, noFireEnabled;
+        boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ; int viewModelDragX, viewModelDragY;
         boolean worldParticlesEnabled; int worldParticleType;
-
         boolean worldSnowEnabled; float snowRange; int snowCount; float snowSize;
         boolean hitSoundEnabled; int hitSoundType;
-
         boolean chestEspEnabled; float chestEspRange;
-
         boolean xrayEnabled; float xrayRange;
         boolean showDiamond, showGold, showIron, showCoal, showRedstone, showLapis, showEmerald, showDebris;
-
         boolean killAuraEnabled; float killAuraRange; int killAuraCps;
+        boolean noFriendDamageEnabled, teamCheckEnabled;
         boolean scaffoldEnabled; int scaffoldMode;
         boolean autoTotemEnabled; float autoTotemHealth;
         boolean espEnabled; int espMode;
         boolean targetEspEnabled; int targetEspMode;
-        boolean playerOutlineEnabled;
-        boolean weatherEnabled; boolean fogEnabled;
-        boolean gigaHatEnabled; boolean blockOverlayEnabled;
-        boolean jumpCircleEnabled; boolean autosprintEnabled; boolean targetHudEnabled;
-
-        int watermarkX, watermarkY;
-        int targetHudX, targetHudY;
-        int arrayListX, arrayListY;
-        int keybindsX, keybindsY;
-        int positionX, positionY;
-        int armorX, armorY;
-        int compassX = -1, compassY = 10;
-
+        boolean playerOutlineEnabled, weatherEnabled, fogEnabled, gigaHatEnabled;
+        boolean blockOverlayEnabled, jumpCircleEnabled, autosprintEnabled, targetHudEnabled;
+        int watermarkX, watermarkY, targetHudX, targetHudY, arrayListX, arrayListY;
+        int keybindsX, keybindsY, positionX, positionY, armorX, armorY, compassX, compassY;
+        boolean musicHudEnabled = true; int musicHudX = 10; int musicHudY = 340;
         int bindKillAura, bindScaffold, bindAutoTotem;
     }
 }
