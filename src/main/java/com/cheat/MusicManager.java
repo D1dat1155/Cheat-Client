@@ -72,7 +72,8 @@ public class MusicManager {
     public static float getProgress() {
         if (!hasTrack() || (!playing && !paused)) return 0f;
         long elapsed = System.currentTimeMillis() - trackStart;
-        return Math.min(1f, elapsed / 120000f);
+        // Приблизительная оценка, так как длительность неизвестна
+        return Math.min(1f, elapsed / 180000f); 
     }
 
     public static void setVolume(float v) {
@@ -91,17 +92,11 @@ public class MusicManager {
         new Thread(() -> {
             try {
                 List<Track> found = new ArrayList<>();
-                addPreset(found, "dabbackwood кошмары hoodtrey volhey Alex Ricellow", "кошмар");
+                // Приоритетный поиск через SoundCloud для полных треков
+                addPreset(found, "dabbackwood кошмары", "кошмар");
                 addPreset(found, "dabbackwood Причины", "причин");
                 addPreset(found, "dabbackwood ghostbless", "ghost");
-                addPreset(found, "dabbackwood кошмары", "кошмар");
                 addPreset(found, "dabbackwood", null);
-
-                if (found.isEmpty()) {
-                    addDeezerPreset(found, "dabbackwood кошмары", "кошмар");
-                    addDeezerPreset(found, "dabbackwood Причины", "причин");
-                    addDeezerPreset(found, "dabbackwood ghostbless", "ghost");
-                }
 
                 Set<String> seen = new HashSet<>();
                 for (Track t : found) {
@@ -148,10 +143,6 @@ public class MusicManager {
                 }
                 addPreset(found, q, null);
 
-                if (found.isEmpty()) {
-                    addDeezerPreset(found, dab ? ("dabbackwood " + q) : q, null);
-                }
-
                 Set<String> seen = new HashSet<>();
                 for (Track t : found) {
                     String key = (t.title + "|" + t.artist).toLowerCase();
@@ -180,17 +171,7 @@ public class MusicManager {
         } catch (Throwable ignored) {}
     }
 
-    private static void addDeezerPreset(List<Track> out, String q, String mustContain) {
-        try {
-            for (Track t : searchDeezer(q, 6)) {
-                if (mustContain == null || (t.title + " " + t.artist).toLowerCase().contains(mustContain)) {
-                    out.add(t);
-                }
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    // --- SOUNDCLOUD ---
+    // --- SOUNDCLOUD (основной источник полных треков) ---
     private static String getScClientId() {
         if (scClientId != null) return scClientId;
         for (String id : SC_CLIENT_IDS) {
@@ -272,6 +253,7 @@ public class MusicManager {
                                 JsonObject fmt = tObj.getAsJsonObject("format");
                                 String protocol = fmt.has("protocol") ? fmt.get("protocol").getAsString() : "";
                                 String mime = fmt.has("mime_type") ? fmt.get("mime_type").getAsString() : "";
+                                // Ищем progressive MP3 поток
                                 if ("progressive".equals(protocol) && mime.contains("mpeg")) {
                                     String resolve = tObj.get("url").getAsString() + "?client_id=" + cid;
                                     if (!trackAuth.isEmpty()) {
@@ -300,44 +282,6 @@ public class MusicManager {
             if (root.has("url")) return root.get("url").getAsString();
         }
         throw new Exception("No stream url");
-    }
-
-    // --- DEEZER ---
-    private static List<Track> searchDeezer(String query, int limit) {
-        List<Track> list = new ArrayList<>();
-        try {
-            String enc = URLEncoder.encode(query, StandardCharsets.UTF_8);
-            String api = "https://api.deezer.com/search?q=" + enc + "&limit=" + (limit + 5);
-            HttpURLConnection conn = (HttpURLConnection) new URL(api).openConnection();
-            conn.setConnectTimeout(7000); conn.setReadTimeout(7000);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
-
-            try (InputStream in = conn.getInputStream()) {
-                String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                JsonObject root = JsonParser.parseString(json).getAsJsonObject();
-                JsonArray arr = root.getAsJsonArray("data");
-                if (arr == null) return list;
-
-                for (JsonElement el : arr) {
-                    if (list.size() >= limit) break;
-                    if (!el.isJsonObject()) continue;
-                    JsonObject obj = el.getAsJsonObject();
-                    if (obj.has("duration") && obj.get("duration").getAsInt() < 20) continue;
-                    if (!obj.has("preview") || obj.get("preview").isJsonNull()) continue;
-                    String url = obj.get("preview").getAsString();
-                    if (url == null || url.isEmpty()) continue;
-
-                    String title = obj.has("title") ? obj.get("title").getAsString() : "Unknown";
-                    String artist = "";
-                    if (obj.has("artist") && obj.get("artist").isJsonObject()) {
-                        JsonObject art = obj.getAsJsonObject("artist");
-                        if (art.has("name")) artist = art.get("name").getAsString();
-                    }
-                    list.add(new Track(title, artist, url, false));
-                }
-            }
-        } catch (Throwable ignored) {}
-        return list;
     }
 
     public static void playTrack(int index) {
@@ -538,4 +482,4 @@ public class MusicManager {
             playing = false;
         }
     }
-            }
+                                                }
