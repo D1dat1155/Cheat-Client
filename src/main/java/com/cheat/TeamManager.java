@@ -4,6 +4,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.PlayerListEntry;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.scoreboard.ScoreHolder;
 import net.minecraft.scoreboard.Scoreboard;
 import net.minecraft.scoreboard.ScoreboardDisplaySlot;
 import net.minecraft.scoreboard.ScoreboardObjective;
@@ -124,8 +125,8 @@ public class TeamManager {
         try {
             ScoreboardObjective obj = sb.getObjectiveForSlot(ScoreboardDisplaySlot.SIDEBAR);
             if (obj == null) return "";
-            for (String holder : sb.getKnownScoreHolders()) {
-                String line = stripColor(holder);
+            for (ScoreHolder holder : sb.getKnownScoreHolders()) {
+                String line = stripColor(holder.getNameForScoreboard());
                 String low = line.toLowerCase();
                 if (low.contains("команда") || low.contains("клан") || low.contains("тим") || low.contains("team")) {
                     int idx = line.indexOf(':');
@@ -151,4 +152,4 @@ public class TeamManager {
         }
         return false;
     }
-}
+        }
