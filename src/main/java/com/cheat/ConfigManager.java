@@ -22,6 +22,10 @@ public class ConfigManager {
         data.compassEnabled = CheatClient.compassEnabled;
         data.armorHudEnabled = CheatClient.armorHudEnabled;
         data.noFireEnabled = CheatClient.noFireEnabled;
+        data.chamsEnabled = CheatClient.chamsEnabled;
+        data.chamsColorMode = CheatClient.chamsColorMode;
+        data.freeCamEnabled = CheatClient.freeCamEnabled;
+        data.freelookEnabled = CheatClient.freelookEnabled;
 
         data.viewModelEnabled = CheatClient.viewModelEnabled;
         data.viewModelX = CheatClient.viewModelX;
@@ -84,7 +88,6 @@ public class ConfigManager {
         data.positionX = CheatClient.positionX; data.positionY = CheatClient.positionY;
         data.armorX = CheatClient.armorX; data.armorY = CheatClient.armorY;
         data.compassX = CheatClient.compassX; data.compassY = CheatClient.compassY;
-
         data.musicHudEnabled = CheatClient.musicHudEnabled;
         data.musicHudX = CheatClient.musicHudX;
         data.musicHudY = CheatClient.musicHudY;
@@ -113,6 +116,10 @@ public class ConfigManager {
             CheatClient.compassEnabled = data.compassEnabled;
             CheatClient.armorHudEnabled = data.armorHudEnabled;
             CheatClient.noFireEnabled = data.noFireEnabled;
+            CheatClient.chamsEnabled = data.chamsEnabled;
+            CheatClient.chamsColorMode = data.chamsColorMode;
+            CheatClient.freeCamEnabled = data.freeCamEnabled;
+            CheatClient.freelookEnabled = data.freelookEnabled;
 
             CheatClient.viewModelEnabled = data.viewModelEnabled;
             CheatClient.viewModelX = data.viewModelX;
@@ -175,7 +182,6 @@ public class ConfigManager {
             CheatClient.positionX = data.positionX; CheatClient.positionY = data.positionY;
             CheatClient.armorX = data.armorX; CheatClient.armorY = data.armorY;
             CheatClient.compassX = data.compassX; CheatClient.compassY = data.compassY > 0 ? data.compassY : 10;
-
             CheatClient.musicHudEnabled = data.musicHudEnabled;
             CheatClient.musicHudX = data.musicHudX;
             CheatClient.musicHudY = data.musicHudY;
@@ -192,6 +198,7 @@ public class ConfigManager {
     static class ConfigData {
         boolean watermarkEnabled, arrayListEnabled, keybindsHudEnabled, positionHudEnabled;
         boolean compassEnabled, armorHudEnabled, noFireEnabled;
+        boolean chamsEnabled; int chamsColorMode; boolean freeCamEnabled, freelookEnabled;
         boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ; int viewModelDragX, viewModelDragY;
         boolean worldParticlesEnabled; int worldParticleType;
         boolean worldSnowEnabled; float snowRange; int snowCount; float snowSize;
@@ -212,4 +219,4 @@ public class ConfigManager {
         boolean musicHudEnabled = true; int musicHudX = 10; int musicHudY = 340;
         int bindKillAura, bindScaffold, bindAutoTotem;
     }
-}
+                }
