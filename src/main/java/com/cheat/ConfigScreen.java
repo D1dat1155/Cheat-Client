@@ -74,12 +74,14 @@ public class ConfigScreen extends Screen {
 
         list.add(new ModuleItem("Scaffold", "Scaffold", "Скаффолд", "Movement", CheatClient.scaffoldEnabled, true));
         list.add(new ModuleItem("AutoSprint", "AutoSprint", "Авто-Бег", "Movement", CheatClient.autosprintEnabled, false));
+        list.add(new ModuleItem("FreeCam", "FreeCam", "Своб. камера", "Movement", CheatClient.freeCamEnabled, false));
 
         list.add(new ModuleItem("ESP", "ESP", "ESP", "Visuals", CheatClient.espEnabled, true));
         list.add(new ModuleItem("TargetESP", "TargetESP", "ESP цели", "Visuals", CheatClient.targetEspEnabled, true));
         list.add(new ModuleItem("PlayerOutline", "Outline", "Обводка", "Visuals", CheatClient.playerOutlineEnabled, false));
         list.add(new ModuleItem("ChestESP", "ChestESP", "ESP сундук.", "Visuals", CheatClient.chestEspEnabled, true));
         list.add(new ModuleItem("X-Ray", "X-Ray", "X-Ray", "Visuals", CheatClient.xrayEnabled, true));
+        list.add(new ModuleItem("Chams", "Chams", "Чамы", "Visuals", CheatClient.chamsEnabled, true));
         list.add(new ModuleItem("GigaHat", "GigaHat", "Гига-Шляпа", "Visuals", CheatClient.gigaHatEnabled, false));
         list.add(new ModuleItem("JumpCircle", "JumpCircle", "Круг прыжка", "Visuals", CheatClient.jumpCircleEnabled, false));
         list.add(new ModuleItem("BlockOverlay", "BlockOverlay", "Обводка бл.", "Visuals", CheatClient.blockOverlayEnabled, false));
@@ -98,6 +100,7 @@ public class ConfigScreen extends Screen {
         list.add(new ModuleItem("ArmorHUD", "ArmorHUD", "Броня", "Player", CheatClient.armorHudEnabled, false));
         list.add(new ModuleItem("TargetHUD", "TargetHUD", "Цель HUD", "Player", CheatClient.targetHudEnabled, false));
         list.add(new ModuleItem("MusicHUD", "MusicHUD", "Плеер HUD", "Player", CheatClient.musicHudEnabled, false));
+        list.add(new ModuleItem("Freelook", "Freelook", "Своб. обзор", "Player", CheatClient.freelookEnabled, false));
 
         list.add(new ModuleItem("HitSound", "HitSound", "Звук удара", "Miscellaneous", CheatClient.hitSoundEnabled, true));
         list.add(new ModuleItem("SaveConfig", "SaveConfig", "Сохранить", "Miscellaneous", false, false));
@@ -150,7 +153,7 @@ public class ConfigScreen extends Screen {
         List<ModuleItem> modules = getModules();
         int listAreaH = colH - 24;
         int rowH = 14;
-        if (listAreaH / 14 < 14) rowH = Math.max(9, listAreaH / 14);
+        if (listAreaH / 16 < 14) rowH = Math.max(8, listAreaH / 16);
 
         for (int c = 0; c < 5; c++) {
             int x = startX + c * (colW + gap);
@@ -188,10 +191,7 @@ public class ConfigScreen extends Screen {
             }
         }
 
-        // Затемнение при открытом окне музыки (чтобы не было наложения)
-        if (musicOpen) {
-            context.fill(0, 0, this.width, this.height, 0x90000000);
-        }
+        if (musicOpen) context.fill(0, 0, this.width, this.height, 0x90000000);
 
         int searchW = 150, searchH = 16;
         int searchX = (this.width - searchW) / 2 - 28;
@@ -230,7 +230,6 @@ public class ConfigScreen extends Screen {
         int x = (this.width - w) / 2;
         int y = (this.height - h) / 2;
 
-        // Полностью непрозрачный фон + скруглённая рамка
         drawRoundedPanel(context, x, y, w, h, 10, 0xFF121118, ACCENT);
         context.drawTextWithShadow(this.textRenderer, "♫ Music Player", x + 12, y + 8, TEXT_MAIN);
 
@@ -349,6 +348,13 @@ public class ConfigScreen extends Screen {
             String[] ruModes = {"Духи", "Спираль", "Маркер"};
             int m = Math.max(0, Math.min(CheatClient.targetEspMode, 2));
             drawModeButton(context, L("Visual: ", "Визуал: "), isRussian ? ruModes[m] : enModes[m], x + 12, rowY, mouseX, mouseY);
+        } else if ("Chams".equals(openSettings)) {
+            String mode = switch (CheatClient.chamsColorMode) {
+                case 0 -> L("HP", "HP");
+                case 1 -> L("Rainbow", "Радуга");
+                default -> L("Purple", "Фиолет");
+            };
+            drawModeButton(context, L("Color: ", "Цвет: "), mode, x + 12, rowY, mouseX, mouseY);
         } else if ("ChestESP".equals(openSettings)) {
             drawSetting(context, L("Range", "Дистанция"), (int) CheatClient.chestEspRange + "", x + 12, rowY, mouseX, mouseY);
         } else if ("X-Ray".equals(openSettings)) {
@@ -504,6 +510,8 @@ public class ConfigScreen extends Screen {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.espMode = (CheatClient.espMode + 1) % 2; ConfigManager.save(); return true; }
             } else if ("TargetESP".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; ConfigManager.save(); return true; }
+            } else if ("Chams".equals(openSettings)) {
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.chamsColorMode = (CheatClient.chamsColorMode + 1) % 3; ConfigManager.save(); return true; }
             } else if ("ChestESP".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.chestEspRange = Math.max(8.0f, CheatClient.chestEspRange - 4.0f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.chestEspRange = Math.min(64.0f, CheatClient.chestEspRange + 4.0f); ConfigManager.save(); return true; }
@@ -549,7 +557,7 @@ public class ConfigScreen extends Screen {
 
         int listAreaH = colH - 24;
         int rowH = 14;
-        if (listAreaH / 14 < 14) rowH = Math.max(9, listAreaH / 14);
+        if (listAreaH / 16 < 14) rowH = Math.max(8, listAreaH / 16);
 
         List<ModuleItem> modules = getModules();
 
@@ -624,11 +632,13 @@ public class ConfigScreen extends Screen {
             case "TeamCheck" -> CheatClient.teamCheckEnabled = !CheatClient.teamCheckEnabled;
             case "Scaffold" -> CheatClient.scaffoldEnabled = !CheatClient.scaffoldEnabled;
             case "AutoSprint" -> CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled;
+            case "FreeCam" -> CheatClient.freeCamEnabled = !CheatClient.freeCamEnabled;
             case "ESP" -> CheatClient.espEnabled = !CheatClient.espEnabled;
             case "TargetESP" -> CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled;
             case "PlayerOutline" -> CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled;
             case "ChestESP" -> CheatClient.chestEspEnabled = !CheatClient.chestEspEnabled;
             case "X-Ray" -> CheatClient.xrayEnabled = !CheatClient.xrayEnabled;
+            case "Chams" -> CheatClient.chamsEnabled = !CheatClient.chamsEnabled;
             case "GigaHat" -> CheatClient.gigaHatEnabled = !CheatClient.gigaHatEnabled;
             case "JumpCircle" -> CheatClient.jumpCircleEnabled = !CheatClient.jumpCircleEnabled;
             case "BlockOverlay" -> CheatClient.blockOverlayEnabled = !CheatClient.blockOverlayEnabled;
@@ -646,6 +656,7 @@ public class ConfigScreen extends Screen {
             case "ArmorHUD" -> CheatClient.armorHudEnabled = !CheatClient.armorHudEnabled;
             case "TargetHUD" -> CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled;
             case "MusicHUD" -> CheatClient.musicHudEnabled = !CheatClient.musicHudEnabled;
+            case "Freelook" -> CheatClient.freelookEnabled = !CheatClient.freelookEnabled;
             case "HitSound" -> CheatClient.hitSoundEnabled = !CheatClient.hitSoundEnabled;
         }
         ConfigManager.save();
@@ -724,4 +735,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-}
+                 }
