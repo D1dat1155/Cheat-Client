@@ -81,7 +81,6 @@ public class ConfigScreen extends Screen {
         list.add(new ModuleItem("PlayerOutline", "Outline", "Обводка", "Visuals", CheatClient.playerOutlineEnabled, false));
         list.add(new ModuleItem("ChestESP", "ChestESP", "ESP сундук.", "Visuals", CheatClient.chestEspEnabled, true));
         list.add(new ModuleItem("X-Ray", "X-Ray", "X-Ray", "Visuals", CheatClient.xrayEnabled, true));
-        list.add(new ModuleItem("Chams", "Chams", "Чамы", "Visuals", CheatClient.chamsEnabled, true));
         list.add(new ModuleItem("GigaHat", "GigaHat", "Гига-Шляпа", "Visuals", CheatClient.gigaHatEnabled, false));
         list.add(new ModuleItem("JumpCircle", "JumpCircle", "Круг прыжка", "Visuals", CheatClient.jumpCircleEnabled, false));
         list.add(new ModuleItem("BlockOverlay", "BlockOverlay", "Обводка бл.", "Visuals", CheatClient.blockOverlayEnabled, false));
@@ -348,13 +347,6 @@ public class ConfigScreen extends Screen {
             String[] ruModes = {"Духи", "Спираль", "Маркер"};
             int m = Math.max(0, Math.min(CheatClient.targetEspMode, 2));
             drawModeButton(context, L("Visual: ", "Визуал: "), isRussian ? ruModes[m] : enModes[m], x + 12, rowY, mouseX, mouseY);
-        } else if ("Chams".equals(openSettings)) {
-            String mode = switch (CheatClient.chamsColorMode) {
-                case 0 -> L("HP", "HP");
-                case 1 -> L("Rainbow", "Радуга");
-                default -> L("Purple", "Фиолет");
-            };
-            drawModeButton(context, L("Color: ", "Цвет: "), mode, x + 12, rowY, mouseX, mouseY);
         } else if ("ChestESP".equals(openSettings)) {
             drawSetting(context, L("Range", "Дистанция"), (int) CheatClient.chestEspRange + "", x + 12, rowY, mouseX, mouseY);
         } else if ("X-Ray".equals(openSettings)) {
@@ -510,8 +502,6 @@ public class ConfigScreen extends Screen {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.espMode = (CheatClient.espMode + 1) % 2; ConfigManager.save(); return true; }
             } else if ("TargetESP".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.targetEspMode = (CheatClient.targetEspMode + 1) % 3; ConfigManager.save(); return true; }
-            } else if ("Chams".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.chamsColorMode = (CheatClient.chamsColorMode + 1) % 3; ConfigManager.save(); return true; }
             } else if ("ChestESP".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.chestEspRange = Math.max(8.0f, CheatClient.chestEspRange - 4.0f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.chestEspRange = Math.min(64.0f, CheatClient.chestEspRange + 4.0f); ConfigManager.save(); return true; }
@@ -638,7 +628,6 @@ public class ConfigScreen extends Screen {
             case "PlayerOutline" -> CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled;
             case "ChestESP" -> CheatClient.chestEspEnabled = !CheatClient.chestEspEnabled;
             case "X-Ray" -> CheatClient.xrayEnabled = !CheatClient.xrayEnabled;
-            case "Chams" -> CheatClient.chamsEnabled = !CheatClient.chamsEnabled;
             case "GigaHat" -> CheatClient.gigaHatEnabled = !CheatClient.gigaHatEnabled;
             case "JumpCircle" -> CheatClient.jumpCircleEnabled = !CheatClient.jumpCircleEnabled;
             case "BlockOverlay" -> CheatClient.blockOverlayEnabled = !CheatClient.blockOverlayEnabled;
@@ -735,4 +724,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-                 }
+             }
