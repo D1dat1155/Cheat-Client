@@ -53,8 +53,6 @@ public class CheatClient implements ClientModInitializer {
     public static boolean armorHudEnabled = true;
     public static boolean noFireEnabled = true;
     public static boolean swordAnimEnabled = true;
-    public static boolean chamsEnabled = false;
-    public static int chamsColorMode = 0;
     public static boolean freeCamEnabled = false;
     public static Vec3d freeCamPos = Vec3d.ZERO;
     public static float freeCamYaw = 0f, freeCamPitch = 0f;
@@ -367,7 +365,6 @@ public class CheatClient implements ClientModInitializer {
             if (chestEspEnabled) active.add("ChestESP");
             if (xrayEnabled) active.add("X-Ray");
             if (worldSnowEnabled) active.add("Snow");
-            if (chamsEnabled) active.add("Chams");
             if (freeCamEnabled) active.add("FreeCam");
             if (freelookEnabled) active.add("Freelook");
 
@@ -482,47 +479,6 @@ public class CheatClient implements ClientModInitializer {
                                 drawContext.drawTextWithShadow(client.textRenderer, String.format("%.0fm", client.player.distanceTo(entity)), (int)minX, (int)minY - 10, color);
                             }
                         } else if (espMode == 1) drawSkeletonESP(drawContext, living, tickDelta, client);
-                    }
-                }
-            }
-
-            if (chamsEnabled) {
-                for (Entity entity : client.world.getEntities()) {
-                    if (entity instanceof LivingEntity living && entity != client.player && entity.isAlive()) {
-                        if (client.player.distanceTo(entity) > 64) continue;
-                        Vec3d dir = entity.getPos().subtract(client.player.getEyePos()).normalize();
-                        Vec3d look = client.player.getRotationVec(1.0f);
-                        if (dir.dotProduct(look) < 0.1) continue;
-
-                        Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
-                        Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
-                        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-                        boolean valid = true;
-                        Vec3d[] corners = {
-                            new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
-                            new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
-                            new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
-                            new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
-                        };
-                        for (Vec3d corner : corners) { float[] p = project2D(corner, client); if (p == null) { valid = false; break; } minX = Math.min(minX, p[0]); minY = Math.min(minY, p[1]); maxX = Math.max(maxX, p[0]); maxY = Math.max(maxY, p[1]); }
-                        if (valid && maxX - minX > 4 && maxY - minY > 4) {
-                            int colorTop, colorBottom;
-                            if (chamsColorMode == 1) {
-                                float hue = (System.currentTimeMillis() % 3000) / 3000f;
-                                int rgb = MathHelper.hsvToRgb(hue, 1f, 1f);
-                                colorTop = (0xAA << 24) | (rgb & 0xFFFFFF);
-                                colorBottom = (0x55 << 24) | (rgb & 0xFFFFFF);
-                            } else if (chamsColorMode == 0) {
-                                float hp = living.getHealth() / living.getMaxHealth();
-                                int rgb = MathHelper.hsvToRgb(hp * 0.33f, 1f, 1f);
-                                colorTop = (0xAA << 24) | (rgb & 0xFFFFFF);
-                                colorBottom = (0x44 << 24) | (rgb & 0xFFFFFF);
-                            } else {
-                                colorTop = 0xAA9B30FF;
-                                colorBottom = 0x449B30FF;
-                            }
-                            drawContext.fillGradient((int)minX, (int)minY, (int)maxX, (int)maxY, colorTop, colorBottom);
-                        }
                     }
                 }
             }
