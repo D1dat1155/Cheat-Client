@@ -22,8 +22,6 @@ public class ConfigManager {
         data.compassEnabled = CheatClient.compassEnabled;
         data.armorHudEnabled = CheatClient.armorHudEnabled;
         data.noFireEnabled = CheatClient.noFireEnabled;
-        data.chamsEnabled = CheatClient.chamsEnabled;
-        data.chamsColorMode = CheatClient.chamsColorMode;
         data.freeCamEnabled = CheatClient.freeCamEnabled;
         data.freelookEnabled = CheatClient.freelookEnabled;
 
@@ -116,8 +114,6 @@ public class ConfigManager {
             CheatClient.compassEnabled = data.compassEnabled;
             CheatClient.armorHudEnabled = data.armorHudEnabled;
             CheatClient.noFireEnabled = data.noFireEnabled;
-            CheatClient.chamsEnabled = data.chamsEnabled;
-            CheatClient.chamsColorMode = data.chamsColorMode;
             CheatClient.freeCamEnabled = data.freeCamEnabled;
             CheatClient.freelookEnabled = data.freelookEnabled;
 
@@ -198,7 +194,7 @@ public class ConfigManager {
     static class ConfigData {
         boolean watermarkEnabled, arrayListEnabled, keybindsHudEnabled, positionHudEnabled;
         boolean compassEnabled, armorHudEnabled, noFireEnabled;
-        boolean chamsEnabled; int chamsColorMode; boolean freeCamEnabled, freelookEnabled;
+        boolean freeCamEnabled, freelookEnabled;
         boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ; int viewModelDragX, viewModelDragY;
         boolean worldParticlesEnabled; int worldParticleType;
         boolean worldSnowEnabled; float snowRange; int snowCount; float snowSize;
