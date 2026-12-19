@@ -59,6 +59,11 @@ public class CheatClient implements ClientModInitializer {
     public static boolean freelookEnabled = false;
     public static float freelookYaw = 0f, freelookPitch = 0f;
 
+    public static boolean swingAnimEnabled = false;
+    public static int swingAnimMode = 0;
+    public static float swingAnimIntensity = 1.0f;
+    public static float swingHandRotX = 0f, swingHandRotY = 0f, swingHandRotZ = 0f;
+
     public static boolean viewModelEnabled = false;
     public static float viewModelX = 0.0f, viewModelY = 0.0f, viewModelZ = 0.0f;
     public static int viewModelDragX = 100, viewModelDragY = 100;
@@ -129,7 +134,10 @@ public class CheatClient implements ClientModInitializer {
     public static int bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
     public static int bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
     public static int bindAutoTotem = GLFW.GLFW_KEY_UNKNOWN;
+    public static int bindFreeCam = GLFW.GLFW_KEY_UNKNOWN;
+    public static int bindFreelook = GLFW.GLFW_KEY_UNKNOWN;
     private static boolean prevKeyKillAura = false, prevKeyScaffold = false, prevKeyTotem = false;
+    private static boolean prevKeyFreeCam = false, prevKeyFreelook = false;
 
     public static String notificationText = "";
     public static long notificationEndTime = 0;
@@ -367,6 +375,7 @@ public class CheatClient implements ClientModInitializer {
             if (worldSnowEnabled) active.add("Snow");
             if (freeCamEnabled) active.add("FreeCam");
             if (freelookEnabled) active.add("Freelook");
+            if (swingAnimEnabled) active.add("SwingAnim");
 
             if (arrayListEnabled) {
                 int ay = arrayListY;
@@ -386,6 +395,8 @@ public class CheatClient implements ClientModInitializer {
                 if (bindKillAura != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("KillAura: " + InputUtil.fromKeyCode(bindKillAura, 0).getLocalizedText().getString());
                 if (bindScaffold != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("Scaffold: " + InputUtil.fromKeyCode(bindScaffold, 0).getLocalizedText().getString());
                 if (bindAutoTotem != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("AutoTotem: " + InputUtil.fromKeyCode(bindAutoTotem, 0).getLocalizedText().getString());
+                if (bindFreeCam != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("FreeCam: " + InputUtil.fromKeyCode(bindFreeCam, 0).getLocalizedText().getString());
+                if (bindFreelook != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("Freelook: " + InputUtil.fromKeyCode(bindFreelook, 0).getLocalizedText().getString());
                 if (!bindsList.isEmpty()) {
                     int ky = keybindsY;
                     drawContext.fill(keybindsX, ky - 12, keybindsX + 80, ky - 2, 0xFF9B30FF);
@@ -832,6 +843,8 @@ public class CheatClient implements ClientModInitializer {
         if (bindKillAura > 0) { boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindKillAura); if (isPressed && !prevKeyKillAura) { killAuraEnabled = !killAuraEnabled; sendNotification("KillAura: " + (killAuraEnabled ? "ВКЛ" : "ВЫКЛ")); ConfigManager.save(); } prevKeyKillAura = isPressed; }
         if (bindScaffold > 0) { boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindScaffold); if (isPressed && !prevKeyScaffold) { scaffoldEnabled = !scaffoldEnabled; sendNotification("Scaffold: " + (scaffoldEnabled ? "ВКЛ" : "ВЫКЛ")); ConfigManager.save(); } prevKeyScaffold = isPressed; }
         if (bindAutoTotem > 0) { boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindAutoTotem); if (isPressed && !prevKeyTotem) { autoTotemEnabled = !autoTotemEnabled; sendNotification("AutoTotem: " + (autoTotemEnabled ? "ВКЛ" : "ВЫКЛ")); ConfigManager.save(); } prevKeyTotem = isPressed; }
+        if (bindFreeCam > 0) { boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindFreeCam); if (isPressed && !prevKeyFreeCam) { freeCamEnabled = !freeCamEnabled; sendNotification("FreeCam: " + (freeCamEnabled ? "ВКЛ" : "ВЫКЛ")); ConfigManager.save(); } prevKeyFreeCam = isPressed; }
+        if (bindFreelook > 0) { boolean isPressed = InputUtil.isKeyPressed(client.getWindow().getHandle(), bindFreelook); if (isPressed && !prevKeyFreelook) { freelookEnabled = !freelookEnabled; sendNotification("Freelook: " + (freelookEnabled ? "ВКЛ" : "ВЫКЛ")); ConfigManager.save(); } prevKeyFreelook = isPressed; }
     }
 
     private void updateAutoTotem(MinecraftClient client) {
@@ -956,4 +969,4 @@ public class CheatClient implements ClientModInitializer {
         if (screenX < -1000 || screenX > client.getWindow().getScaledWidth() + 1000 || screenY < -1000 || screenY > client.getWindow().getScaledHeight() + 1000) return null;
         return new float[]{screenX, screenY};
     }
-    }
+}
