@@ -9,6 +9,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 public class ConfigScreen extends Screen {
 
@@ -42,6 +43,53 @@ public class ConfigScreen extends Screen {
     private static final int ACCENT = 0xFF9B30FF;
     private static final int ACCENT_SOFT = 0xFFC45CFF;
 
+    private static final String[] CAT_IDS = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
+    private static final String[] CAT_EN = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
+    private static final String[] CAT_RU = {"Бой", "Движение", "Визуал", "Игрок", "Разное"};
+
+    private static final List<ModuleItem> MODULES = new ArrayList<>();
+
+    static {
+        MODULES.add(new ModuleItem("KillAura", "KillAura", "КиллАура", "Combat", () -> CheatClient.killAuraEnabled, true));
+        MODULES.add(new ModuleItem("AutoTotem", "AutoTotem", "Авто-Тотем", "Combat", () -> CheatClient.autoTotemEnabled, true));
+        MODULES.add(new ModuleItem("NoFriendDamage", "NoTeamDmg", "Без тиммейтов", "Combat", () -> CheatClient.noFriendDamageEnabled, false));
+        MODULES.add(new ModuleItem("TeamCheck", "TeamCheck", "Авто-Тим", "Combat", () -> CheatClient.teamCheckEnabled, false));
+
+        MODULES.add(new ModuleItem("Scaffold", "Scaffold", "Скаффолд", "Movement", () -> CheatClient.scaffoldEnabled, true));
+        MODULES.add(new ModuleItem("AutoSprint", "AutoSprint", "Авто-Бег", "Movement", () -> CheatClient.autosprintEnabled, false));
+        MODULES.add(new ModuleItem("FreeCam", "FreeCam", "Своб. камера", "Movement", () -> CheatClient.freeCamEnabled, true));
+
+        MODULES.add(new ModuleItem("ESP", "ESP", "ESP", "Visuals", () -> CheatClient.espEnabled, true));
+        MODULES.add(new ModuleItem("TargetESP", "TargetESP", "ESP цели", "Visuals", () -> CheatClient.targetEspEnabled, true));
+        MODULES.add(new ModuleItem("PlayerOutline", "Outline", "Обводка", "Visuals", () -> CheatClient.playerOutlineEnabled, false));
+        MODULES.add(new ModuleItem("ChestESP", "ChestESP", "ESP сундук.", "Visuals", () -> CheatClient.chestEspEnabled, true));
+        MODULES.add(new ModuleItem("X-Ray", "X-Ray", "X-Ray", "Visuals", () -> CheatClient.xrayEnabled, true));
+        MODULES.add(new ModuleItem("GigaHat", "GigaHat", "Гига-Шляпа", "Visuals", () -> CheatClient.gigaHatEnabled, false));
+        MODULES.add(new ModuleItem("JumpCircle", "JumpCircle", "Круг прыжка", "Visuals", () -> CheatClient.jumpCircleEnabled, false));
+        MODULES.add(new ModuleItem("BlockOverlay", "BlockOverlay", "Обводка бл.", "Visuals", () -> CheatClient.blockOverlayEnabled, false));
+        MODULES.add(new ModuleItem("Weather", "Weather", "Погода", "Visuals", () -> CheatClient.weatherEnabled, false));
+        MODULES.add(new ModuleItem("Fog", "Fog", "Туман", "Visuals", () -> CheatClient.fogEnabled, false));
+        MODULES.add(new ModuleItem("NoFire", "NoFire", "Убрать огонь", "Visuals", () -> CheatClient.noFireEnabled, false));
+        MODULES.add(new ModuleItem("WorldParticles", "Particles", "Частицы", "Visuals", () -> CheatClient.worldParticlesEnabled, true));
+        MODULES.add(new ModuleItem("WorldSnow", "WorldSnow", "Снег", "Visuals", () -> CheatClient.worldSnowEnabled, true));
+        MODULES.add(new ModuleItem("ViewModel", "ViewModel", "Руки (VM)", "Visuals", () -> CheatClient.viewModelEnabled, false));
+        MODULES.add(new ModuleItem("SwingAnim", "SwingAnim", "Анимация рук", "Visuals", () -> CheatClient.swingAnimEnabled, true));
+
+        MODULES.add(new ModuleItem("Watermark", "Watermark", "Ватермарка", "Player", () -> CheatClient.watermarkEnabled, false));
+        MODULES.add(new ModuleItem("ArrayList", "ArrayList", "Список", "Player", () -> CheatClient.arrayListEnabled, false));
+        MODULES.add(new ModuleItem("KeybindsHUD", "Keybinds", "Клавиши", "Player", () -> CheatClient.keybindsHudEnabled, false));
+        MODULES.add(new ModuleItem("PositionHUD", "Position", "Координ.", "Player", () -> CheatClient.positionHudEnabled, false));
+        MODULES.add(new ModuleItem("Compass", "Compass", "Компас", "Player", () -> CheatClient.compassEnabled, false));
+        MODULES.add(new ModuleItem("ArmorHUD", "ArmorHUD", "Броня", "Player", () -> CheatClient.armorHudEnabled, false));
+        MODULES.add(new ModuleItem("TargetHUD", "TargetHUD", "Цель HUD", "Player", () -> CheatClient.targetHudEnabled, false));
+        MODULES.add(new ModuleItem("MusicHUD", "MusicHUD", "Плеер HUD", "Player", () -> CheatClient.musicHudEnabled, false));
+        MODULES.add(new ModuleItem("Freelook", "Freelook", "Своб. обзор", "Player", () -> CheatClient.freelookEnabled, true));
+
+        MODULES.add(new ModuleItem("HitSound", "HitSound", "Звук удара", "Miscellaneous", () -> CheatClient.hitSoundEnabled, true));
+        MODULES.add(new ModuleItem("SaveConfig", "SaveConfig", "Сохранить", "Miscellaneous", () -> false, false));
+        MODULES.add(new ModuleItem("ResetConfig", "ResetConfig", "Сброс", "Miscellaneous", () -> false, false));
+    }
+
     public ConfigScreen() { super(Text.literal("D1dat Client | ClickGUI")); }
 
     private boolean inRect(double mx, double my, int rx, int ry, int rw, int rh) {
@@ -57,58 +105,27 @@ public class ConfigScreen extends Screen {
 
     private static class ModuleItem {
         final String id, enName, ruName, category;
-        final boolean enabled, hasSettings;
-        ModuleItem(String id, String enName, String ruName, String category, boolean enabled, boolean hasSettings) {
-            this.id = id; this.enName = enName; this.ruName = ruName;
-            this.category = category; this.enabled = enabled; this.hasSettings = hasSettings;
+        final BooleanSupplier enabledSupplier;
+        final boolean hasSettings;
+        final String searchKey;
+
+        ModuleItem(String id, String enName, String ruName, String category, BooleanSupplier enabledSupplier, boolean hasSettings) {
+            this.id = id;
+            this.enName = enName;
+            this.ruName = ruName;
+            this.category = category;
+            this.enabledSupplier = enabledSupplier;
+            this.hasSettings = hasSettings;
+            this.searchKey = (id + " " + enName + " " + ruName).toLowerCase();
         }
+
+        boolean isEnabled() { return enabledSupplier.getAsBoolean(); }
         String displayName(boolean russian) { return russian ? ruName : enName; }
-    }
-
-    private List<ModuleItem> getModules() {
-        List<ModuleItem> list = new ArrayList<>();
-        list.add(new ModuleItem("KillAura", "KillAura", "КиллАура", "Combat", CheatClient.killAuraEnabled, true));
-        list.add(new ModuleItem("AutoTotem", "AutoTotem", "Авто-Тотем", "Combat", CheatClient.autoTotemEnabled, true));
-        list.add(new ModuleItem("NoFriendDamage", "NoTeamDmg", "Без тиммейтов", "Combat", CheatClient.noFriendDamageEnabled, false));
-        list.add(new ModuleItem("TeamCheck", "TeamCheck", "Авто-Тим", "Combat", CheatClient.teamCheckEnabled, false));
-
-        list.add(new ModuleItem("Scaffold", "Scaffold", "Скаффолд", "Movement", CheatClient.scaffoldEnabled, true));
-        list.add(new ModuleItem("AutoSprint", "AutoSprint", "Авто-Бег", "Movement", CheatClient.autosprintEnabled, false));
-        list.add(new ModuleItem("FreeCam", "FreeCam", "Своб. камера", "Movement", CheatClient.freeCamEnabled, false));
-
-        list.add(new ModuleItem("ESP", "ESP", "ESP", "Visuals", CheatClient.espEnabled, true));
-        list.add(new ModuleItem("TargetESP", "TargetESP", "ESP цели", "Visuals", CheatClient.targetEspEnabled, true));
-        list.add(new ModuleItem("PlayerOutline", "Outline", "Обводка", "Visuals", CheatClient.playerOutlineEnabled, false));
-        list.add(new ModuleItem("ChestESP", "ChestESP", "ESP сундук.", "Visuals", CheatClient.chestEspEnabled, true));
-        list.add(new ModuleItem("X-Ray", "X-Ray", "X-Ray", "Visuals", CheatClient.xrayEnabled, true));
-        list.add(new ModuleItem("GigaHat", "GigaHat", "Гига-Шляпа", "Visuals", CheatClient.gigaHatEnabled, false));
-        list.add(new ModuleItem("JumpCircle", "JumpCircle", "Круг прыжка", "Visuals", CheatClient.jumpCircleEnabled, false));
-        list.add(new ModuleItem("BlockOverlay", "BlockOverlay", "Обводка бл.", "Visuals", CheatClient.blockOverlayEnabled, false));
-        list.add(new ModuleItem("Weather", "Weather", "Погода", "Visuals", CheatClient.weatherEnabled, false));
-        list.add(new ModuleItem("Fog", "Fog", "Туман", "Visuals", CheatClient.fogEnabled, false));
-        list.add(new ModuleItem("NoFire", "NoFire", "Убрать огонь", "Visuals", CheatClient.noFireEnabled, false));
-        list.add(new ModuleItem("WorldParticles", "Particles", "Частицы", "Visuals", CheatClient.worldParticlesEnabled, true));
-        list.add(new ModuleItem("WorldSnow", "WorldSnow", "Снег", "Visuals", CheatClient.worldSnowEnabled, true));
-        list.add(new ModuleItem("ViewModel", "ViewModel", "Руки (VM)", "Visuals", CheatClient.viewModelEnabled, false));
-
-        list.add(new ModuleItem("Watermark", "Watermark", "Ватермарка", "Player", CheatClient.watermarkEnabled, false));
-        list.add(new ModuleItem("ArrayList", "ArrayList", "Список", "Player", CheatClient.arrayListEnabled, false));
-        list.add(new ModuleItem("KeybindsHUD", "Keybinds", "Клавиши", "Player", CheatClient.keybindsHudEnabled, false));
-        list.add(new ModuleItem("PositionHUD", "Position", "Координ.", "Player", CheatClient.positionHudEnabled, false));
-        list.add(new ModuleItem("Compass", "Compass", "Компас", "Player", CheatClient.compassEnabled, false));
-        list.add(new ModuleItem("ArmorHUD", "ArmorHUD", "Броня", "Player", CheatClient.armorHudEnabled, false));
-        list.add(new ModuleItem("TargetHUD", "TargetHUD", "Цель HUD", "Player", CheatClient.targetHudEnabled, false));
-        list.add(new ModuleItem("MusicHUD", "MusicHUD", "Плеер HUD", "Player", CheatClient.musicHudEnabled, false));
-        list.add(new ModuleItem("Freelook", "Freelook", "Своб. обзор", "Player", CheatClient.freelookEnabled, false));
-
-        list.add(new ModuleItem("HitSound", "HitSound", "Звук удара", "Miscellaneous", CheatClient.hitSoundEnabled, true));
-        list.add(new ModuleItem("SaveConfig", "SaveConfig", "Сохранить", "Miscellaneous", false, false));
-        list.add(new ModuleItem("ResetConfig", "ResetConfig", "Сброс", "Miscellaneous", false, false));
-        return list;
     }
 
     private void drawRoundedRect(DrawContext context, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;
+        if (r <= 0) { context.fill(x, y, x + w, y + h, color); return; }
         r = Math.min(r, Math.min(w / 2, h / 2));
         for (int i = 0; i < h; i++) {
             int inset = 0;
@@ -128,10 +145,6 @@ public class ConfigScreen extends Screen {
         renderBackground(context, mouseX, mouseY, delta);
         Snowfall.render(context, this.width, this.height);
 
-        String[] catIds = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
-        String[] catEn = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
-        String[] catRu = {"Бой", "Движение", "Визуал", "Игрок", "Разное"};
-
         int gap = 4;
         int totalW = Math.min(this.width - 110, 520);
         if (totalW < 300) totalW = Math.max(240, this.width - 24);
@@ -149,10 +162,11 @@ public class ConfigScreen extends Screen {
                 "D1dat Client | " + MinecraftClient.getInstance().getCurrentFps() + " FPS",
                 startX, Math.max(4, topY - 12), 0xFFB9B4D0);
 
-        List<ModuleItem> modules = getModules();
         int listAreaH = colH - 24;
         int rowH = 14;
         if (listAreaH / 16 < 14) rowH = Math.max(8, listAreaH / 16);
+
+        String q = searchQuery.isEmpty() ? null : searchQuery.toLowerCase();
 
         for (int c = 0; c < 5; c++) {
             int x = startX + c * (colW + gap);
@@ -162,29 +176,23 @@ public class ConfigScreen extends Screen {
             drawRoundedRect(context, x + 1, y + 1, colW - 2, 20, 7, COL_HEADER_BG);
             context.fill(x + 4, y + 20, x + colW - 4, y + 21, COL_LINE);
 
-            String header = isRussian ? catRu[c] : catEn[c];
+            String header = isRussian ? CAT_RU[c] : CAT_EN[c];
             context.drawCenteredTextWithShadow(this.textRenderer, header, x + colW / 2, y + 7, TEXT_MAIN);
 
             int listY = y + 25;
-            for (ModuleItem m : modules) {
-                if (!m.category.equals(catIds[c])) continue;
-                String disp = m.displayName(isRussian);
-                if (!searchQuery.isEmpty()) {
-                    String q = searchQuery.toLowerCase();
-                    if (!disp.toLowerCase().contains(q)
-                            && !m.enName.toLowerCase().contains(q)
-                            && !m.ruName.toLowerCase().contains(q)
-                            && !m.id.toLowerCase().contains(q)) continue;
-                }
+            for (ModuleItem m : MODULES) {
+                if (!m.category.equals(CAT_IDS[c])) continue;
+                if (q != null && !m.searchKey.contains(q)) continue;
 
+                boolean enabled = m.isEnabled();
                 boolean hover = inRect(mouseX, mouseY, x + 2, listY, colW - 4, rowH);
                 if (hover) drawRoundedRect(context, x + 2, listY, colW - 4, rowH, 3, 0x33FFFFFF);
 
-                int nameColor = m.enabled ? ACCENT_SOFT : TEXT_MAIN;
-                context.drawTextWithShadow(this.textRenderer, disp, x + 5, listY + (rowH - 8) / 2, nameColor);
+                int nameColor = enabled ? ACCENT_SOFT : TEXT_MAIN;
+                context.drawTextWithShadow(this.textRenderer, m.displayName(isRussian), x + 5, listY + (rowH - 8) / 2, nameColor);
 
-                String mark = m.hasSettings ? "⚙" : (m.enabled ? "+" : "-");
-                int markColor = m.hasSettings ? ACCENT : (m.enabled ? ACCENT : TEXT_DIM);
+                String mark = m.hasSettings ? "⚙" : (enabled ? "+" : "-");
+                int markColor = m.hasSettings ? ACCENT : (enabled ? ACCENT : TEXT_DIM);
                 context.drawTextWithShadow(this.textRenderer, mark, x + colW - 12, listY + (rowH - 8) / 2, markColor);
                 listY += rowH;
             }
@@ -340,6 +348,23 @@ public class ConfigScreen extends Screen {
         } else if ("Scaffold".equals(openSettings)) {
             drawModeButton(context, L("Mode: ", "Режим: "), scaffoldModeName(CheatClient.scaffoldMode), x + 12, rowY, mouseX, mouseY);
             drawModeButton(context, L("Bind: ", "Клавиша: "), bindName(CheatClient.bindScaffold), x + 12, rowY + 26, mouseX, mouseY);
+        } else if ("FreeCam".equals(openSettings)) {
+            drawModeButton(context, L("Bind: ", "Клавиша: "), bindName(CheatClient.bindFreeCam), x + 12, rowY, mouseX, mouseY);
+        } else if ("Freelook".equals(openSettings)) {
+            drawModeButton(context, L("Bind: ", "Клавиша: "), bindName(CheatClient.bindFreelook), x + 12, rowY, mouseX, mouseY);
+        } else if ("SwingAnim".equals(openSettings)) {
+            String mode = switch (CheatClient.swingAnimMode) {
+                case 0 -> L("Default", "Стандарт");
+                case 1 -> L("Smooth", "Плавная");
+                case 2 -> L("Slide", "Сдвиг");
+                case 3 -> L("Rotate", "Вращение");
+                default -> L("Custom", "Кастом");
+            };
+            drawModeButton(context, L("Mode: ", "Режим: "), mode, x + 12, rowY, mouseX, mouseY);
+            drawSetting(context, L("Intensity", "Сила"), String.format("%.1f", CheatClient.swingAnimIntensity), x + 12, rowY + 26, mouseX, mouseY);
+            drawSetting(context, L("Rot X", "Поворот X"), (int) CheatClient.swingHandRotX + "", x + 12, rowY + 52, mouseX, mouseY);
+            drawSetting(context, L("Rot Y", "Поворот Y"), (int) CheatClient.swingHandRotY + "", x + 12, rowY + 78, mouseX, mouseY);
+            drawSetting(context, L("Rot Z", "Поворот Z"), (int) CheatClient.swingHandRotZ + "", x + 12, rowY + 104, mouseX, mouseY);
         } else if ("ESP".equals(openSettings)) {
             drawModeButton(context, L("Mode: ", "Режим: "), CheatClient.espMode == 0 ? L("3D Box", "3D Бокс") : L("Skeleton", "Скелет"), x + 12, rowY, mouseX, mouseY);
         } else if ("TargetESP".equals(openSettings)) {
@@ -384,7 +409,7 @@ public class ConfigScreen extends Screen {
     }
 
     private String getModuleDisplayName(String id) {
-        for (ModuleItem m : getModules()) if (m.id.equals(id)) return m.displayName(isRussian);
+        for (ModuleItem m : MODULES) if (m.id.equals(id)) return m.displayName(isRussian);
         return id;
     }
 
@@ -498,6 +523,20 @@ public class ConfigScreen extends Screen {
             } else if ("Scaffold".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.scaffoldMode = (CheatClient.scaffoldMode + 1) % 3; ConfigManager.save(); return true; }
                 if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 190, 18)) { waitingForBind = 1; openSettings = null; return true; }
+            } else if ("FreeCam".equals(openSettings)) {
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { waitingForBind = 2; openSettings = null; return true; }
+            } else if ("Freelook".equals(openSettings)) {
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { waitingForBind = 3; openSettings = null; return true; }
+            } else if ("SwingAnim".equals(openSettings)) {
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.swingAnimMode = (CheatClient.swingAnimMode + 1) % 5; ConfigManager.save(); return true; }
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.swingAnimIntensity = Math.max(0.1f, CheatClient.swingAnimIntensity - 0.1f); ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.swingAnimIntensity = Math.min(3.0f, CheatClient.swingAnimIntensity + 0.1f); ConfigManager.save(); return true; }
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY + 52)) { CheatClient.swingHandRotX -= 5f; ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY + 52)) { CheatClient.swingHandRotX += 5f; ConfigManager.save(); return true; }
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY + 78)) { CheatClient.swingHandRotY -= 5f; ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY + 78)) { CheatClient.swingHandRotY += 5f; ConfigManager.save(); return true; }
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY + 104)) { CheatClient.swingHandRotZ -= 5f; ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY + 104)) { CheatClient.swingHandRotZ += 5f; ConfigManager.save(); return true; }
             } else if ("ESP".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.espMode = (CheatClient.espMode + 1) % 2; ConfigManager.save(); return true; }
             } else if ("TargetESP".equals(openSettings)) {
@@ -531,7 +570,6 @@ public class ConfigScreen extends Screen {
             return true;
         }
 
-        String[] catIds = {"Combat", "Movement", "Visuals", "Player", "Miscellaneous"};
         int gap = 4;
         int totalW = Math.min(this.width - 110, 520);
         if (totalW < 300) totalW = Math.max(240, this.width - 24);
@@ -549,7 +587,7 @@ public class ConfigScreen extends Screen {
         int rowH = 14;
         if (listAreaH / 16 < 14) rowH = Math.max(8, listAreaH / 16);
 
-        List<ModuleItem> modules = getModules();
+        String q = searchQuery.isEmpty() ? null : searchQuery.toLowerCase();
 
         for (int c = 0; c < 5; c++) {
             int x = startX + c * (colW + gap);
@@ -557,16 +595,9 @@ public class ConfigScreen extends Screen {
             if (!inRect(mouseX, mouseY, x, y, colW, colH)) continue;
 
             int listY = y + 25;
-            for (ModuleItem m : modules) {
-                if (!m.category.equals(catIds[c])) continue;
-                String disp = m.displayName(isRussian);
-                if (!searchQuery.isEmpty()) {
-                    String q = searchQuery.toLowerCase();
-                    if (!disp.toLowerCase().contains(q)
-                            && !m.enName.toLowerCase().contains(q)
-                            && !m.ruName.toLowerCase().contains(q)
-                            && !m.id.toLowerCase().contains(q)) continue;
-                }
+            for (ModuleItem m : MODULES) {
+                if (!m.category.equals(CAT_IDS[c])) continue;
+                if (q != null && !m.searchKey.contains(q)) continue;
 
                 int rightZoneX = x + (int)(colW * 0.72);
                 if (inRect(mouseX, mouseY, rightZoneX, listY, colW - (rightZoneX - x) - 2, rowH) && m.hasSettings) {
@@ -637,6 +668,7 @@ public class ConfigScreen extends Screen {
             case "WorldParticles" -> CheatClient.worldParticlesEnabled = !CheatClient.worldParticlesEnabled;
             case "WorldSnow" -> CheatClient.worldSnowEnabled = !CheatClient.worldSnowEnabled;
             case "ViewModel" -> CheatClient.viewModelEnabled = !CheatClient.viewModelEnabled;
+            case "SwingAnim" -> CheatClient.swingAnimEnabled = !CheatClient.swingAnimEnabled;
             case "Watermark" -> CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled;
             case "ArrayList" -> CheatClient.arrayListEnabled = !CheatClient.arrayListEnabled;
             case "KeybindsHUD" -> CheatClient.keybindsHudEnabled = !CheatClient.keybindsHudEnabled;
@@ -655,6 +687,7 @@ public class ConfigScreen extends Screen {
         CheatClient.snowRange = 25f; CheatClient.snowCount = 150; CheatClient.snowSize = 2f;
         CheatClient.killAuraRange = 2.8f; CheatClient.killAuraCps = 5;
         CheatClient.autoTotemHealth = 10f; CheatClient.chestEspRange = 32f; CheatClient.xrayRange = 80f;
+        CheatClient.swingAnimIntensity = 1f; CheatClient.swingHandRotX = 0f; CheatClient.swingHandRotY = 0f; CheatClient.swingHandRotZ = 0f;
         ConfigManager.save();
     }
 
@@ -703,10 +736,14 @@ public class ConfigScreen extends Screen {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
                 if (waitingForBind == 0) CheatClient.bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
                 else if (waitingForBind == 1) CheatClient.bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
+                else if (waitingForBind == 2) CheatClient.bindFreeCam = GLFW.GLFW_KEY_UNKNOWN;
+                else if (waitingForBind == 3) CheatClient.bindFreelook = GLFW.GLFW_KEY_UNKNOWN;
                 waitingForBind = -1; ConfigManager.save(); return true;
             }
             if (waitingForBind == 0) CheatClient.bindKillAura = keyCode;
             else if (waitingForBind == 1) CheatClient.bindScaffold = keyCode;
+            else if (waitingForBind == 2) CheatClient.bindFreeCam = keyCode;
+            else if (waitingForBind == 3) CheatClient.bindFreelook = keyCode;
             waitingForBind = -1; ConfigManager.save(); return true;
         }
         if (musicSearchFocused) {
@@ -724,4 +761,4 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean shouldPause() { return false; }
-             }
+}
