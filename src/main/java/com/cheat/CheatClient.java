@@ -211,6 +211,13 @@ public class CheatClient implements ClientModInitializer {
                 if (client.options.jumpKey.isPressed()) move = move.add(0, speed, 0);
                 if (client.options.sneakKey.isPressed()) move = move.add(0, -speed, 0);
                 if (move.lengthSquared() > 0) freeCamPos = freeCamPos.add(move.normalize().multiply(speed));
+
+                // Freeze player while FreeCam is active
+                client.player.input.movementForward = 0f;
+                client.player.input.movementSideways = 0f;
+                client.player.input.jumping = false;
+                client.player.input.sneaking = false;
+                client.player.setSprinting(false);
             }
 
             if (freelookEnabled && client.player != null && !freelookInit) {
@@ -323,6 +330,9 @@ public class CheatClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.player == null || client.world == null || client.options.hudHidden) return;
+            // Skip heavy HUD when ClickGUI is open -> fixes 1 FPS in menu
+            if (client.currentScreen instanceof ConfigScreen) return;
+
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
 
@@ -392,11 +402,11 @@ public class CheatClient implements ClientModInitializer {
 
             if (keybindsHudEnabled) {
                 List<String> bindsList = new ArrayList<>();
-                if (bindKillAura != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("KillAura: " + InputUtil.fromKeyCode(bindKillAura, 0).getLocalizedText().getString());
-                if (bindScaffold != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("Scaffold: " + InputUtil.fromKeyCode(bindScaffold, 0).getLocalizedText().getString());
-                if (bindAutoTotem != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("AutoTotem: " + InputUtil.fromKeyCode(bindAutoTotem, 0).getLocalizedText().getString());
-                if (bindFreeCam != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("FreeCam: " + InputUtil.fromKeyCode(bindFreeCam, 0).getLocalizedText().getString());
-                if (bindFreelook != GLFW.GLFW_KEY_UNKNOWN) bindsList.add("Freelook: " + InputUtil.fromKeyCode(bindFreelook, 0).getLocalizedText().getString());
+                if (bindKillAura > 0) bindsList.add("KillAura: " + InputUtil.fromKeyCode(bindKillAura, 0).getLocalizedText().getString());
+                if (bindScaffold > 0) bindsList.add("Scaffold: " + InputUtil.fromKeyCode(bindScaffold, 0).getLocalizedText().getString());
+                if (bindAutoTotem > 0) bindsList.add("AutoTotem: " + InputUtil.fromKeyCode(bindAutoTotem, 0).getLocalizedText().getString());
+                if (bindFreeCam > 0) bindsList.add("FreeCam: " + InputUtil.fromKeyCode(bindFreeCam, 0).getLocalizedText().getString());
+                if (bindFreelook > 0) bindsList.add("Freelook: " + InputUtil.fromKeyCode(bindFreelook, 0).getLocalizedText().getString());
                 if (!bindsList.isEmpty()) {
                     int ky = keybindsY;
                     drawContext.fill(keybindsX, ky - 12, keybindsX + 80, ky - 2, 0xFF9B30FF);
@@ -631,12 +641,19 @@ public class CheatClient implements ClientModInitializer {
 
     private static void drawRoundedRect(DrawContext context, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;
+        if (r <= 0) { context.fill(x, y, x + w, y + h, color); return; }
         r = Math.min(r, Math.min(w / 2, h / 2));
-        for (int i = 0; i < h; i++) {
-            int inset = 0;
-            if (i < r) { int dy = r - i; inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy)); }
-            else if (i >= h - r) { int dy = i - (h - r - 1); inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy)); }
+        if (r > 6) r = 6;
+        for (int i = 0; i < r; i++) {
+            int dy = r - i;
+            int inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
             context.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
+        }
+        if (h > r * 2) context.fill(x, y + r, x + w, y + h - r, color);
+        for (int i = 0; i < r; i++) {
+            int dy = i + 1;
+            int inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
+            context.fill(x + inset, y + h - r + i, x + w - inset, y + h - r + i + 1, color);
         }
     }
 
