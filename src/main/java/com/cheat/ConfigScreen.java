@@ -123,15 +123,25 @@ public class ConfigScreen extends Screen {
         String displayName(boolean russian) { return russian ? ruName : enName; }
     }
 
+    // Оптимизированное скругление: 2*r + 1 fill вместо h fill
     private void drawRoundedRect(DrawContext context, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;
         if (r <= 0) { context.fill(x, y, x + w, y + h, color); return; }
         r = Math.min(r, Math.min(w / 2, h / 2));
-        for (int i = 0; i < h; i++) {
-            int inset = 0;
-            if (i < r) { int dy = r - i; inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy)); }
-            else if (i >= h - r) { int dy = i - (h - r - 1); inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy)); }
+        if (r > 6) r = 6;
+
+        for (int i = 0; i < r; i++) {
+            int dy = r - i;
+            int inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
             context.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
+        }
+        if (h > r * 2) {
+            context.fill(x, y + r, x + w, y + h - r, color);
+        }
+        for (int i = 0; i < r; i++) {
+            int dy = i + 1;
+            int inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
+            context.fill(x + inset, y + h - r + i, x + w - inset, y + h - r + i + 1, color);
         }
     }
 
@@ -358,6 +368,7 @@ public class ConfigScreen extends Screen {
                 case 1 -> L("Smooth", "Плавная");
                 case 2 -> L("Slide", "Сдвиг");
                 case 3 -> L("Rotate", "Вращение");
+                case 4 -> L("Wave", "Волна");
                 default -> L("Custom", "Кастом");
             };
             drawModeButton(context, L("Mode: ", "Режим: "), mode, x + 12, rowY, mouseX, mouseY);
@@ -528,7 +539,7 @@ public class ConfigScreen extends Screen {
             } else if ("Freelook".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { waitingForBind = 3; openSettings = null; return true; }
             } else if ("SwingAnim".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.swingAnimMode = (CheatClient.swingAnimMode + 1) % 5; ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.swingAnimMode = (CheatClient.swingAnimMode + 1) % 6; ConfigManager.save(); return true; }
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.swingAnimIntensity = Math.max(0.1f, CheatClient.swingAnimIntensity - 0.1f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.swingAnimIntensity = Math.min(3.0f, CheatClient.swingAnimIntensity + 0.1f); ConfigManager.save(); return true; }
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY + 52)) { CheatClient.swingHandRotX -= 5f; ConfigManager.save(); return true; }
@@ -687,7 +698,8 @@ public class ConfigScreen extends Screen {
         CheatClient.snowRange = 25f; CheatClient.snowCount = 150; CheatClient.snowSize = 2f;
         CheatClient.killAuraRange = 2.8f; CheatClient.killAuraCps = 5;
         CheatClient.autoTotemHealth = 10f; CheatClient.chestEspRange = 32f; CheatClient.xrayRange = 80f;
-        CheatClient.swingAnimIntensity = 1f; CheatClient.swingHandRotX = 0f; CheatClient.swingHandRotY = 0f; CheatClient.swingHandRotZ = 0f;
+        CheatClient.swingAnimMode = 0; CheatClient.swingAnimIntensity = 1f;
+        CheatClient.swingHandRotX = 0f; CheatClient.swingHandRotY = 0f; CheatClient.swingHandRotZ = 0f;
         ConfigManager.save();
     }
 
@@ -740,6 +752,7 @@ public class ConfigScreen extends Screen {
                 else if (waitingForBind == 3) CheatClient.bindFreelook = GLFW.GLFW_KEY_UNKNOWN;
                 waitingForBind = -1; ConfigManager.save(); return true;
             }
+            if (keyCode <= 0) return true;
             if (waitingForBind == 0) CheatClient.bindKillAura = keyCode;
             else if (waitingForBind == 1) CheatClient.bindScaffold = keyCode;
             else if (waitingForBind == 2) CheatClient.bindFreeCam = keyCode;
