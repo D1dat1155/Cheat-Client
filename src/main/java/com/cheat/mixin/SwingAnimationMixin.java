@@ -4,6 +4,7 @@ import com.cheat.CheatClient;
 import net.minecraft.client.render.item.HeldItemRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Arm;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,32 +18,44 @@ public class SwingAnimationMixin {
     private void onApplySwingOffset(MatrixStack matrices, Arm arm, float swingProgress, CallbackInfo ci) {
         if (!CheatClient.swingAnimEnabled || CheatClient.swingAnimMode <= 0) return;
 
-        float sp = swingProgress;
+        float t = swingProgress;
         float inten = CheatClient.swingAnimIntensity;
         int mode = CheatClient.swingAnimMode;
-        // В Yarn 1.21.1 Arm — это enum, а не int. 
-        // Для левой руки (OFF_HAND) инвертируем движения.
-        float side = (arm == Arm.LEFT) ? -1.0f : 1.0f;
+        float side = (arm == Arm.RIGHT) ? 1.0f : -1.0f;
 
-        if (mode == 1) { // Smooth
-            float f = (float) Math.sin(Math.sqrt(sp) * Math.PI);
-            matrices.translate(0.0f, -0.10f * f * inten, 0.0f);
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-25.0f * sp * inten));
+        float sinT = MathHelper.sin(t * (float) Math.PI);
+        float sinSqrt = MathHelper.sin(MathHelper.sqrt(t) * (float) Math.PI);
+        float easeOut = 1.0f - (1.0f - t) * (1.0f - t);
+
+        if (mode == 1) { // Smooth / PvP
+            float s = MathHelper.sin(t * t * (float) Math.PI);
+            matrices.translate(side * 0.10f * sinT * inten, -0.14f * s * inten, 0.06f * sinT * inten);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-42.0f * s * inten));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 22.0f * sinT * inten));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 12.0f * sinT * inten));
         } else if (mode == 2) { // Slide
-            matrices.translate(0.15f * side * sp * inten, 0.05f * sp * inten, 0.0f);
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 18.0f * sp * inten));
-        } else if (mode == 3) { // Rotate
-            matrices.translate(0.0f, -0.05f * (float) Math.sin(sp * Math.PI) * inten, 0.0f);
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180.0f * sp * inten));
-        } else if (mode == 4) { // Custom
+            matrices.translate(side * 0.24f * sinT * inten, -0.06f * sinT * inten, -0.14f * easeOut * inten);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 58.0f * sinT * inten));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -32.0f * sinT * inten));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-18.0f * sinT * inten));
+        } else if (mode == 3) { // Rotate / Spin
+            matrices.translate(0.0f, -0.04f * sinSqrt * inten, -0.10f * sinSqrt * inten);
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 110.0f * t * inten));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-24.0f * sinSqrt * inten));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * 15.0f * sinSqrt * inten));
+        } else if (mode == 4) { // Wave
+            matrices.translate(side * 0.08f * sinT * inten, -0.11f * sinT * inten, 0.0f);
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float) Math.sin(t * 2.0 * Math.PI) * 32.0f * inten));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-28.0f * sinT * inten));
+        } else if (mode == 5) { // Custom
             matrices.translate(
-                    side * CheatClient.viewModelX * sp * inten,
-                    CheatClient.viewModelY * sp * inten,
-                    CheatClient.viewModelZ * sp * inten
+                    side * CheatClient.viewModelX * sinT * inten,
+                    CheatClient.viewModelY * sinT * inten,
+                    CheatClient.viewModelZ * sinT * inten
             );
-            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(CheatClient.swingHandRotX * sp * inten));
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(CheatClient.swingHandRotY * sp * inten));
-            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(CheatClient.swingHandRotZ * sp * inten));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(CheatClient.swingHandRotX * sinT * inten));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(CheatClient.swingHandRotY * sinT * inten));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(CheatClient.swingHandRotZ * sinT * inten));
         }
 
         ci.cancel();
