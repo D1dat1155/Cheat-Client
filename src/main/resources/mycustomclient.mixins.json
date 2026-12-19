@@ -7,7 +7,8 @@
   "client": [
     "HeldItemRendererMixin",
     "CameraMixin",
-    "MouseMixin"
+    "MouseMixin",
+    "SwingAnimationMixin"
   ],
   "injectors": {
     "defaultRequire": 0
