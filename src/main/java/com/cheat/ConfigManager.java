@@ -25,6 +25,13 @@ public class ConfigManager {
         data.freeCamEnabled = CheatClient.freeCamEnabled;
         data.freelookEnabled = CheatClient.freelookEnabled;
 
+        data.swingAnimEnabled = CheatClient.swingAnimEnabled;
+        data.swingAnimMode = CheatClient.swingAnimMode;
+        data.swingAnimIntensity = CheatClient.swingAnimIntensity;
+        data.swingHandRotX = CheatClient.swingHandRotX;
+        data.swingHandRotY = CheatClient.swingHandRotY;
+        data.swingHandRotZ = CheatClient.swingHandRotZ;
+
         data.viewModelEnabled = CheatClient.viewModelEnabled;
         data.viewModelX = CheatClient.viewModelX;
         data.viewModelY = CheatClient.viewModelY;
@@ -93,6 +100,8 @@ public class ConfigManager {
         data.bindKillAura = CheatClient.bindKillAura;
         data.bindScaffold = CheatClient.bindScaffold;
         data.bindAutoTotem = CheatClient.bindAutoTotem;
+        data.bindFreeCam = CheatClient.bindFreeCam;
+        data.bindFreelook = CheatClient.bindFreelook;
 
         try (FileWriter writer = new FileWriter(CONFIG_FILE)) {
             GSON.toJson(data, writer);
@@ -116,6 +125,13 @@ public class ConfigManager {
             CheatClient.noFireEnabled = data.noFireEnabled;
             CheatClient.freeCamEnabled = data.freeCamEnabled;
             CheatClient.freelookEnabled = data.freelookEnabled;
+
+            CheatClient.swingAnimEnabled = data.swingAnimEnabled;
+            CheatClient.swingAnimMode = data.swingAnimMode;
+            CheatClient.swingAnimIntensity = data.swingAnimIntensity > 0 ? data.swingAnimIntensity : 1f;
+            CheatClient.swingHandRotX = data.swingHandRotX;
+            CheatClient.swingHandRotY = data.swingHandRotY;
+            CheatClient.swingHandRotZ = data.swingHandRotZ;
 
             CheatClient.viewModelEnabled = data.viewModelEnabled;
             CheatClient.viewModelX = data.viewModelX;
@@ -185,6 +201,8 @@ public class ConfigManager {
             CheatClient.bindKillAura = data.bindKillAura;
             CheatClient.bindScaffold = data.bindScaffold;
             CheatClient.bindAutoTotem = data.bindAutoTotem;
+            CheatClient.bindFreeCam = data.bindFreeCam;
+            CheatClient.bindFreelook = data.bindFreelook;
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -195,6 +213,8 @@ public class ConfigManager {
         boolean watermarkEnabled, arrayListEnabled, keybindsHudEnabled, positionHudEnabled;
         boolean compassEnabled, armorHudEnabled, noFireEnabled;
         boolean freeCamEnabled, freelookEnabled;
+        boolean swingAnimEnabled; int swingAnimMode; float swingAnimIntensity;
+        float swingHandRotX, swingHandRotY, swingHandRotZ;
         boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ; int viewModelDragX, viewModelDragY;
         boolean worldParticlesEnabled; int worldParticleType;
         boolean worldSnowEnabled; float snowRange; int snowCount; float snowSize;
@@ -213,6 +233,6 @@ public class ConfigManager {
         int watermarkX, watermarkY, targetHudX, targetHudY, arrayListX, arrayListY;
         int keybindsX, keybindsY, positionX, positionY, armorX, armorY, compassX, compassY;
         boolean musicHudEnabled = true; int musicHudX = 10; int musicHudY = 340;
-        int bindKillAura, bindScaffold, bindAutoTotem;
+        int bindKillAura, bindScaffold, bindAutoTotem, bindFreeCam, bindFreelook;
     }
-                }
+}
