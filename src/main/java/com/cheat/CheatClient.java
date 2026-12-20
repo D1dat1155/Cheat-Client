@@ -14,6 +14,8 @@ import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.texture.NativeImage;
+import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -22,10 +24,12 @@ import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.Hand;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
@@ -38,6 +42,8 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -63,6 +69,19 @@ public class CheatClient implements ClientModInitializer {
     public static int swingAnimMode = 0;
     public static float swingAnimIntensity = 1.0f;
     public static float swingHandRotX = 0f, swingHandRotY = 0f, swingHandRotZ = 0f;
+
+    public static boolean swingPosEnabled = false;
+    public static float swingPosX = 0f, swingPosY = 0f, swingPosZ = 0f;
+    public static float swingRotX = 0f, swingRotY = 0f, swingRotZ = 0f;
+
+    public static boolean customSkyEnabled = false;
+    public static float skyAlpha = 0.35f;
+    private static Identifier skyTexture = null;
+    private static boolean skyTried = false;
+
+    public static boolean hitParticlesEnabled = false;
+    public static int hitParticleType = 0;
+    public static int hitParticleCount = 5;
 
     public static boolean viewModelEnabled = false;
     public static float viewModelX = 0.0f, viewModelY = 0.0f, viewModelZ = 0.0f;
@@ -212,7 +231,6 @@ public class CheatClient implements ClientModInitializer {
                 if (client.options.sneakKey.isPressed()) move = move.add(0, -speed, 0);
                 if (move.lengthSquared() > 0) freeCamPos = freeCamPos.add(move.normalize().multiply(speed));
 
-                // Freeze player while FreeCam is active
                 client.player.input.movementForward = 0f;
                 client.player.input.movementSideways = 0f;
                 client.player.input.jumping = false;
@@ -308,6 +326,7 @@ public class CheatClient implements ClientModInitializer {
                 targetEntity = livingEntity; lastHitTime = System.currentTimeMillis(); hitTicks = 10;
                 lastTargetName = livingEntity.getName().getString();
                 if (hitSoundEnabled) playHitSound(player);
+                spawnHitParticles(livingEntity);
             }
             return net.minecraft.util.ActionResult.PASS;
         });
@@ -330,8 +349,9 @@ public class CheatClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register((drawContext, tickCounter) -> {
             MinecraftClient client = MinecraftClient.getInstance();
             if (client.player == null || client.world == null || client.options.hudHidden) return;
-            // Skip heavy HUD when ClickGUI is open -> fixes 1 FPS in menu
             if (client.currentScreen instanceof ConfigScreen) return;
+
+            if (customSkyEnabled) drawCustomSky(drawContext, client);
 
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
@@ -386,6 +406,8 @@ public class CheatClient implements ClientModInitializer {
             if (freeCamEnabled) active.add("FreeCam");
             if (freelookEnabled) active.add("Freelook");
             if (swingAnimEnabled) active.add("SwingAnim");
+            if (customSkyEnabled) active.add("CustomSky");
+            if (hitParticlesEnabled) active.add("HitParticles");
 
             if (arrayListEnabled) {
                 int ay = arrayListY;
@@ -599,6 +621,61 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
+    private static void spawnHitParticles(LivingEntity entity) {
+        if (!hitParticlesEnabled) return;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null) return;
+        ParticleEffect effect = switch (hitParticleType) {
+            case 0 -> ParticleTypes.CRIT;
+            case 1 -> ParticleTypes.ENCHANTED_HIT;
+            case 2 -> ParticleTypes.FLAME;
+            case 3 -> ParticleTypes.HEART;
+            default -> ParticleTypes.TOTEM_OF_UNDYING;
+        };
+        int count = Math.max(1, Math.min(hitParticleCount, 30));
+        Vec3d center = entity.getBoundingBox().getCenter();
+        for (int i = 0; i < count; i++) {
+            double dx = (Math.random() - 0.5) * 0.8;
+            double dy = (Math.random() - 0.5) * 0.8;
+            double dz = (Math.random() - 0.5) * 0.8;
+            client.particleManager.addParticle(effect, center.x + dx, center.y + dy, center.z + dz,
+                    (Math.random() - 0.5) * 0.1, Math.random() * 0.1, (Math.random() - 0.5) * 0.1);
+        }
+    }
+
+    public static Identifier getSkyTexture(MinecraftClient client) {
+        if (skyTexture != null) return skyTexture;
+        if (skyTried) return null;
+        skyTried = true;
+        try {
+            File dir = new File(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().toFile(), "d1dat");
+            if (!dir.exists()) dir.mkdirs();
+            File file = new File(dir, "sky.png");
+            if (!file.exists()) return null;
+            NativeImage image;
+            try (FileInputStream fis = new FileInputStream(file)) {
+                image = NativeImage.read(fis);
+            }
+            skyTexture = Identifier.of("d1dat", "sky");
+            client.getTextureManager().registerTexture(skyTexture, new NativeImageBackedTexture(image));
+            return skyTexture;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void drawCustomSky(DrawContext context, MinecraftClient client) {
+        if (client.player == null) return;
+        if (client.player.getPitch() > -15f) return;
+        Identifier tex = getSkyTexture(client);
+        if (tex == null) return;
+        int alpha = Math.max(0, Math.min(255, (int)(skyAlpha * 255)));
+        if (alpha <= 0) return;
+        context.setShaderColor(1f, 1f, 1f, skyAlpha);
+        context.drawTexture(tex, 0, 0, this.width, this.height, 0f, 0f, 512, 512, 512, 512);
+        context.setShaderColor(1f, 1f, 1f, 1f);
+    }
+
     private void drawModernTargetHud(DrawContext context, MinecraftClient client, float alpha, float animHp) {
         int x = targetHudX, y = targetHudY;
         int w = 144, h = 46;
@@ -801,6 +878,7 @@ public class CheatClient implements ClientModInitializer {
         client.interactionManager.attackEntity(client.player, killAuraTarget);
         client.player.swingHand(Hand.MAIN_HAND);
         if (hitSoundEnabled) playHitSound(client.player);
+        spawnHitParticles(killAuraTarget);
         targetEntity = killAuraTarget; lastHitTime = now; hitTicks = 10; lastTargetName = killAuraTarget.getName().getString();
         lastAttackTime = now;
     }
