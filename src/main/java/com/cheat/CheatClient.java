@@ -83,6 +83,19 @@ public class CheatClient implements ClientModInitializer {
     public static int hitParticleType = 0;
     public static int hitParticleCount = 5;
 
+    public static boolean gigaHatEnabled = true;
+    public static int gigaHatColor = 0x809B30FF;
+    public static int gigaHatMode = 0;
+    public static float gigaHatSize = 0.45f;
+    public static float gigaHatSpeed = 1.0f;
+
+    public static boolean jumpCircleEnabled = true;
+    public static int jumpCircleColor = 0xFF9B30FF;
+    public static int jumpTimer = 0;
+    public static int jumpCircleTime = 20;
+    public static float jumpCircleRadius = 1.5f;
+    public static Vec3d jumpStartPos = new Vec3d(0, 0, 0);
+
     public static boolean viewModelEnabled = false;
     public static float viewModelX = 0.0f, viewModelY = 0.0f, viewModelZ = 0.0f;
     public static int viewModelDragX = 100, viewModelDragY = 100;
@@ -124,18 +137,9 @@ public class CheatClient implements ClientModInitializer {
     public static boolean fogEnabled = false;
     public static int fogColor = 0xFF9B30FF;
 
-    public static boolean gigaHatEnabled = true;
-    public static int gigaHatColor = 0x809B30FF;
-    public static int gigaHatMode = 0;
-
     public static boolean blockOverlayEnabled = true;
     public static int overlayColor = 0xFFFF9B30;
     public static int overlayAlpha = 80;
-
-    public static boolean jumpCircleEnabled = true;
-    public static int jumpCircleColor = 0xFF9B30FF;
-    public static int jumpTimer = 0;
-    public static Vec3d jumpStartPos = new Vec3d(0, 0, 0);
 
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 2.8f;
@@ -310,7 +314,10 @@ public class CheatClient implements ClientModInitializer {
             }
 
             if (jumpCircleEnabled && client.player != null) {
-                if (!client.player.isOnGround() && client.player.getVelocity().y > 0 && jumpTimer <= 0) { jumpTimer = 20; jumpStartPos = client.player.getPos(); }
+                if (!client.player.isOnGround() && client.player.getVelocity().y > 0 && jumpTimer <= 0) {
+                    jumpTimer = jumpCircleTime;
+                    jumpStartPos = client.player.getPos();
+                }
                 if (jumpTimer > 0) jumpTimer--;
             } else jumpTimer = 0;
 
@@ -408,6 +415,7 @@ public class CheatClient implements ClientModInitializer {
             if (swingAnimEnabled) active.add("SwingAnim");
             if (customSkyEnabled) active.add("CustomSky");
             if (hitParticlesEnabled) active.add("HitParticles");
+            if (jumpCircleEnabled) active.add("JumpCircle");
 
             if (arrayListEnabled) {
                 int ay = arrayListY;
@@ -468,28 +476,32 @@ public class CheatClient implements ClientModInitializer {
 
             if (gigaHatEnabled && client.player != null) {
                 Vec3d playerPos = client.player.getLerpedPos(tickDelta);
-                double headY = playerPos.y + client.player.getHeight() + 0.1;
-                int segments = 12, rings = 6; float bottomRadius = 0.45f, height = 0.6f;
+                double headY = playerPos.y + client.player.getHeight() + 0.08;
+                float size = CheatClient.gigaHatSize;
+                float speed = CheatClient.gigaHatSpeed;
+                float rot = (float)((System.currentTimeMillis() % 36000) / 1000.0 * speed);
+                int segments = 8;
+                int rings = 3;
                 for (int r = 0; r <= rings; r++) {
-                    float progress = (float) r / rings;
-                    float currentRadius = gigaHatMode == 0 ? bottomRadius * (1.0f - progress) : bottomRadius;
-                    double currentY = headY + (height * progress);
-                    float[] prevPoint = null;
+                    float prog = (float) r / rings;
+                    float rad = size * (1.0f - prog * 0.8f) * (1.0f + 0.05f * (float)Math.sin(System.currentTimeMillis()/200.0));
+                    double y = headY + 0.65 * prog;
+                    float[] prev = null;
                     for (int i = 0; i <= segments; i++) {
-                        double angle = (i / (double) segments) * Math.PI * 2;
-                        float[] p2d = project2D(new Vec3d(playerPos.x + Math.cos(angle) * currentRadius, currentY, playerPos.z + Math.sin(angle) * currentRadius), client);
-                        if (p2d != null) { if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, gigaHatColor); prevPoint = p2d; } else prevPoint = null;
+                        double ang = rot + (i / (double)segments) * Math.PI * 2;
+                        float[] p = project2D(new Vec3d(playerPos.x + Math.cos(ang) * rad, y, playerPos.z + Math.sin(ang) * rad), client);
+                        if (p != null) { if (prev != null) drawLine2D(drawContext, prev, p, gigaHatColor); prev = p; } else prev = null;
                     }
                 }
                 for (int i = 0; i < segments; i++) {
-                    double angle = (i / (double) segments) * Math.PI * 2;
-                    float[] prevPoint = null;
+                    double ang = rot + (i / (double)segments) * Math.PI * 2;
+                    float[] prev = null;
                     for (int r = 0; r <= rings; r++) {
-                        float progress = (float) r / rings;
-                        float currentRadius = gigaHatMode == 0 ? bottomRadius * (1.0f - progress) : bottomRadius;
-                        double currentY = headY + (height * progress);
-                        float[] p2d = project2D(new Vec3d(playerPos.x + Math.cos(angle) * currentRadius, currentY, playerPos.z + Math.sin(angle) * currentRadius), client);
-                        if (p2d != null) { if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, gigaHatColor); prevPoint = p2d; } else prevPoint = null;
+                        float prog = (float) r / rings;
+                        float rad = size * (1.0f - prog * 0.8f);
+                        double y = headY + 0.65 * prog;
+                        float[] p = project2D(new Vec3d(playerPos.x + Math.cos(ang) * rad, y, playerPos.z + Math.sin(ang) * rad), client);
+                        if (p != null) { if (prev != null) drawLine2D(drawContext, prev, p, gigaHatColor); prev = p; } else prev = null;
                     }
                 }
             }
@@ -585,14 +597,26 @@ public class CheatClient implements ClientModInitializer {
             }
 
             if (jumpCircleEnabled && jumpTimer > 0) {
-                float progress = (20f - jumpTimer) / 20f;
-                float radius = 0.1f + progress * 1.5f;
-                int currentColor = ((int)((1.0f - progress) * 255) << 24) | (jumpCircleColor & 0x00FFFFFF);
-                float[] prevPoint = null;
-                for (int i = 0; i <= 360; i += 15) {
-                    double angle = Math.toRadians(i);
-                    float[] p2d = project2D(new Vec3d(jumpStartPos.x + Math.cos(angle) * radius, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(angle) * radius), client);
-                    if (p2d != null) { if (prevPoint != null) drawLine2D(drawContext, prevPoint, p2d, currentColor); prevPoint = p2d; } else prevPoint = null;
+                int total = Math.max(1, CheatClient.jumpCircleTime);
+                float prog = 1.0f - (float)jumpTimer / total;
+                float rad = 0.1f + prog * CheatClient.jumpCircleRadius;
+                int alpha = (int)((1.0f - prog) * 255);
+                int color = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
+                int seg = 16;
+                float[] prev = null;
+                for (int i = 0; i <= seg; i++) {
+                    double ang = (i / (double)seg) * Math.PI * 2;
+                    float[] p = project2D(new Vec3d(jumpStartPos.x + Math.cos(ang) * rad, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(ang) * rad), client);
+                    if (p != null) { if (prev != null) drawLine2D(drawContext, prev, p, color); prev = p; } else prev = null;
+                }
+                float rad2 = rad * 0.7f;
+                int alpha2 = alpha / 2;
+                int color2 = (alpha2 << 24) | (jumpCircleColor & 0x00FFFFFF);
+                prev = null;
+                for (int i = 0; i <= seg; i++) {
+                    double ang = (i / (double)seg) * Math.PI * 2;
+                    float[] p = project2D(new Vec3d(jumpStartPos.x + Math.cos(ang) * rad2, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(ang) * rad2), client);
+                    if (p != null) { if (prev != null) drawLine2D(drawContext, prev, p, color2); prev = p; } else prev = null;
                 }
             }
 
