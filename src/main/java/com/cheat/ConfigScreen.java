@@ -3,12 +3,9 @@ package com.cheat;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.util.InputUtil;
-import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.RotationAxis;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
@@ -69,8 +66,8 @@ public class ConfigScreen extends Screen {
         MODULES.add(new ModuleItem("PlayerOutline", "Outline", "Обводка", "Visuals", () -> CheatClient.playerOutlineEnabled, false));
         MODULES.add(new ModuleItem("ChestESP", "ChestESP", "ESP сундук.", "Visuals", () -> CheatClient.chestEspEnabled, true));
         MODULES.add(new ModuleItem("X-Ray", "X-Ray", "X-Ray", "Visuals", () -> CheatClient.xrayEnabled, true));
-        MODULES.add(new ModuleItem("GigaHat", "GigaHat", "Гига-Шляпа", "Visuals", () -> CheatClient.gigaHatEnabled, false));
-        MODULES.add(new ModuleItem("JumpCircle", "JumpCircle", "Круг прыжка", "Visuals", () -> CheatClient.jumpCircleEnabled, false));
+        MODULES.add(new ModuleItem("GigaHat", "GigaHat", "Гига-Шляпа", "Visuals", () -> CheatClient.gigaHatEnabled, true));
+        MODULES.add(new ModuleItem("JumpCircle", "JumpCircle", "Круг прыжка", "Visuals", () -> CheatClient.jumpCircleEnabled, true));
         MODULES.add(new ModuleItem("BlockOverlay", "BlockOverlay", "Обводка бл.", "Visuals", () -> CheatClient.blockOverlayEnabled, false));
         MODULES.add(new ModuleItem("Weather", "Weather", "Погода", "Visuals", () -> CheatClient.weatherEnabled, false));
         MODULES.add(new ModuleItem("Fog", "Fog", "Туман", "Visuals", () -> CheatClient.fogEnabled, false));
@@ -156,11 +153,13 @@ public class ConfigScreen extends Screen {
 
         drawPreviewPanel(context);
 
+        int previewW = 82;
+        int previewX = 4;
         int gap = 4;
-        int previewW = 96;
-        int available = this.width - previewW - 24;
+        int menuStartX = previewX + previewW + 6;
+        int available = this.width - menuStartX - 4;
         int totalW = Math.min(available, 520);
-        if (totalW < 300) totalW = Math.max(240, available - 8);
+        if (totalW < 260) totalW = Math.max(200, available);
         int colW = (totalW - gap * 4) / 5;
 
         int maxColH = 224;
@@ -168,7 +167,7 @@ public class ConfigScreen extends Screen {
         int colH = Math.min(maxColH, this.height - bottomSpace - 20);
         if (colH < 120) colH = Math.max(100, this.height - 30);
 
-        int startX = (this.width - totalW) / 2 + previewW / 2;
+        int startX = menuStartX + Math.max(0, (available - totalW) / 2);
         int topY = Math.max(14, (this.height - colH - bottomSpace) / 2 + 4);
 
         context.drawTextWithShadow(this.textRenderer,
@@ -249,9 +248,9 @@ public class ConfigScreen extends Screen {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null) return;
 
-        int pw = 90;
-        int ph = Math.min(200, this.height - 80);
-        int px = 8;
+        int pw = 82;
+        int ph = Math.min(190, this.height - 80);
+        int px = 4;
         int py = 30;
 
         drawRoundedPanel(context, px, py, pw, ph, 8, COL_BG, COL_BORDER);
@@ -259,43 +258,38 @@ public class ConfigScreen extends Screen {
         context.drawCenteredTextWithShadow(this.textRenderer, "PREVIEW", px + pw / 2, py + 6, TEXT_MAIN);
         context.fill(px + 4, py + 20, px + pw - 4, py + 21, COL_LINE);
 
-        int skinX = px + pw / 2 - 16;
-        int skinY = py + 30;
-
-        long time = System.currentTimeMillis();
-        float sway = (float) Math.sin(time / 600.0) * 4f;
-
         Identifier skin = client.player.getSkinTextures().texture();
+        int cx = px + pw / 2;
+        int top = py + 28;
+        long time = System.currentTimeMillis();
+        int sway = (int)(Math.sin(time / 600.0) * 2.5);
+
+        // тень
+        context.fill(cx - 16, top + 88, cx + 16, top + 90, 0x55000000);
+
         if (skin != null) {
-            MatrixStack matrices = context.getMatrices();
-            matrices.push();
-            matrices.translate(skinX + 16, skinY + 32, 0);
-            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(sway));
-            matrices.translate(-(skinX + 16), -(skinY + 32), 0);
-
-            // Голова
-            context.drawTexture(skin, skinX, skinY, 8, 8, 32, 32, 64, 64);
-            // Тело
-            context.drawTexture(skin, skinX + 8, skinY + 32, 20, 20, 16, 24, 64, 64);
-            // Руки
-            context.drawTexture(skin, skinX, skinY + 32, 44, 20, 8, 24, 64, 64);
-            context.drawTexture(skin, skinX + 24, skinY + 32, 44, 20, 8, 24, 64, 64);
-            // Ноги
-            context.drawTexture(skin, skinX + 8, skinY + 56, 4, 20, 8, 24, 64, 64);
-            context.drawTexture(skin, skinX + 16, skinY + 56, 4, 20, 8, 24, 64, 64);
-
-            matrices.pop();
+            // Голова (8x8 текстуры -> 22x22 на экране)
+            context.drawTexture(skin, cx - 11 + sway, top, 8, 8, 22, 22, 8, 8, 64, 64);
+            // Тело (8x12 -> 22x33)
+            context.drawTexture(skin, cx - 11 + sway, top + 22, 20, 20, 22, 33, 8, 12, 64, 64);
+            // Правая рука (4x12 -> 11x33)
+            context.drawTexture(skin, cx - 22 + sway, top + 22, 44, 20, 11, 33, 4, 12, 64, 64);
+            // Левая рука (4x12 -> 11x33)
+            context.drawTexture(skin, cx + 11 + sway, top + 22, 36, 52, 11, 33, 4, 12, 64, 64);
+            // Правая нога (4x12 -> 11x33)
+            context.drawTexture(skin, cx - 11 + sway, top + 55, 4, 20, 11, 33, 4, 12, 64, 64);
+            // Левая нога (4x12 -> 11x33)
+            context.drawTexture(skin, cx + sway, top + 55, 20, 52, 11, 33, 4, 12, 64, 64);
         }
 
-        // Индикация активных модулей вокруг скина
         if (CheatClient.espEnabled) {
-            context.drawBorder(skinX - 4, skinY - 4, 40, 90, 0xFFFF0000);
+            context.drawBorder(cx - 24 + sway, top - 4, 48, 96, 0xFFFF0000);
         }
         if (CheatClient.targetEspEnabled) {
-            context.fill(skinX + 18, skinY - 10, skinX + 22, skinY - 6, 0xFF9B30FF);
+            context.fill(cx + 16 + sway, top - 8, cx + 20 + sway, top - 4, 0xFF9B30FF);
         }
         if (CheatClient.playerOutlineEnabled) {
-            context.drawBorder(skinX - 6, skinY - 6, 44, 94, 0x809B30FF);
+            context.drawBorder(cx - 26 + sway, top - 6, 52, 100, 0x809B30FF);
         }
 
         String nick = client.player.getGameProfile().getName();
@@ -449,6 +443,12 @@ public class ConfigScreen extends Screen {
             int m = Math.max(0, Math.min(CheatClient.hitParticleType, 4));
             drawModeButton(context, L("Type: ", "Тип: "), isRussian ? ruModes[m] : enModes[m], x + 12, rowY, mouseX, mouseY);
             drawSetting(context, L("Count", "Кол-во"), String.valueOf(CheatClient.hitParticleCount), x + 12, rowY + 26, mouseX, mouseY);
+        } else if ("GigaHat".equals(openSettings)) {
+            drawSetting(context, L("Size", "Размер"), String.format("%.2f", CheatClient.gigaHatSize), x + 12, rowY, mouseX, mouseY);
+            drawSetting(context, L("Speed", "Скорость"), String.format("%.2f", CheatClient.gigaHatSpeed), x + 12, rowY + 26, mouseX, mouseY);
+        } else if ("JumpCircle".equals(openSettings)) {
+            drawSetting(context, L("Time", "Время"), CheatClient.jumpCircleTime + "", x + 12, rowY, mouseX, mouseY);
+            drawSetting(context, L("Radius", "Радиус"), String.format("%.1f", CheatClient.jumpCircleRadius), x + 12, rowY + 26, mouseX, mouseY);
         } else if ("ESP".equals(openSettings)) {
             drawModeButton(context, L("Mode: ", "Режим: "), CheatClient.espMode == 0 ? L("3D Box", "3D Бокс") : L("Skeleton", "Скелет"), x + 12, rowY, mouseX, mouseY);
         } else if ("TargetESP".equals(openSettings)) {
@@ -626,6 +626,16 @@ public class ConfigScreen extends Screen {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.hitParticleType = (CheatClient.hitParticleType + 1) % 5; ConfigManager.save(); return true; }
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.hitParticleCount = Math.max(1, CheatClient.hitParticleCount - 1); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.hitParticleCount = Math.min(30, CheatClient.hitParticleCount + 1); ConfigManager.save(); return true; }
+            } else if ("GigaHat".equals(openSettings)) {
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.gigaHatSize = Math.max(0.2f, CheatClient.gigaHatSize - 0.05f); ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.gigaHatSize = Math.min(1.0f, CheatClient.gigaHatSize + 0.05f); ConfigManager.save(); return true; }
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.gigaHatSpeed = Math.max(0.2f, CheatClient.gigaHatSpeed - 0.1f); ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.gigaHatSpeed = Math.min(3.0f, CheatClient.gigaHatSpeed + 0.1f); ConfigManager.save(); return true; }
+            } else if ("JumpCircle".equals(openSettings)) {
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.jumpCircleTime = Math.max(10, CheatClient.jumpCircleTime - 5); ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.jumpCircleTime = Math.min(80, CheatClient.jumpCircleTime + 5); ConfigManager.save(); return true; }
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.jumpCircleRadius = Math.max(0.5f, CheatClient.jumpCircleRadius - 0.1f); ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.jumpCircleRadius = Math.min(3.0f, CheatClient.jumpCircleRadius + 0.1f); ConfigManager.save(); return true; }
             } else if ("ESP".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.espMode = (CheatClient.espMode + 1) % 2; ConfigManager.save(); return true; }
             } else if ("TargetESP".equals(openSettings)) {
@@ -659,11 +669,12 @@ public class ConfigScreen extends Screen {
             return true;
         }
 
-        int previewW = 96;
-        int available = this.width - previewW - 24;
+        int previewW = 82;
+        int menuStartX = 4 + previewW + 6;
+        int available = this.width - menuStartX - 4;
         int gap = 4;
         int totalW = Math.min(available, 520);
-        if (totalW < 300) totalW = Math.max(240, available - 8);
+        if (totalW < 260) totalW = Math.max(200, available);
         int colW = (totalW - gap * 4) / 5;
 
         int maxColH = 224;
@@ -671,7 +682,7 @@ public class ConfigScreen extends Screen {
         int colH = Math.min(maxColH, this.height - bottomSpace - 20);
         if (colH < 120) colH = Math.max(100, this.height - 30);
 
-        int startX = (this.width - totalW) / 2 + previewW / 2;
+        int startX = menuStartX + Math.max(0, (available - totalW) / 2);
         int topY = Math.max(14, (this.height - colH - bottomSpace) / 2 + 4);
 
         int listAreaH = colH - 24;
@@ -785,6 +796,8 @@ public class ConfigScreen extends Screen {
         CheatClient.swingPosEnabled = false; CheatClient.swingPosX = 0; CheatClient.swingPosY = 0; CheatClient.swingPosZ = 0;
         CheatClient.swingRotX = 0; CheatClient.swingRotY = 0; CheatClient.swingRotZ = 0;
         CheatClient.skyAlpha = 0.35f; CheatClient.hitParticleCount = 5;
+        CheatClient.gigaHatSize = 0.45f; CheatClient.gigaHatSpeed = 1.0f;
+        CheatClient.jumpCircleTime = 20; CheatClient.jumpCircleRadius = 1.5f;
         ConfigManager.save();
     }
 
