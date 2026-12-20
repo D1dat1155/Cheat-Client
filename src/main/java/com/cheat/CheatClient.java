@@ -671,8 +671,10 @@ public class CheatClient implements ClientModInitializer {
         if (tex == null) return;
         int alpha = Math.max(0, Math.min(255, (int)(skyAlpha * 255)));
         if (alpha <= 0) return;
+        int w = client.getWindow().getScaledWidth();
+        int h = client.getWindow().getScaledHeight();
         context.setShaderColor(1f, 1f, 1f, skyAlpha);
-        context.drawTexture(tex, 0, 0, this.width, this.height, 0f, 0f, 512, 512, 512, 512);
+        context.drawTexture(tex, 0, 0, w, h, 0f, 0f, 512, 512, 512, 512);
         context.setShaderColor(1f, 1f, 1f, 1f);
     }
 
