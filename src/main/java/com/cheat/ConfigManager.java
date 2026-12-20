@@ -32,6 +32,21 @@ public class ConfigManager {
         data.swingHandRotY = CheatClient.swingHandRotY;
         data.swingHandRotZ = CheatClient.swingHandRotZ;
 
+        data.swingPosEnabled = CheatClient.swingPosEnabled;
+        data.swingPosX = CheatClient.swingPosX;
+        data.swingPosY = CheatClient.swingPosY;
+        data.swingPosZ = CheatClient.swingPosZ;
+        data.swingRotX = CheatClient.swingRotX;
+        data.swingRotY = CheatClient.swingRotY;
+        data.swingRotZ = CheatClient.swingRotZ;
+
+        data.customSkyEnabled = CheatClient.customSkyEnabled;
+        data.skyAlpha = CheatClient.skyAlpha;
+
+        data.hitParticlesEnabled = CheatClient.hitParticlesEnabled;
+        data.hitParticleType = CheatClient.hitParticleType;
+        data.hitParticleCount = CheatClient.hitParticleCount;
+
         data.viewModelEnabled = CheatClient.viewModelEnabled;
         data.viewModelX = CheatClient.viewModelX;
         data.viewModelY = CheatClient.viewModelY;
@@ -133,6 +148,21 @@ public class ConfigManager {
             CheatClient.swingHandRotY = data.swingHandRotY;
             CheatClient.swingHandRotZ = data.swingHandRotZ;
 
+            CheatClient.swingPosEnabled = data.swingPosEnabled;
+            CheatClient.swingPosX = data.swingPosX;
+            CheatClient.swingPosY = data.swingPosY;
+            CheatClient.swingPosZ = data.swingPosZ;
+            CheatClient.swingRotX = data.swingRotX;
+            CheatClient.swingRotY = data.swingRotY;
+            CheatClient.swingRotZ = data.swingRotZ;
+
+            CheatClient.customSkyEnabled = data.customSkyEnabled;
+            CheatClient.skyAlpha = data.skyAlpha > 0 ? data.skyAlpha : 0.35f;
+
+            CheatClient.hitParticlesEnabled = data.hitParticlesEnabled;
+            CheatClient.hitParticleType = data.hitParticleType;
+            CheatClient.hitParticleCount = Math.max(1, Math.min(data.hitParticleCount > 0 ? data.hitParticleCount : 5, 30));
+
             CheatClient.viewModelEnabled = data.viewModelEnabled;
             CheatClient.viewModelX = data.viewModelX;
             CheatClient.viewModelY = data.viewModelY;
@@ -215,6 +245,9 @@ public class ConfigManager {
         boolean freeCamEnabled, freelookEnabled;
         boolean swingAnimEnabled; int swingAnimMode; float swingAnimIntensity;
         float swingHandRotX, swingHandRotY, swingHandRotZ;
+        boolean swingPosEnabled; float swingPosX, swingPosY, swingPosZ, swingRotX, swingRotY, swingRotZ;
+        boolean customSkyEnabled; float skyAlpha;
+        boolean hitParticlesEnabled; int hitParticleType; int hitParticleCount;
         boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ; int viewModelDragX, viewModelDragY;
         boolean worldParticlesEnabled; int worldParticleType;
         boolean worldSnowEnabled; float snowRange; int snowCount; float snowSize;
