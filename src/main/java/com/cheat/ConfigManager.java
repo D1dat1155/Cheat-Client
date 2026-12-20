@@ -47,6 +47,14 @@ public class ConfigManager {
         data.hitParticleType = CheatClient.hitParticleType;
         data.hitParticleCount = CheatClient.hitParticleCount;
 
+        data.gigaHatEnabled = CheatClient.gigaHatEnabled;
+        data.gigaHatSize = CheatClient.gigaHatSize;
+        data.gigaHatSpeed = CheatClient.gigaHatSpeed;
+
+        data.jumpCircleEnabled = CheatClient.jumpCircleEnabled;
+        data.jumpCircleTime = CheatClient.jumpCircleTime;
+        data.jumpCircleRadius = CheatClient.jumpCircleRadius;
+
         data.viewModelEnabled = CheatClient.viewModelEnabled;
         data.viewModelX = CheatClient.viewModelX;
         data.viewModelY = CheatClient.viewModelY;
@@ -95,9 +103,7 @@ public class ConfigManager {
         data.playerOutlineEnabled = CheatClient.playerOutlineEnabled;
         data.weatherEnabled = CheatClient.weatherEnabled;
         data.fogEnabled = CheatClient.fogEnabled;
-        data.gigaHatEnabled = CheatClient.gigaHatEnabled;
         data.blockOverlayEnabled = CheatClient.blockOverlayEnabled;
-        data.jumpCircleEnabled = CheatClient.jumpCircleEnabled;
         data.autosprintEnabled = CheatClient.autosprintEnabled;
         data.targetHudEnabled = CheatClient.targetHudEnabled;
 
@@ -163,6 +169,14 @@ public class ConfigManager {
             CheatClient.hitParticleType = data.hitParticleType;
             CheatClient.hitParticleCount = Math.max(1, Math.min(data.hitParticleCount > 0 ? data.hitParticleCount : 5, 30));
 
+            CheatClient.gigaHatEnabled = data.gigaHatEnabled;
+            CheatClient.gigaHatSize = data.gigaHatSize > 0 ? data.gigaHatSize : 0.45f;
+            CheatClient.gigaHatSpeed = data.gigaHatSpeed > 0 ? data.gigaHatSpeed : 1.0f;
+
+            CheatClient.jumpCircleEnabled = data.jumpCircleEnabled;
+            CheatClient.jumpCircleTime = Math.max(10, Math.min(data.jumpCircleTime > 0 ? data.jumpCircleTime : 20, 80));
+            CheatClient.jumpCircleRadius = data.jumpCircleRadius > 0 ? data.jumpCircleRadius : 1.5f;
+
             CheatClient.viewModelEnabled = data.viewModelEnabled;
             CheatClient.viewModelX = data.viewModelX;
             CheatClient.viewModelY = data.viewModelY;
@@ -211,9 +225,7 @@ public class ConfigManager {
             CheatClient.playerOutlineEnabled = data.playerOutlineEnabled;
             CheatClient.weatherEnabled = data.weatherEnabled;
             CheatClient.fogEnabled = data.fogEnabled;
-            CheatClient.gigaHatEnabled = data.gigaHatEnabled;
             CheatClient.blockOverlayEnabled = data.blockOverlayEnabled;
-            CheatClient.jumpCircleEnabled = data.jumpCircleEnabled;
             CheatClient.autosprintEnabled = data.autosprintEnabled;
             CheatClient.targetHudEnabled = data.targetHudEnabled;
 
@@ -248,6 +260,8 @@ public class ConfigManager {
         boolean swingPosEnabled; float swingPosX, swingPosY, swingPosZ, swingRotX, swingRotY, swingRotZ;
         boolean customSkyEnabled; float skyAlpha;
         boolean hitParticlesEnabled; int hitParticleType; int hitParticleCount;
+        boolean gigaHatEnabled; float gigaHatSize; float gigaHatSpeed;
+        boolean jumpCircleEnabled; int jumpCircleTime; float jumpCircleRadius;
         boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ; int viewModelDragX, viewModelDragY;
         boolean worldParticlesEnabled; int worldParticleType;
         boolean worldSnowEnabled; float snowRange; int snowCount; float snowSize;
@@ -261,8 +275,8 @@ public class ConfigManager {
         boolean autoTotemEnabled; float autoTotemHealth;
         boolean espEnabled; int espMode;
         boolean targetEspEnabled; int targetEspMode;
-        boolean playerOutlineEnabled, weatherEnabled, fogEnabled, gigaHatEnabled;
-        boolean blockOverlayEnabled, jumpCircleEnabled, autosprintEnabled, targetHudEnabled;
+        boolean playerOutlineEnabled, weatherEnabled, fogEnabled;
+        boolean blockOverlayEnabled, autosprintEnabled, targetHudEnabled;
         int watermarkX, watermarkY, targetHudX, targetHudY, arrayListX, arrayListY;
         int keybindsX, keybindsY, positionX, positionY, armorX, armorY, compassX, compassY;
         boolean musicHudEnabled = true; int musicHudX = 10; int musicHudY = 340;
