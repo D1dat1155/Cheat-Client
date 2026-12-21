@@ -1,14 +1,23 @@
 package com.cheat;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.BufferRenderer;
+import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexFormat;
+import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
@@ -244,6 +253,23 @@ public class ConfigScreen extends Screen {
         }
     }
 
+    // ================= 3D PREVIEW =================
+
+    private static class PreviewQuad {
+        final float[][] pts = new float[4][2];
+        final float u1, v1, u2, v2;
+        final float depth;
+
+        PreviewQuad(float[][] pts, float u1, float v1, float u2, float v2, float depth) {
+            for (int i = 0; i < 4; i++) {
+                this.pts[i][0] = pts[i][0];
+                this.pts[i][1] = pts[i][1];
+            }
+            this.u1 = u1; this.v1 = v1; this.u2 = u2; this.v2 = v2;
+            this.depth = depth;
+        }
+    }
+
     private void drawPreviewPanel(DrawContext context) {
         MinecraftClient client = MinecraftClient.getInstance();
         if (client.player == null) return;
@@ -253,49 +279,194 @@ public class ConfigScreen extends Screen {
         int px = 4;
         int py = 30;
 
-        drawRoundedPanel(context, px, py, pw, ph, 8, COL_BG, COL_BORDER);
+        drawRoundedPanel(context, px, py, pw, ph, 8, COL_BG, CheatClient.playerOutlineEnabled ? ACCENT : COL_BORDER);
         drawRoundedRect(context, px + 1, py + 1, pw - 2, 18, 7, COL_HEADER_BG);
         context.drawCenteredTextWithShadow(this.textRenderer, "PREVIEW", px + pw / 2, py + 6, TEXT_MAIN);
         context.fill(px + 4, py + 20, px + pw - 4, py + 21, COL_LINE);
 
         Identifier skin = client.player.getSkinTextures().texture();
-        int cx = px + pw / 2;
-        int top = py + 28;
-        long time = System.currentTimeMillis();
-        int sway = (int)(Math.sin(time / 600.0) * 2.5);
-
-        // тень
-        context.fill(cx - 16, top + 88, cx + 16, top + 90, 0x55000000);
-
         if (skin != null) {
-            // Голова (8x8 текстуры -> 22x22 на экране)
-            context.drawTexture(skin, cx - 11 + sway, top, 8, 8, 22, 22, 8, 8, 64, 64);
-            // Тело (8x12 -> 22x33)
-            context.drawTexture(skin, cx - 11 + sway, top + 22, 20, 20, 22, 33, 8, 12, 64, 64);
-            // Правая рука (4x12 -> 11x33)
-            context.drawTexture(skin, cx - 22 + sway, top + 22, 44, 20, 11, 33, 4, 12, 64, 64);
-            // Левая рука (4x12 -> 11x33)
-            context.drawTexture(skin, cx + 11 + sway, top + 22, 36, 52, 11, 33, 4, 12, 64, 64);
-            // Правая нога (4x12 -> 11x33)
-            context.drawTexture(skin, cx - 11 + sway, top + 55, 4, 20, 11, 33, 4, 12, 64, 64);
-            // Левая нога (4x12 -> 11x33)
-            context.drawTexture(skin, cx + sway, top + 55, 20, 52, 11, 33, 4, 12, 64, 64);
-        }
+            int cx = px + pw / 2;
+            int cy = py + 26 + (ph - 42) / 2;
+            float scale = 3.6f;
 
-        if (CheatClient.espEnabled) {
-            context.drawBorder(cx - 24 + sway, top - 4, 48, 96, 0xFFFF0000);
-        }
-        if (CheatClient.targetEspEnabled) {
-            context.fill(cx + 16 + sway, top - 8, cx + 20 + sway, top - 4, 0xFF9B30FF);
-        }
-        if (CheatClient.playerOutlineEnabled) {
-            context.drawBorder(cx - 26 + sway, top - 6, 52, 100, 0x809B30FF);
+            long time = System.currentTimeMillis();
+            float yaw = (float) Math.toRadians((time % 6000) / 6000.0 * 360.0);
+            float pitch = (float) Math.toRadians(-12.0 + Math.sin(time / 700.0) * 4.0);
+            float bob = (float) Math.sin(time / 450.0) * 1.5f;
+
+            List<PreviewQuad> quads = new ArrayList<>();
+            float tw = 64f, th = 64f;
+
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 0, -2, 0, 12, 2, 0, 16, 4, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 0, 0, -2, 4, 12, 2, 16, 48, 4, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 12, -2, 4, 24, 2, 16, 16, 8, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -8, 12, -2, -4, 24, 2, 40, 16, 4, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 4, 12, -2, 8, 24, 2, 32, 48, 4, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 24, -4, 4, 32, 4, 0, 0, 8, 8, 8, tw, th);
+
+            // Второй слой
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4.25f, 0, -2.25f, 0.25f, 12.25f, 2.25f, 0, 32, 4, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -0.25f, 0, -2.25f, 4.25f, 12.25f, 2.25f, 0, 48, 4, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4.25f, 12, -2.25f, 4.25f, 24.25f, 2.25f, 16, 32, 8, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -8.25f, 12, -2.25f, -3.75f, 24.25f, 2.25f, 40, 32, 4, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 3.75f, 12, -2.25f, 8.25f, 24.25f, 2.25f, 48, 48, 4, 12, 4, tw, th);
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4.5f, 23.5f, -4.5f, 4.5f, 32.5f, 4.5f, 32, 0, 8, 8, 8, tw, th);
+
+            quads.sort(Comparator.comparingDouble(q -> -q.depth));
+
+            RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
+            RenderSystem.setShaderTexture(0, skin);
+            RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
+
+            Matrix4f mat = context.getMatrices().peek().getPositionMatrix();
+            BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            for (PreviewQuad q : quads) {
+                buffer.vertex(mat, q.pts[0][0], q.pts[0][1], 0).texture(q.u1, q.v1).color(255, 255, 255, 255);
+                buffer.vertex(mat, q.pts[1][0], q.pts[1][1], 0).texture(q.u2, q.v1).color(255, 255, 255, 255);
+                buffer.vertex(mat, q.pts[2][0], q.pts[2][1], 0).texture(q.u2, q.v2).color(255, 255, 255, 255);
+                buffer.vertex(mat, q.pts[3][0], q.pts[3][1], 0).texture(q.u1, q.v2).color(255, 255, 255, 255);
+            }
+            var built = buffer.end();
+            if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+            RenderSystem.disableBlend();
+
+            // 3D ESP
+            if (CheatClient.espEnabled) {
+                drawPreviewEspBox(context, cx, cy + bob, scale, yaw, pitch, -4.8f, -0.5f, -4.8f, 4.8f, 32.8f, 4.8f, 0xFFFF3333);
+                context.drawCenteredTextWithShadow(this.textRenderer, "ESP", cx, py + 22, 0xFFFF3333);
+            }
+
+            if (CheatClient.targetEspEnabled) {
+                float[] hp = projectPreview(cx, cy + bob, scale, yaw, pitch, 0f, 34.5f, 0f);
+                float pulse = (float) (Math.sin(time / 160.0) * 1.5);
+                int mx = (int) hp[0];
+                int my = (int) (hp[1] - 4 + pulse);
+                context.fill(mx - 3, my, mx + 4, my + 1, 0xFFC45CFF);
+                context.fill(mx, my - 3, mx + 1, my + 4, 0xFFC45CFF);
+                context.fill(mx - 2, my - 2, mx + 3, my + 3, 0x66C45CFF);
+            }
         }
 
         String nick = client.player.getGameProfile().getName();
         if (nick.length() > 10) nick = nick.substring(0, 9) + "…";
-        context.drawCenteredTextWithShadow(this.textRenderer, nick, px + pw / 2, py + ph - 14, ACCENT_SOFT);
+        context.drawCenteredTextWithShadow(this.textRenderer, nick, px + pw / 2, py + ph - 14,
+                CheatClient.espEnabled ? 0xFFFF3333 : ACCENT_SOFT);
     }
+
+    private float[] projectPreview(int cx, int cy, float scale, float yaw, float pitch, float x, float y, float z) {
+        float y0 = y - 16f;
+        float cosY = (float) Math.cos(yaw), sinY = (float) Math.sin(yaw);
+        float cosP = (float) Math.cos(pitch), sinP = (float) Math.sin(pitch);
+
+        float rx = x * cosY + z * sinY;
+        float rz = -x * sinY + z * cosY;
+        float ry = y0 * cosP - rz * sinP;
+        float rz2 = y0 * sinP + rz * cosP;
+
+        float zCam = rz2 + 45f;
+        float persp = 35f / zCam;
+        float sx = cx + rx * scale * persp;
+        float sy = cy - ry * scale * persp;
+        return new float[]{sx, sy, zCam};
+    }
+
+    private void addSkinBox(List<PreviewQuad> out, int cx, int cy, float scale, float yaw, float pitch,
+                            float x1, float y1, float z1, float x2, float y2, float z2,
+                            int u, int v, int w, int h, int d, float tw, float th) {
+        // Front (-Z)
+        addSkinQuad(out, cx, cy, scale, yaw, pitch,
+                new float[]{x1, y2, z1}, new float[]{x2, y2, z1}, new float[]{x2, y1, z1}, new float[]{x1, y1, z1},
+                (u + d) / tw, (v + d) / th, (u + d + w) / tw, (v + d + h) / th);
+        // Back (+Z)
+        addSkinQuad(out, cx, cy, scale, yaw, pitch,
+                new float[]{x2, y2, z2}, new float[]{x1, y2, z2}, new float[]{x1, y1, z2}, new float[]{x2, y1, z2},
+                (u + d + w + d) / tw, (v + d) / th, (u + d + w + d + w) / tw, (v + d + h) / th);
+        // Right (-X)
+        addSkinQuad(out, cx, cy, scale, yaw, pitch,
+                new float[]{x1, y2, z1}, new float[]{x1, y2, z2}, new float[]{x1, y1, z2}, new float[]{x1, y1, z1},
+                u / tw, (v + d) / th, (u + d) / tw, (v + d + h) / th);
+        // Left (+X)
+        addSkinQuad(out, cx, cy, scale, yaw, pitch,
+                new float[]{x2, y2, z2}, new float[]{x2, y2, z1}, new float[]{x2, y1, z1}, new float[]{x2, y1, z2},
+                (u + d + w) / tw, (v + d) / th, (u + d + w + d) / tw, (v + d + h) / th);
+        // Top (+Y)
+        addSkinQuad(out, cx, cy, scale, yaw, pitch,
+                new float[]{x1, y2, z2}, new float[]{x2, y2, z2}, new float[]{x2, y2, z1}, new float[]{x1, y2, z1},
+                (u + d) / tw, v / th, (u + d + w) / tw, (v + d) / th);
+        // Bottom (-Y)
+        addSkinQuad(out, cx, cy, scale, yaw, pitch,
+                new float[]{x1, y1, z1}, new float[]{x2, y1, z1}, new float[]{x2, y1, z2}, new float[]{x1, y1, z2},
+                (u + d + w) / tw, v / th, (u + d + w + w) / tw, (v + d) / th);
+    }
+
+    private void addSkinQuad(List<PreviewQuad> out, int cx, int cy, float scale, float yaw, float pitch,
+                             float[] p1, float[] p2, float[] p3, float[] p4,
+                             float u1, float v1, float u2, float v2) {
+        float[] a = projectPreview(cx, cy, scale, yaw, pitch, p1[0], p1[1], p1[2]);
+        float[] b = projectPreview(cx, cy, scale, yaw, pitch, p2[0], p2[1], p2[2]);
+        float[] c = projectPreview(cx, cy, scale, yaw, pitch, p3[0], p3[1], p3[2]);
+        float[] e = projectPreview(cx, cy, scale, yaw, pitch, p4[0], p4[1], p4[2]);
+
+        float cross = (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]);
+        if (cross <= 0) return;
+
+        float[][] proj = {
+                {a[0], a[1]}, {b[0], b[1]}, {c[0], c[1]}, {e[0], e[1]}
+        };
+        float depth = (a[2] + b[2] + c[2] + e[2]) * 0.25f;
+        out.add(new PreviewQuad(proj, u1, v1, u2, v2, depth));
+    }
+
+    private void drawPreviewEspBox(DrawContext context, int cx, int cy, float scale, float yaw, float pitch,
+                                   float x1, float y1, float z1, float x2, float y2, float z2, int color) {
+        float[][] p = new float[8][];
+        p[0] = projectPreview(cx, cy, scale, yaw, pitch, x1, y1, z1);
+        p[1] = projectPreview(cx, cy, scale, yaw, pitch, x1, y1, z2);
+        p[2] = projectPreview(cx, cy, scale, yaw, pitch, x2, y1, z2);
+        p[3] = projectPreview(cx, cy, scale, yaw, pitch, x2, y1, z1);
+        p[4] = projectPreview(cx, cy, scale, yaw, pitch, x1, y2, z1);
+        p[5] = projectPreview(cx, cy, scale, yaw, pitch, x1, y2, z2);
+        p[6] = projectPreview(cx, cy, scale, yaw, pitch, x2, y2, z2);
+        p[7] = projectPreview(cx, cy, scale, yaw, pitch, x2, y2, z1);
+
+        int[][] edges = {
+                {0, 1}, {1, 2}, {2, 3}, {3, 0},
+                {4, 5}, {5, 6}, {6, 7}, {7, 4},
+                {0, 4}, {1, 5}, {2, 6}, {3, 7}
+        };
+        for (int[] e : edges) drawPreviewLine(context, p[e[0]], p[e[1]], color);
+
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (float[] pt : p) {
+            minX = Math.min(minX, pt[0]);
+            minY = Math.min(minY, pt[1]);
+            maxY = Math.max(maxY, pt[1]);
+        }
+        int bx = (int) minX - 5;
+        int by = (int) minY;
+        int bh = (int) (maxY - minY);
+        context.fill(bx, by, bx + 2, by + bh, 0xFF222222);
+        context.fill(bx, by, bx + 2, by + bh, 0xFF00FF66);
+    }
+
+    private void drawPreviewLine(DrawContext context, float[] p1, float[] p2, int color) {
+        if (p1 == null || p2 == null) return;
+        int x1 = (int) p1[0], y1 = (int) p1[1], x2 = (int) p2[0], y2 = (int) p2[1];
+        int dx = Math.abs(x2 - x1), dy = Math.abs(y2 - y1);
+        int sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
+        int err = dx - dy;
+        while (true) {
+            context.fill(x1, y1, x1 + 1, y1 + 1, color);
+            if (x1 == x2 && y1 == y2) break;
+            int e2 = 2 * err;
+            if (e2 > -dy) { err -= dy; x1 += sx; }
+            if (e2 < dx) { err += dx; y1 += sy; }
+        }
+    }
+
+    // ================= MUSIC =================
 
     private void renderMusicWindow(DrawContext context, int mouseX, int mouseY) {
         int w = 320, h = 210;
@@ -394,8 +565,15 @@ public class ConfigScreen extends Screen {
         context.drawCenteredTextWithShadow(this.textRenderer, "EN", bx + bw * 3 / 4, by + 4, !isRussian ? 0xFFFFFF : TEXT_DIM);
     }
 
+    // ================= SETTINGS =================
+
+    private int settingsOverlayHeight() {
+        if ("SwingAnim".equals(openSettings) && swingPosOpen) return 294;
+        return 200;
+    }
+
     private void renderSettingsOverlay(DrawContext context, int mouseX, int mouseY) {
-        int w = 220, h = 200;
+        int w = 220, h = settingsOverlayHeight();
         int x = (this.width - w) / 2;
         int y = (this.height - h) / 2;
 
@@ -424,7 +602,9 @@ public class ConfigScreen extends Screen {
                 case 2 -> L("Slide", "Сдвиг");
                 case 3 -> L("Rotate", "Вращение");
                 case 4 -> L("Wave", "Волна");
-                default -> L("Custom", "Кастом");
+                case 5 -> L("Custom", "Кастом");
+                case 6 -> L("Side", "Боком");
+                default -> L("Side", "Боком");
             };
             drawModeButton(context, L("Animation: ", "Анимация: "), mode, x + 12, rowY, mouseX, mouseY);
             drawModeButton(context, L("Position: ", "Положение: "), swingPosOpen ? L("OPEN", "ОТКР") : L("CLOSED", "ЗАКР"), x + 12, rowY + 26, mouseX, mouseY);
@@ -433,6 +613,10 @@ public class ConfigScreen extends Screen {
                 drawSetting(context, "X", String.format("%.2f", CheatClient.swingPosX), x + 12, rowY + 78, mouseX, mouseY);
                 drawSetting(context, "Y", String.format("%.2f", CheatClient.swingPosY), x + 12, rowY + 104, mouseX, mouseY);
                 drawSetting(context, "Z", String.format("%.2f", CheatClient.swingPosZ), x + 12, rowY + 130, mouseX, mouseY);
+                drawSetting(context, "RotX", String.format("%.0f", CheatClient.swingRotX), x + 12, rowY + 156, mouseX, mouseY);
+                drawSetting(context, "RotY", String.format("%.0f", CheatClient.swingRotY), x + 12, rowY + 182, mouseX, mouseY);
+                drawSetting(context, "RotZ", String.format("%.0f", CheatClient.swingRotZ), x + 12, rowY + 208, mouseX, mouseY);
+                drawModeButton(context, L("Preset: ", "Пресет: "), L("SIDE (Боком)", "БОКОМ"), x + 12, rowY + 234, mouseX, mouseY);
             }
         } else if ("CustomSky".equals(openSettings)) {
             drawSetting(context, L("Alpha", "Прозрачность"), String.format("%.2f", CheatClient.skyAlpha), x + 12, rowY, mouseX, mouseY);
@@ -534,6 +718,17 @@ public class ConfigScreen extends Screen {
         context.drawTextWithShadow(this.textRenderer, name, x + 4, y + 4, state ? 0xFFFFFF : TEXT_DIM);
     }
 
+    private void applySidePreset() {
+        CheatClient.swingPosEnabled = true;
+        CheatClient.swingPosX = 0.0f;
+        CheatClient.swingPosY = -0.10f;
+        CheatClient.swingPosZ = 0.0f;
+        CheatClient.swingRotX = -10.0f;
+        CheatClient.swingRotY = 75.0f;
+        CheatClient.swingRotZ = -25.0f;
+        ConfigManager.save();
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         int bx = 8, by = this.height - 22, bw = 54, bh = 16;
@@ -589,7 +784,7 @@ public class ConfigScreen extends Screen {
         else searchFocused = false;
 
         if (openSettings != null) {
-            int w = 220, h = 200;
+            int w = 220, h = settingsOverlayHeight();
             int ox = (this.width - w) / 2, oy = (this.height - h) / 2;
             if (inRect(mouseX, mouseY, ox + w - 58, oy + 5, 52, 14)) { openSettings = null; swingPosOpen = false; return true; }
             int rowY = oy + 30;
@@ -608,7 +803,7 @@ public class ConfigScreen extends Screen {
             } else if ("Freelook".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { waitingForBind = 3; openSettings = null; return true; }
             } else if ("SwingAnim".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.swingAnimMode = (CheatClient.swingAnimMode + 1) % 6; ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.swingAnimMode = (CheatClient.swingAnimMode + 1) % 7; ConfigManager.save(); return true; }
                 if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 190, 18)) { swingPosOpen = !swingPosOpen; return true; }
                 if (swingPosOpen) {
                     if (inRect(mouseX, mouseY, ox + 12, rowY + 52, 190, 18)) { CheatClient.swingPosEnabled = !CheatClient.swingPosEnabled; ConfigManager.save(); return true; }
@@ -618,6 +813,13 @@ public class ConfigScreen extends Screen {
                     if (clickPlus(mouseX, mouseY, ox + 12, rowY + 104)) { CheatClient.swingPosY += 0.02f; ConfigManager.save(); return true; }
                     if (clickMinus(mouseX, mouseY, ox + 12, rowY + 130)) { CheatClient.swingPosZ -= 0.02f; ConfigManager.save(); return true; }
                     if (clickPlus(mouseX, mouseY, ox + 12, rowY + 130)) { CheatClient.swingPosZ += 0.02f; ConfigManager.save(); return true; }
+                    if (clickMinus(mouseX, mouseY, ox + 12, rowY + 156)) { CheatClient.swingRotX -= 5f; ConfigManager.save(); return true; }
+                    if (clickPlus(mouseX, mouseY, ox + 12, rowY + 156)) { CheatClient.swingRotX += 5f; ConfigManager.save(); return true; }
+                    if (clickMinus(mouseX, mouseY, ox + 12, rowY + 182)) { CheatClient.swingRotY -= 5f; ConfigManager.save(); return true; }
+                    if (clickPlus(mouseX, mouseY, ox + 12, rowY + 182)) { CheatClient.swingRotY += 5f; ConfigManager.save(); return true; }
+                    if (clickMinus(mouseX, mouseY, ox + 12, rowY + 208)) { CheatClient.swingRotZ -= 5f; ConfigManager.save(); return true; }
+                    if (clickPlus(mouseX, mouseY, ox + 12, rowY + 208)) { CheatClient.swingRotZ += 5f; ConfigManager.save(); return true; }
+                    if (inRect(mouseX, mouseY, ox + 12, rowY + 234, 190, 18)) { applySidePreset(); return true; }
                 }
             } else if ("CustomSky".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.skyAlpha = Math.max(0.05f, CheatClient.skyAlpha - 0.05f); ConfigManager.save(); return true; }
