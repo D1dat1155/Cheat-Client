@@ -10,6 +10,7 @@ import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
+import net.minecraft.client.texture.PlayerSkin;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -160,28 +161,33 @@ public class ConfigScreen extends Screen {
         renderBackground(context, mouseX, mouseY, delta);
         Snowfall.render(context, this.width, this.height);
 
-        drawPreviewPanel(context);
+        int previewW = 86;
+        int previewGap = 4;
+        int colGap = 4;
+        int maxMenuW = 520;
 
-        int previewW = 82;
-        int previewX = 4;
-        int gap = 4;
-        int menuStartX = previewX + previewW + 6;
-        int available = this.width - menuStartX - 4;
-        int totalW = Math.min(available, 520);
-        if (totalW < 260) totalW = Math.max(200, available);
-        int colW = (totalW - gap * 4) / 5;
+        int avail = this.width - 8;
+        int menuW = Math.min(maxMenuW, avail - previewW - previewGap);
+        if (menuW < 240) menuW = Math.max(200, avail - previewW - previewGap);
+
+        int totalBlockW = previewW + previewGap + menuW;
+        int blockStartX = Math.max(4, (this.width - totalBlockW) / 2);
+        int previewX = blockStartX;
+        int menuStartX = blockStartX + previewW + previewGap;
+        int colW = (menuW - colGap * 4) / 5;
 
         int maxColH = 224;
         int bottomSpace = 42;
         int colH = Math.min(maxColH, this.height - bottomSpace - 20);
         if (colH < 120) colH = Math.max(100, this.height - 30);
 
-        int startX = menuStartX + Math.max(0, (available - totalW) / 2);
         int topY = Math.max(14, (this.height - colH - bottomSpace) / 2 + 4);
+
+        drawPreviewPanel(context, previewX, topY, previewW, colH);
 
         context.drawTextWithShadow(this.textRenderer,
                 "D1dat Client | " + MinecraftClient.getInstance().getCurrentFps() + " FPS",
-                startX, Math.max(4, topY - 12), 0xFFB9B4D0);
+                menuStartX, Math.max(4, topY - 12), 0xFFB9B4D0);
 
         int listAreaH = colH - 24;
         int rowH = 14;
@@ -190,7 +196,7 @@ public class ConfigScreen extends Screen {
         String q = searchQuery.isEmpty() ? null : searchQuery.toLowerCase();
 
         for (int c = 0; c < 5; c++) {
-            int x = startX + c * (colW + gap);
+            int x = menuStartX + c * (colW + colGap);
             int y = topY;
 
             drawRoundedPanel(context, x, y, colW, colH, 8, COL_BG, COL_BORDER);
@@ -270,49 +276,51 @@ public class ConfigScreen extends Screen {
         }
     }
 
-    private void drawPreviewPanel(DrawContext context) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null) return;
-
-        int pw = 82;
-        int ph = Math.min(190, this.height - 80);
-        int px = 4;
-        int py = 30;
-
+    private void drawPreviewPanel(DrawContext context, int px, int py, int pw, int ph) {
         drawRoundedPanel(context, px, py, pw, ph, 8, COL_BG, CheatClient.playerOutlineEnabled ? ACCENT : COL_BORDER);
         drawRoundedRect(context, px + 1, py + 1, pw - 2, 18, 7, COL_HEADER_BG);
         context.drawCenteredTextWithShadow(this.textRenderer, "PREVIEW", px + pw / 2, py + 6, TEXT_MAIN);
         context.fill(px + 4, py + 20, px + pw - 4, py + 21, COL_LINE);
 
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.player == null) return;
+
         Identifier skin = client.player.getSkinTextures().texture();
         if (skin != null) {
             float cx = px + pw / 2.0f;
-            float cy = py + 26.0f + (ph - 42) / 2.0f;
-            float scale = 3.6f;
+            float cy = py + 24.0f + (ph - 40.0f) / 2.0f;
+
+            float perspBase = 35f / 45f;
+            float scaleByH = (ph - 48f) / (32f * perspBase);
+            float scaleByW = (pw - 14f) / (16f * perspBase);
+            float scale = Math.max(2.4f, Math.min(scaleByH, scaleByW));
 
             long time = System.currentTimeMillis();
             float yaw = (float) Math.toRadians((time % 6000) / 6000.0 * 360.0);
-            float pitch = (float) Math.toRadians(-12.0 + Math.sin(time / 700.0) * 4.0);
-            float bob = (float) Math.sin(time / 450.0) * 1.5f;
+            float pitch = (float) Math.toRadians(-10.0 + Math.sin(time / 700.0) * 4.0);
+            float bob = (float) Math.sin(time / 450.0) * 1.0f;
+
+            boolean slim = client.player.getSkinTextures().model() == PlayerSkin.Model.SLIM;
+            float armW = slim ? 3f : 4f;
+            float armX = slim ? 2f : 2f;
+            float armU = slim ? 40f : 40f;
+            float armOutX = slim ? 2f : 4f;
 
             List<PreviewQuad> quads = new ArrayList<>();
             float tw = 64f, th = 64f;
 
-            // Базовый слой
+            // Правая нога
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 0, -2, 0, 12, 2, 0, 16, 4, 12, 4, tw, th);
+            // Левая нога
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 0, 0, -2, 4, 12, 2, 16, 48, 4, 12, 4, tw, th);
+            // Тело
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 12, -2, 4, 24, 2, 16, 16, 8, 12, 4, tw, th);
-            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -8, 12, -2, -4, 24, 2, 40, 16, 4, 12, 4, tw, th);
-            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 4, 12, -2, 8, 24, 2, 32, 48, 4, 12, 4, tw, th);
+            // Правая рука
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4 - armOutX, 12, -2, -4, 24, 2, 40, 16, armW, 12, 4, tw, th);
+            // Левая рука
+            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 4, 12, -2, 4 + armOutX, 24, 2, 32, 48, armW, 12, 4, tw, th);
+            // Голова
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 24, -4, 4, 32, 4, 0, 0, 8, 8, 8, tw, th);
-
-            // Второй слой (шапка / куртка / рукава / штаны)
-            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4.25f, 0, -2.25f, 0.25f, 12.25f, 2.25f, 0, 32, 4, 12, 4, tw, th);
-            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -0.25f, 0, -2.25f, 4.25f, 12.25f, 2.25f, 0, 48, 4, 12, 4, tw, th);
-            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4.25f, 12, -2.25f, 4.25f, 24.25f, 2.25f, 16, 32, 8, 12, 4, tw, th);
-            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -8.25f, 12, -2.25f, -3.75f, 24.25f, 2.25f, 40, 32, 4, 12, 4, tw, th);
-            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 3.75f, 12, -2.25f, 8.25f, 24.25f, 2.25f, 48, 48, 4, 12, 4, tw, th);
-            addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4.5f, 23.5f, -4.5f, 4.5f, 32.5f, 4.5f, 32, 0, 8, 8, 8, tw, th);
 
             quads.sort(Comparator.comparingDouble(q -> -q.depth));
 
@@ -335,10 +343,8 @@ public class ConfigScreen extends Screen {
             RenderSystem.disableBlend();
             RenderSystem.enableDepthTest();
 
-            // 3D ESP на превью
             if (CheatClient.espEnabled) {
                 drawPreviewEspBox(context, cx, cy + bob, scale, yaw, pitch, -4.8f, -0.5f, -4.8f, 4.8f, 32.8f, 4.8f, 0xFFFF3333);
-                context.drawCenteredTextWithShadow(this.textRenderer, "ESP", (int) cx, py + 22, 0xFFFF3333);
             }
 
             if (CheatClient.targetEspEnabled) {
@@ -372,7 +378,7 @@ public class ConfigScreen extends Screen {
         float persp = 35f / zCam;
         float sx = cx + rx * scale * persp;
         float sy = cy - ry * scale * persp;
-        return new float[]{sx, sy, zCam};
+        return new float[]{sx, sy, rx, ry, rz2};
     }
 
     private void addSkinBox(List<PreviewQuad> out, float cx, float cy, float scale, float yaw, float pitch,
@@ -386,13 +392,13 @@ public class ConfigScreen extends Screen {
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
                 new float[]{x2, y2, z2}, new float[]{x1, y2, z2}, new float[]{x1, y1, z2}, new float[]{x2, y1, z2},
                 (u + d + w + d) / tw, (v + d) / th, (u + d + w + d + w) / tw, (v + d + h) / th);
-        // Right (-X)
+        // Right (-X) — исправлен порядок под правильный winding
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
-                new float[]{x1, y2, z1}, new float[]{x1, y2, z2}, new float[]{x1, y1, z2}, new float[]{x1, y1, z1},
+                new float[]{x1, y2, z2}, new float[]{x1, y2, z1}, new float[]{x1, y1, z1}, new float[]{x1, y1, z2},
                 u / tw, (v + d) / th, (u + d) / tw, (v + d + h) / th);
-        // Left (+X)
+        // Left (+X) — исправлен порядок под правильный winding
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
-                new float[]{x2, y2, z2}, new float[]{x2, y2, z1}, new float[]{x2, y1, z1}, new float[]{x2, y1, z2},
+                new float[]{x2, y2, z1}, new float[]{x2, y2, z2}, new float[]{x2, y1, z2}, new float[]{x2, y1, z1},
                 (u + d + w) / tw, (v + d) / th, (u + d + w + d) / tw, (v + d + h) / th);
         // Top (+Y)
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
@@ -412,10 +418,28 @@ public class ConfigScreen extends Screen {
         float[] c = projectPreview(cx, cy, scale, yaw, pitch, p3[0], p3[1], p3[2]);
         float[] e = projectPreview(cx, cy, scale, yaw, pitch, p4[0], p4[1], p4[2]);
 
+        // Backface culling в 3D-пространстве камеры
+        float ux = b[2] - a[2], uy = b[3] - a[3], uz = b[4] - a[4];
+        float vx = c[2] - a[2], vy = c[3] - a[3], vz = c[4] - a[4];
+        float nx = uy * vz - uz * vy;
+        float ny = uz * vx - ux * vz;
+        float nz = ux * vy - uy * vx;
+
+        float centerX = (a[2] + b[2] + c[2] + e[2]) * 0.25f;
+        float centerY = (a[3] + b[3] + c[3] + e[3]) * 0.25f;
+        float centerZ = (a[4] + b[4] + c[4] + e[4]) * 0.25f;
+
+        float camX = -centerX;
+        float camY = -centerY;
+        float camZ = -45f - centerZ;
+
+        float dot = nx * camX + ny * camY + nz * camZ;
+        if (dot <= 0.0f) return;
+
         float[][] proj = {
                 {a[0], a[1]}, {b[0], b[1]}, {c[0], c[1]}, {e[0], e[1]}
         };
-        float depth = (a[2] + b[2] + c[2] + e[2]) * 0.25f;
+        float depth = (a[4] + b[4] + c[4] + e[4]) * 0.25f;
         out.add(new PreviewQuad(proj, u1, v1, u2, v2, depth));
     }
 
@@ -596,15 +620,15 @@ public class ConfigScreen extends Screen {
         } else if ("Freelook".equals(openSettings)) {
             drawModeButton(context, L("Bind: ", "Клавиша: "), bindName(CheatClient.bindFreelook), x + 12, rowY, mouseX, mouseY);
         } else if ("SwingAnim".equals(openSettings)) {
-            String mode = switch (CheatClient.swingAnimMode) {
+            int animMode = Math.min(Math.max(CheatClient.swingAnimMode, 0), 5);
+            String mode = switch (animMode) {
                 case 0 -> L("Default", "Стандарт");
                 case 1 -> L("Smooth", "Плавная");
                 case 2 -> L("Slide", "Сдвиг");
                 case 3 -> L("Rotate", "Вращение");
                 case 4 -> L("Wave", "Волна");
                 case 5 -> L("Custom", "Кастом");
-                case 6 -> L("Side", "Боком");
-                default -> L("Side", "Боком");
+                default -> L("Default", "Стандарт");
             };
             drawModeButton(context, L("Animation: ", "Анимация: "), mode, x + 12, rowY, mouseX, mouseY);
             drawModeButton(context, L("Position: ", "Положение: "), swingPosOpen ? L("OPEN", "ОТКР") : L("CLOSED", "ЗАКР"), x + 12, rowY + 26, mouseX, mouseY);
@@ -803,7 +827,12 @@ public class ConfigScreen extends Screen {
             } else if ("Freelook".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { waitingForBind = 3; openSettings = null; return true; }
             } else if ("SwingAnim".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.swingAnimMode = (CheatClient.swingAnimMode + 1) % 7; ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) {
+                    int animMode = Math.min(Math.max(CheatClient.swingAnimMode, 0), 5);
+                    CheatClient.swingAnimMode = (animMode + 1) % 6;
+                    ConfigManager.save();
+                    return true;
+                }
                 if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 190, 18)) { swingPosOpen = !swingPosOpen; return true; }
                 if (swingPosOpen) {
                     if (inRect(mouseX, mouseY, ox + 12, rowY + 52, 190, 18)) { CheatClient.swingPosEnabled = !CheatClient.swingPosEnabled; ConfigManager.save(); return true; }
@@ -866,212 +895,4 @@ public class ConfigScreen extends Screen {
             } else if ("WorldParticles".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.worldParticleType = (CheatClient.worldParticleType + 1) % 4; ConfigManager.save(); return true; }
             } else if ("HitSound".equals(openSettings)) {
-                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.hitSoundType = (CheatClient.hitSoundType + 1) % 4; ConfigManager.save(); return true; }
-            }
-            return true;
-        }
-
-        int previewW = 82;
-        int menuStartX = 4 + previewW + 6;
-        int available = this.width - menuStartX - 4;
-        int gap = 4;
-        int totalW = Math.min(available, 520);
-        if (totalW < 260) totalW = Math.max(200, available);
-        int colW = (totalW - gap * 4) / 5;
-
-        int maxColH = 224;
-        int bottomSpace = 42;
-        int colH = Math.min(maxColH, this.height - bottomSpace - 20);
-        if (colH < 120) colH = Math.max(100, this.height - 30);
-
-        int startX = menuStartX + Math.max(0, (available - totalW) / 2);
-        int topY = Math.max(14, (this.height - colH - bottomSpace) / 2 + 4);
-
-        int listAreaH = colH - 24;
-        int rowH = 14;
-        if (listAreaH / 16 < 16) rowH = Math.max(8, listAreaH / 16);
-
-        String q = searchQuery.isEmpty() ? null : searchQuery.toLowerCase();
-
-        for (int c = 0; c < 5; c++) {
-            int x = startX + c * (colW + gap);
-            int y = topY;
-            if (!inRect(mouseX, mouseY, x, y, colW, colH)) continue;
-
-            int listY = y + 25;
-            for (ModuleItem m : MODULES) {
-                if (!m.category.equals(CAT_IDS[c])) continue;
-                if (q != null && !m.searchKey.contains(q)) continue;
-
-                int rightZoneX = x + (int)(colW * 0.72);
-                if (inRect(mouseX, mouseY, rightZoneX, listY, colW - (rightZoneX - x) - 2, rowH) && m.hasSettings) {
-                    openSettings = m.id; swingPosOpen = false; return true;
-                } else if (inRect(mouseX, mouseY, x + 2, listY, colW - 4, rowH)) {
-                    if ("SaveConfig".equals(m.id)) {
-                        ConfigManager.save();
-                        CheatClient.sendNotification(isRussian ? "Конфиг сохранен!" : "Config saved!");
-                    } else if ("ResetConfig".equals(m.id)) {
-                        resetDefaults();
-                        CheatClient.sendNotification(isRussian ? "Конфиг сброшен!" : "Config reset!");
-                    } else {
-                        toggleModule(m.id);
-                    }
-                    return true;
-                }
-                listY += rowH;
-            }
-        }
-
-        if (inRect(mouseX, mouseY, startX, topY, totalW, colH)) {
-            if (CheatClient.watermarkEnabled && inRect(mouseX, mouseY, CheatClient.watermarkX, CheatClient.watermarkY, 100, 14)) {
-                isDraggingWatermark = true; dragOffsetX = mouseX - CheatClient.watermarkX; dragOffsetY = mouseY - CheatClient.watermarkY; return true;
-            }
-            if (CheatClient.targetHudEnabled && inRect(mouseX, mouseY, CheatClient.targetHudX, CheatClient.targetHudY, 120, 40)) {
-                isDraggingTargetHud = true; dragOffsetX = mouseX - CheatClient.targetHudX; dragOffsetY = mouseY - CheatClient.targetHudY; return true;
-            }
-            if (CheatClient.arrayListEnabled && inRect(mouseX, mouseY, CheatClient.arrayListX, CheatClient.arrayListY - 12, 60, 27)) {
-                isDraggingArrayList = true; dragOffsetX = mouseX - CheatClient.arrayListX; dragOffsetY = mouseY - CheatClient.arrayListY; return true;
-            }
-            if (CheatClient.keybindsHudEnabled && inRect(mouseX, mouseY, CheatClient.keybindsX, CheatClient.keybindsY - 12, 80, 27)) {
-                isDraggingKeybinds = true; dragOffsetX = mouseX - CheatClient.keybindsX; dragOffsetY = mouseY - CheatClient.keybindsY; return true;
-            }
-            if (CheatClient.positionHudEnabled && inRect(mouseX, mouseY, CheatClient.positionX, CheatClient.positionY - 2, 70, 24)) {
-                isDraggingPosition = true; dragOffsetX = mouseX - CheatClient.positionX; dragOffsetY = mouseY - CheatClient.positionY; return true;
-            }
-            if (CheatClient.armorHudEnabled && inRect(mouseX, mouseY, CheatClient.armorX, CheatClient.armorY - 2, 90, 22)) {
-                isDraggingArmor = true; dragOffsetX = mouseX - CheatClient.armorX; dragOffsetY = mouseY - CheatClient.armorY; return true;
-            }
-            if (CheatClient.viewModelEnabled && inRect(mouseX, mouseY, CheatClient.viewModelDragX, CheatClient.viewModelDragY, 60, 20)) {
-                isDraggingViewModel = true; dragOffsetX = mouseX - CheatClient.viewModelDragX; dragOffsetY = mouseY - CheatClient.viewModelDragY; return true;
-            }
-        }
-
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    private void toggleModule(String name) {
-        switch (name) {
-            case "KillAura" -> CheatClient.killAuraEnabled = !CheatClient.killAuraEnabled;
-            case "AutoTotem" -> CheatClient.autoTotemEnabled = !CheatClient.autoTotemEnabled;
-            case "NoFriendDamage" -> CheatClient.noFriendDamageEnabled = !CheatClient.noFriendDamageEnabled;
-            case "TeamCheck" -> CheatClient.teamCheckEnabled = !CheatClient.teamCheckEnabled;
-            case "Scaffold" -> CheatClient.scaffoldEnabled = !CheatClient.scaffoldEnabled;
-            case "AutoSprint" -> CheatClient.autosprintEnabled = !CheatClient.autosprintEnabled;
-            case "FreeCam" -> CheatClient.freeCamEnabled = !CheatClient.freeCamEnabled;
-            case "ESP" -> CheatClient.espEnabled = !CheatClient.espEnabled;
-            case "TargetESP" -> CheatClient.targetEspEnabled = !CheatClient.targetEspEnabled;
-            case "PlayerOutline" -> CheatClient.playerOutlineEnabled = !CheatClient.playerOutlineEnabled;
-            case "ChestESP" -> CheatClient.chestEspEnabled = !CheatClient.chestEspEnabled;
-            case "X-Ray" -> CheatClient.xrayEnabled = !CheatClient.xrayEnabled;
-            case "GigaHat" -> CheatClient.gigaHatEnabled = !CheatClient.gigaHatEnabled;
-            case "JumpCircle" -> CheatClient.jumpCircleEnabled = !CheatClient.jumpCircleEnabled;
-            case "BlockOverlay" -> CheatClient.blockOverlayEnabled = !CheatClient.blockOverlayEnabled;
-            case "Weather" -> CheatClient.weatherEnabled = !CheatClient.weatherEnabled;
-            case "Fog" -> CheatClient.fogEnabled = !CheatClient.fogEnabled;
-            case "NoFire" -> CheatClient.noFireEnabled = !CheatClient.noFireEnabled;
-            case "WorldParticles" -> CheatClient.worldParticlesEnabled = !CheatClient.worldParticlesEnabled;
-            case "WorldSnow" -> CheatClient.worldSnowEnabled = !CheatClient.worldSnowEnabled;
-            case "ViewModel" -> CheatClient.viewModelEnabled = !CheatClient.viewModelEnabled;
-            case "SwingAnim" -> CheatClient.swingAnimEnabled = !CheatClient.swingAnimEnabled;
-            case "CustomSky" -> CheatClient.customSkyEnabled = !CheatClient.customSkyEnabled;
-            case "HitParticles" -> CheatClient.hitParticlesEnabled = !CheatClient.hitParticlesEnabled;
-            case "Watermark" -> CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled;
-            case "ArrayList" -> CheatClient.arrayListEnabled = !CheatClient.arrayListEnabled;
-            case "KeybindsHUD" -> CheatClient.keybindsHudEnabled = !CheatClient.keybindsHudEnabled;
-            case "PositionHUD" -> CheatClient.positionHudEnabled = !CheatClient.positionHudEnabled;
-            case "Compass" -> CheatClient.compassEnabled = !CheatClient.compassEnabled;
-            case "ArmorHUD" -> CheatClient.armorHudEnabled = !CheatClient.armorHudEnabled;
-            case "TargetHUD" -> CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled;
-            case "MusicHUD" -> CheatClient.musicHudEnabled = !CheatClient.musicHudEnabled;
-            case "Freelook" -> CheatClient.freelookEnabled = !CheatClient.freelookEnabled;
-            case "HitSound" -> CheatClient.hitSoundEnabled = !CheatClient.hitSoundEnabled;
-        }
-        ConfigManager.save();
-    }
-
-    private void resetDefaults() {
-        CheatClient.snowRange = 25f; CheatClient.snowCount = 150; CheatClient.snowSize = 2f;
-        CheatClient.killAuraRange = 2.8f; CheatClient.killAuraCps = 5;
-        CheatClient.autoTotemHealth = 10f; CheatClient.chestEspRange = 32f; CheatClient.xrayRange = 80f;
-        CheatClient.swingAnimMode = 0; CheatClient.swingAnimIntensity = 1f;
-        CheatClient.swingHandRotX = 0f; CheatClient.swingHandRotY = 0f; CheatClient.swingHandRotZ = 0f;
-        CheatClient.swingPosEnabled = false; CheatClient.swingPosX = 0; CheatClient.swingPosY = 0; CheatClient.swingPosZ = 0;
-        CheatClient.swingRotX = 0; CheatClient.swingRotY = 0; CheatClient.swingRotZ = 0;
-        CheatClient.skyAlpha = 0.35f; CheatClient.hitParticleCount = 5;
-        CheatClient.gigaHatSize = 0.45f; CheatClient.gigaHatSpeed = 1.0f;
-        CheatClient.jumpCircleTime = 20; CheatClient.jumpCircleRadius = 1.5f;
-        ConfigManager.save();
-    }
-
-    private boolean clickMinus(double mx, double my, int x, int y) { return inRect(mx, my, x + 110, y, 20, 18); }
-    private boolean clickPlus(double mx, double my, int x, int y) { return inRect(mx, my, x + 136, y, 20, 18); }
-    private boolean clickOre(double mx, double my, int x, int y) { return inRect(mx, my, x, y, 64, 15); }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
-        if (isDraggingWatermark) { CheatClient.watermarkX = (int)(mouseX - dragOffsetX); CheatClient.watermarkY = (int)(mouseY - dragOffsetY); return true; }
-        if (isDraggingTargetHud) { CheatClient.targetHudX = (int)(mouseX - dragOffsetX); CheatClient.targetHudY = (int)(mouseY - dragOffsetY); return true; }
-        if (isDraggingArrayList) { CheatClient.arrayListX = (int)(mouseX - dragOffsetX); CheatClient.arrayListY = (int)(mouseY - dragOffsetY); return true; }
-        if (isDraggingKeybinds) { CheatClient.keybindsX = (int)(mouseX - dragOffsetX); CheatClient.keybindsY = (int)(mouseY - dragOffsetY); return true; }
-        if (isDraggingPosition) { CheatClient.positionX = (int)(mouseX - dragOffsetX); CheatClient.positionY = (int)(mouseY - dragOffsetY); return true; }
-        if (isDraggingArmor) { CheatClient.armorX = (int)(mouseX - dragOffsetX); CheatClient.armorY = (int)(mouseY - dragOffsetY); return true; }
-        if (isDraggingViewModel) {
-            CheatClient.viewModelDragX = (int)(mouseX - dragOffsetX);
-            CheatClient.viewModelDragY = (int)(mouseY - dragOffsetY);
-            CheatClient.viewModelX = (CheatClient.viewModelDragX - (this.width / 2.0f)) / 100.0f;
-            CheatClient.viewModelY = (CheatClient.viewModelDragY - (this.height / 2.0f)) / 100.0f;
-            return true;
-        }
-        return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            isDraggingWatermark = isDraggingTargetHud = isDraggingArrayList = false;
-            isDraggingKeybinds = isDraggingPosition = isDraggingArmor = isDraggingViewModel = false;
-            ConfigManager.save();
-        }
-        return super.mouseReleased(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean charTyped(char chr, int modifiers) {
-        if (musicSearchFocused && musicQuery.length() < 30 && chr >= 32 && chr != 127) { musicQuery += chr; return true; }
-        if (searchFocused && searchQuery.length() < 20 && chr >= 32 && chr != 127) { searchQuery += chr; return true; }
-        return super.charTyped(chr, modifiers);
-    }
-
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (waitingForBind != -1) {
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_DELETE) {
-                if (waitingForBind == 0) CheatClient.bindKillAura = GLFW.GLFW_KEY_UNKNOWN;
-                else if (waitingForBind == 1) CheatClient.bindScaffold = GLFW.GLFW_KEY_UNKNOWN;
-                else if (waitingForBind == 2) CheatClient.bindFreeCam = GLFW.GLFW_KEY_UNKNOWN;
-                else if (waitingForBind == 3) CheatClient.bindFreelook = GLFW.GLFW_KEY_UNKNOWN;
-                waitingForBind = -1; ConfigManager.save(); return true;
-            }
-            if (keyCode <= 0) return true;
-            if (waitingForBind == 0) CheatClient.bindKillAura = keyCode;
-            else if (waitingForBind == 1) CheatClient.bindScaffold = keyCode;
-            else if (waitingForBind == 2) CheatClient.bindFreeCam = keyCode;
-            else if (waitingForBind == 3) CheatClient.bindFreelook = keyCode;
-            waitingForBind = -1; ConfigManager.save(); return true;
-        }
-        if (musicSearchFocused) {
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !musicQuery.isEmpty()) { musicQuery = musicQuery.substring(0, musicQuery.length() - 1); return true; }
-            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) { MusicManager.searchMusic(musicQuery); return true; }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { musicSearchFocused = false; return true; }
-        }
-        if (searchFocused) {
-            if (keyCode == GLFW.GLFW_KEY_BACKSPACE && !searchQuery.isEmpty()) { searchQuery = searchQuery.substring(0, searchQuery.length() - 1); return true; }
-            if (keyCode == GLFW.GLFW_KEY_ESCAPE) { if (!searchQuery.isEmpty()) searchQuery = ""; else searchFocused = false; return true; }
-        }
-        if (keyCode == GLFW.GLFW_KEY_R && openSettings == null && !searchFocused && !musicSearchFocused) { this.close(); return true; }
-        return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    @Override
-    public boolean shouldPause() { return false; }
-}
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190,
