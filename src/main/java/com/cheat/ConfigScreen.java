@@ -10,8 +10,8 @@ import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
-import net.minecraft.client.texture.PlayerSkin;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.joml.Matrix4f;
@@ -300,7 +300,7 @@ public class ConfigScreen extends Screen {
             float pitch = (float) Math.toRadians(-10.0 + Math.sin(time / 700.0) * 4.0);
             float bob = (float) Math.sin(time / 450.0) * 1.0f;
 
-            boolean slim = client.player.getSkinTextures().model() == PlayerSkin.Model.SLIM;
+            boolean slim = client.player.getSkinTextures().model() == SkinTextures.Model.SLIM;
             float armW = slim ? 3f : 4f;
             float armX = slim ? 2f : 2f;
             float armU = slim ? 40f : 40f;
@@ -309,17 +309,11 @@ public class ConfigScreen extends Screen {
             List<PreviewQuad> quads = new ArrayList<>();
             float tw = 64f, th = 64f;
 
-            // Правая нога
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 0, -2, 0, 12, 2, 0, 16, 4, 12, 4, tw, th);
-            // Левая нога
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 0, 0, -2, 4, 12, 2, 16, 48, 4, 12, 4, tw, th);
-            // Тело
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 12, -2, 4, 24, 2, 16, 16, 8, 12, 4, tw, th);
-            // Правая рука
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4 - armOutX, 12, -2, -4, 24, 2, 40, 16, armW, 12, 4, tw, th);
-            // Левая рука
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 4, 12, -2, 4 + armOutX, 24, 2, 32, 48, armW, 12, 4, tw, th);
-            // Голова
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 24, -4, 4, 32, 4, 0, 0, 8, 8, 8, tw, th);
 
             quads.sort(Comparator.comparingDouble(q -> -q.depth));
@@ -384,27 +378,21 @@ public class ConfigScreen extends Screen {
     private void addSkinBox(List<PreviewQuad> out, float cx, float cy, float scale, float yaw, float pitch,
                             float x1, float y1, float z1, float x2, float y2, float z2,
                             int u, int v, int w, int h, int d, float tw, float th) {
-        // Front (-Z)
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
                 new float[]{x1, y2, z1}, new float[]{x2, y2, z1}, new float[]{x2, y1, z1}, new float[]{x1, y1, z1},
                 (u + d) / tw, (v + d) / th, (u + d + w) / tw, (v + d + h) / th);
-        // Back (+Z)
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
                 new float[]{x2, y2, z2}, new float[]{x1, y2, z2}, new float[]{x1, y1, z2}, new float[]{x2, y1, z2},
                 (u + d + w + d) / tw, (v + d) / th, (u + d + w + d + w) / tw, (v + d + h) / th);
-        // Right (-X) — исправлен порядок под правильный winding
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
                 new float[]{x1, y2, z2}, new float[]{x1, y2, z1}, new float[]{x1, y1, z1}, new float[]{x1, y1, z2},
                 u / tw, (v + d) / th, (u + d) / tw, (v + d + h) / th);
-        // Left (+X) — исправлен порядок под правильный winding
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
                 new float[]{x2, y2, z1}, new float[]{x2, y2, z2}, new float[]{x2, y1, z2}, new float[]{x2, y1, z1},
                 (u + d + w) / tw, (v + d) / th, (u + d + w + d) / tw, (v + d + h) / th);
-        // Top (+Y)
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
                 new float[]{x1, y2, z2}, new float[]{x2, y2, z2}, new float[]{x2, y2, z1}, new float[]{x1, y2, z1},
                 (u + d) / tw, v / th, (u + d + w) / tw, (v + d) / th);
-        // Bottom (-Y)
         addSkinQuad(out, cx, cy, scale, yaw, pitch,
                 new float[]{x1, y1, z1}, new float[]{x2, y1, z1}, new float[]{x2, y1, z2}, new float[]{x1, y1, z2},
                 (u + d + w) / tw, v / th, (u + d + w + w) / tw, (v + d) / th);
@@ -418,7 +406,6 @@ public class ConfigScreen extends Screen {
         float[] c = projectPreview(cx, cy, scale, yaw, pitch, p3[0], p3[1], p3[2]);
         float[] e = projectPreview(cx, cy, scale, yaw, pitch, p4[0], p4[1], p4[2]);
 
-        // Backface culling в 3D-пространстве камеры
         float ux = b[2] - a[2], uy = b[3] - a[3], uz = b[4] - a[4];
         float vx = c[2] - a[2], vy = c[3] - a[3], vz = c[4] - a[4];
         float nx = uy * vz - uz * vy;
