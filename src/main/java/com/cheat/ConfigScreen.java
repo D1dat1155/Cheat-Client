@@ -286,8 +286,8 @@ public class ConfigScreen extends Screen {
 
         Identifier skin = client.player.getSkinTextures().texture();
         if (skin != null) {
-            int cx = px + pw / 2;
-            int cy = py + 26 + (ph - 42) / 2;
+            float cx = px + pw / 2.0f;
+            float cy = py + 26.0f + (ph - 42) / 2.0f;
             float scale = 3.6f;
 
             long time = System.currentTimeMillis();
@@ -298,6 +298,7 @@ public class ConfigScreen extends Screen {
             List<PreviewQuad> quads = new ArrayList<>();
             float tw = 64f, th = 64f;
 
+            // Базовый слой
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 0, -2, 0, 12, 2, 0, 16, 4, 12, 4, tw, th);
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 0, 0, -2, 4, 12, 2, 16, 48, 4, 12, 4, tw, th);
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 12, -2, 4, 24, 2, 16, 16, 8, 12, 4, tw, th);
@@ -305,7 +306,7 @@ public class ConfigScreen extends Screen {
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, 4, 12, -2, 8, 24, 2, 32, 48, 4, 12, 4, tw, th);
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4, 24, -4, 4, 32, 4, 0, 0, 8, 8, 8, tw, th);
 
-            // Второй слой
+            // Второй слой (шапка / куртка / рукава / штаны)
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4.25f, 0, -2.25f, 0.25f, 12.25f, 2.25f, 0, 32, 4, 12, 4, tw, th);
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -0.25f, 0, -2.25f, 4.25f, 12.25f, 2.25f, 0, 48, 4, 12, 4, tw, th);
             addSkinBox(quads, cx, cy + bob, scale, yaw, pitch, -4.25f, 12, -2.25f, 4.25f, 24.25f, 2.25f, 16, 32, 8, 12, 4, tw, th);
@@ -319,6 +320,7 @@ public class ConfigScreen extends Screen {
             RenderSystem.setShaderTexture(0, skin);
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
+            RenderSystem.disableDepthTest();
 
             Matrix4f mat = context.getMatrices().peek().getPositionMatrix();
             BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
@@ -331,11 +333,12 @@ public class ConfigScreen extends Screen {
             var built = buffer.end();
             if (built != null) BufferRenderer.drawWithGlobalProgram(built);
             RenderSystem.disableBlend();
+            RenderSystem.enableDepthTest();
 
-            // 3D ESP
+            // 3D ESP на превью
             if (CheatClient.espEnabled) {
                 drawPreviewEspBox(context, cx, cy + bob, scale, yaw, pitch, -4.8f, -0.5f, -4.8f, 4.8f, 32.8f, 4.8f, 0xFFFF3333);
-                context.drawCenteredTextWithShadow(this.textRenderer, "ESP", cx, py + 22, 0xFFFF3333);
+                context.drawCenteredTextWithShadow(this.textRenderer, "ESP", (int) cx, py + 22, 0xFFFF3333);
             }
 
             if (CheatClient.targetEspEnabled) {
@@ -355,7 +358,7 @@ public class ConfigScreen extends Screen {
                 CheatClient.espEnabled ? 0xFFFF3333 : ACCENT_SOFT);
     }
 
-    private float[] projectPreview(int cx, int cy, float scale, float yaw, float pitch, float x, float y, float z) {
+    private float[] projectPreview(float cx, float cy, float scale, float yaw, float pitch, float x, float y, float z) {
         float y0 = y - 16f;
         float cosY = (float) Math.cos(yaw), sinY = (float) Math.sin(yaw);
         float cosP = (float) Math.cos(pitch), sinP = (float) Math.sin(pitch);
@@ -372,7 +375,7 @@ public class ConfigScreen extends Screen {
         return new float[]{sx, sy, zCam};
     }
 
-    private void addSkinBox(List<PreviewQuad> out, int cx, int cy, float scale, float yaw, float pitch,
+    private void addSkinBox(List<PreviewQuad> out, float cx, float cy, float scale, float yaw, float pitch,
                             float x1, float y1, float z1, float x2, float y2, float z2,
                             int u, int v, int w, int h, int d, float tw, float th) {
         // Front (-Z)
@@ -401,16 +404,13 @@ public class ConfigScreen extends Screen {
                 (u + d + w) / tw, v / th, (u + d + w + w) / tw, (v + d) / th);
     }
 
-    private void addSkinQuad(List<PreviewQuad> out, int cx, int cy, float scale, float yaw, float pitch,
+    private void addSkinQuad(List<PreviewQuad> out, float cx, float cy, float scale, float yaw, float pitch,
                              float[] p1, float[] p2, float[] p3, float[] p4,
                              float u1, float v1, float u2, float v2) {
         float[] a = projectPreview(cx, cy, scale, yaw, pitch, p1[0], p1[1], p1[2]);
         float[] b = projectPreview(cx, cy, scale, yaw, pitch, p2[0], p2[1], p2[2]);
         float[] c = projectPreview(cx, cy, scale, yaw, pitch, p3[0], p3[1], p3[2]);
         float[] e = projectPreview(cx, cy, scale, yaw, pitch, p4[0], p4[1], p4[2]);
-
-        float cross = (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]);
-        if (cross <= 0) return;
 
         float[][] proj = {
                 {a[0], a[1]}, {b[0], b[1]}, {c[0], c[1]}, {e[0], e[1]}
@@ -419,7 +419,7 @@ public class ConfigScreen extends Screen {
         out.add(new PreviewQuad(proj, u1, v1, u2, v2, depth));
     }
 
-    private void drawPreviewEspBox(DrawContext context, int cx, int cy, float scale, float yaw, float pitch,
+    private void drawPreviewEspBox(DrawContext context, float cx, float cy, float scale, float yaw, float pitch,
                                    float x1, float y1, float z1, float x2, float y2, float z2, int color) {
         float[][] p = new float[8][];
         p[0] = projectPreview(cx, cy, scale, yaw, pitch, x1, y1, z1);
