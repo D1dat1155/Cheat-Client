@@ -15,22 +15,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class SwingAnimationMixin {
 
     @Inject(
-        method = "applyEquipOffset(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/Arm;F)V",
-        at = @At("TAIL")
+            method = "applyEquipOffset(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/Arm;F)V",
+            at = @At("TAIL")
     )
     private void onApplyEquipOffset(MatrixStack matrices, Arm arm, float equipProgress, CallbackInfo ci) {
-        if (!CheatClient.swingPosEnabled) return;
         float side = (arm == Arm.RIGHT) ? 1.0f : -1.0f;
-        matrices.translate(side * CheatClient.swingPosX, CheatClient.swingPosY, CheatClient.swingPosZ);
-        matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(CheatClient.swingRotX));
-        matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * CheatClient.swingRotY));
-        matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * CheatClient.swingRotZ));
+
+        if (CheatClient.swingPosEnabled) {
+            matrices.translate(side * CheatClient.swingPosX, CheatClient.swingPosY, CheatClient.swingPosZ);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(CheatClient.swingRotX));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * CheatClient.swingRotY));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * CheatClient.swingRotZ));
+        } else if (CheatClient.swingAnimMode == 6) {
+            matrices.translate(side * 0.08f, -0.10f, -0.05f);
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-10.0f));
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * 75.0f));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -25.0f));
+        }
     }
 
     @Inject(
-        method = "applySwingOffset(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/Arm;F)V",
-        at = @At("HEAD"),
-        cancellable = true
+            method = "applySwingOffset(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/util/Arm;F)V",
+            at = @At("HEAD"),
+            cancellable = true
     )
     private void onApplySwingOffset(MatrixStack matrices, Arm arm, float swingProgress, CallbackInfo ci) {
         if (!CheatClient.swingAnimEnabled || CheatClient.swingAnimMode <= 0) return;
@@ -73,6 +80,18 @@ public class SwingAnimationMixin {
             matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(CheatClient.swingHandRotX * sinT * inten));
             matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(CheatClient.swingHandRotY * sinT * inten));
             matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(CheatClient.swingHandRotZ * sinT * inten));
+        } else if (mode == 6) {
+            // Side / Боком
+            float sideSin = MathHelper.sin(t * (float) Math.PI);
+            float sideCos = MathHelper.cos(t * (float) Math.PI);
+            matrices.translate(
+                    side * 0.14f * sideSin * inten,
+                    -0.06f * sideSin * inten,
+                    -0.12f * sideSin * inten
+            );
+            matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(side * (22.0f * sideSin - 12.0f * sideCos) * inten));
+            matrices.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(side * -30.0f * sideSin * inten));
+            matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(-18.0f * sideSin * inten));
         }
 
         ci.cancel();
