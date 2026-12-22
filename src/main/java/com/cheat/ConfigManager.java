@@ -15,6 +15,7 @@ public class ConfigManager {
 
     public static void save() {
         ConfigData data = new ConfigData();
+
         data.watermarkEnabled = CheatClient.watermarkEnabled;
         data.arrayListEnabled = CheatClient.arrayListEnabled;
         data.keybindsHudEnabled = CheatClient.keybindsHudEnabled;
@@ -46,6 +47,15 @@ public class ConfigManager {
         data.hitParticlesEnabled = CheatClient.hitParticlesEnabled;
         data.hitParticleType = CheatClient.hitParticleType;
         data.hitParticleCount = CheatClient.hitParticleCount;
+
+        data.handGlowEnabled = CheatClient.handGlowEnabled;
+        data.handGlowColorIndex = CheatClient.handGlowColorIndex;
+        data.handGlowIntensity = CheatClient.handGlowIntensity;
+
+        data.deviceSpoofEnabled = CheatClient.deviceSpoofEnabled;
+        data.deviceProfile = CheatClient.deviceProfile;
+        data.fakeDeviceId = CheatClient.fakeDeviceId;
+        data.spoofUserAgent = CheatClient.spoofUserAgent;
 
         data.gigaHatEnabled = CheatClient.gigaHatEnabled;
         data.gigaHatSize = CheatClient.gigaHatSize;
@@ -107,13 +117,20 @@ public class ConfigManager {
         data.autosprintEnabled = CheatClient.autosprintEnabled;
         data.targetHudEnabled = CheatClient.targetHudEnabled;
 
-        data.watermarkX = CheatClient.watermarkX; data.watermarkY = CheatClient.watermarkY;
-        data.targetHudX = CheatClient.targetHudX; data.targetHudY = CheatClient.targetHudY;
-        data.arrayListX = CheatClient.arrayListX; data.arrayListY = CheatClient.arrayListY;
-        data.keybindsX = CheatClient.keybindsX; data.keybindsY = CheatClient.keybindsY;
-        data.positionX = CheatClient.positionX; data.positionY = CheatClient.positionY;
-        data.armorX = CheatClient.armorX; data.armorY = CheatClient.armorY;
-        data.compassX = CheatClient.compassX; data.compassY = CheatClient.compassY;
+        data.watermarkX = CheatClient.watermarkX;
+        data.watermarkY = CheatClient.watermarkY;
+        data.targetHudX = CheatClient.targetHudX;
+        data.targetHudY = CheatClient.targetHudY;
+        data.arrayListX = CheatClient.arrayListX;
+        data.arrayListY = CheatClient.arrayListY;
+        data.keybindsX = CheatClient.keybindsX;
+        data.keybindsY = CheatClient.keybindsY;
+        data.positionX = CheatClient.positionX;
+        data.positionY = CheatClient.positionY;
+        data.armorX = CheatClient.armorX;
+        data.armorY = CheatClient.armorY;
+        data.compassX = CheatClient.compassX;
+        data.compassY = CheatClient.compassY;
         data.musicHudEnabled = CheatClient.musicHudEnabled;
         data.musicHudX = CheatClient.musicHudX;
         data.musicHudY = CheatClient.musicHudY;
@@ -168,6 +185,16 @@ public class ConfigManager {
             CheatClient.hitParticlesEnabled = data.hitParticlesEnabled;
             CheatClient.hitParticleType = data.hitParticleType;
             CheatClient.hitParticleCount = Math.max(1, Math.min(data.hitParticleCount > 0 ? data.hitParticleCount : 5, 30));
+
+            CheatClient.handGlowEnabled = data.handGlowEnabled;
+            CheatClient.handGlowColorIndex = Math.max(0, Math.min(data.handGlowColorIndex, 5));
+            CheatClient.handGlowIntensity = data.handGlowIntensity > 0 ? data.handGlowIntensity : 0.55f;
+
+            CheatClient.deviceSpoofEnabled = data.deviceSpoofEnabled;
+            CheatClient.deviceProfile = Math.max(0, Math.min(data.deviceProfile, 4));
+            CheatClient.fakeDeviceId = data.fakeDeviceId == null ? "" : data.fakeDeviceId;
+            CheatClient.spoofUserAgent = data.spoofUserAgent;
+            CheatClient.applyDeviceSpoof();
 
             CheatClient.gigaHatEnabled = data.gigaHatEnabled;
             CheatClient.gigaHatSize = data.gigaHatSize > 0 ? data.gigaHatSize : 0.45f;
@@ -229,13 +256,20 @@ public class ConfigManager {
             CheatClient.autosprintEnabled = data.autosprintEnabled;
             CheatClient.targetHudEnabled = data.targetHudEnabled;
 
-            CheatClient.watermarkX = data.watermarkX; CheatClient.watermarkY = data.watermarkY;
-            CheatClient.targetHudX = data.targetHudX; CheatClient.targetHudY = data.targetHudY;
-            CheatClient.arrayListX = data.arrayListX; CheatClient.arrayListY = data.arrayListY;
-            CheatClient.keybindsX = data.keybindsX; CheatClient.keybindsY = data.keybindsY;
-            CheatClient.positionX = data.positionX; CheatClient.positionY = data.positionY;
-            CheatClient.armorX = data.armorX; CheatClient.armorY = data.armorY;
-            CheatClient.compassX = data.compassX; CheatClient.compassY = data.compassY > 0 ? data.compassY : 10;
+            CheatClient.watermarkX = data.watermarkX;
+            CheatClient.watermarkY = data.watermarkY;
+            CheatClient.targetHudX = data.targetHudX;
+            CheatClient.targetHudY = data.targetHudY;
+            CheatClient.arrayListX = data.arrayListX;
+            CheatClient.arrayListY = data.arrayListY;
+            CheatClient.keybindsX = data.keybindsX;
+            CheatClient.keybindsY = data.keybindsY;
+            CheatClient.positionX = data.positionX;
+            CheatClient.positionY = data.positionY;
+            CheatClient.armorX = data.armorX;
+            CheatClient.armorY = data.armorY;
+            CheatClient.compassX = data.compassX;
+            CheatClient.compassY = data.compassY > 0 ? data.compassY : 10;
             CheatClient.musicHudEnabled = data.musicHudEnabled;
             CheatClient.musicHudX = data.musicHudX;
             CheatClient.musicHudY = data.musicHudY;
@@ -255,31 +289,68 @@ public class ConfigManager {
         boolean watermarkEnabled, arrayListEnabled, keybindsHudEnabled, positionHudEnabled;
         boolean compassEnabled, armorHudEnabled, noFireEnabled;
         boolean freeCamEnabled, freelookEnabled;
-        boolean swingAnimEnabled; int swingAnimMode; float swingAnimIntensity;
+        boolean swingAnimEnabled;
+        int swingAnimMode;
+        float swingAnimIntensity;
         float swingHandRotX, swingHandRotY, swingHandRotZ;
-        boolean swingPosEnabled; float swingPosX, swingPosY, swingPosZ, swingRotX, swingRotY, swingRotZ;
-        boolean customSkyEnabled; float skyAlpha;
-        boolean hitParticlesEnabled; int hitParticleType; int hitParticleCount;
-        boolean gigaHatEnabled; float gigaHatSize; float gigaHatSpeed;
-        boolean jumpCircleEnabled; int jumpCircleTime; float jumpCircleRadius;
-        boolean viewModelEnabled; float viewModelX, viewModelY, viewModelZ; int viewModelDragX, viewModelDragY;
-        boolean worldParticlesEnabled; int worldParticleType;
-        boolean worldSnowEnabled; float snowRange; int snowCount; float snowSize;
-        boolean hitSoundEnabled; int hitSoundType;
-        boolean chestEspEnabled; float chestEspRange;
-        boolean xrayEnabled; float xrayRange;
+        boolean swingPosEnabled;
+        float swingPosX, swingPosY, swingPosZ, swingRotX, swingRotY, swingRotZ;
+        boolean customSkyEnabled;
+        float skyAlpha;
+        boolean hitParticlesEnabled;
+        int hitParticleType;
+        int hitParticleCount;
+
+        boolean handGlowEnabled;
+        int handGlowColorIndex;
+        float handGlowIntensity;
+
+        boolean deviceSpoofEnabled;
+        int deviceProfile;
+        String fakeDeviceId;
+        boolean spoofUserAgent;
+
+        boolean gigaHatEnabled;
+        float gigaHatSize;
+        float gigaHatSpeed;
+        boolean jumpCircleEnabled;
+        int jumpCircleTime;
+        float jumpCircleRadius;
+        boolean viewModelEnabled;
+        float viewModelX, viewModelY, viewModelZ;
+        int viewModelDragX, viewModelDragY;
+        boolean worldParticlesEnabled;
+        int worldParticleType;
+        boolean worldSnowEnabled;
+        float snowRange;
+        int snowCount;
+        float snowSize;
+        boolean hitSoundEnabled;
+        int hitSoundType;
+        boolean chestEspEnabled;
+        float chestEspRange;
+        boolean xrayEnabled;
+        float xrayRange;
         boolean showDiamond, showGold, showIron, showCoal, showRedstone, showLapis, showEmerald, showDebris;
-        boolean killAuraEnabled; float killAuraRange; int killAuraCps;
+        boolean killAuraEnabled;
+        float killAuraRange;
+        int killAuraCps;
         boolean noFriendDamageEnabled, teamCheckEnabled;
-        boolean scaffoldEnabled; int scaffoldMode;
-        boolean autoTotemEnabled; float autoTotemHealth;
-        boolean espEnabled; int espMode;
-        boolean targetEspEnabled; int targetEspMode;
+        boolean scaffoldEnabled;
+        int scaffoldMode;
+        boolean autoTotemEnabled;
+        float autoTotemHealth;
+        boolean espEnabled;
+        int espMode;
+        boolean targetEspEnabled;
+        int targetEspMode;
         boolean playerOutlineEnabled, weatherEnabled, fogEnabled;
         boolean blockOverlayEnabled, autosprintEnabled, targetHudEnabled;
         int watermarkX, watermarkY, targetHudX, targetHudY, arrayListX, arrayListY;
         int keybindsX, keybindsY, positionX, positionY, armorX, armorY, compassX, compassY;
-        boolean musicHudEnabled = true; int musicHudX = 10; int musicHudY = 340;
+        boolean musicHudEnabled = true;
+        int musicHudX = 10;
+        int musicHudY = 340;
         int bindKillAura, bindScaffold, bindAutoTotem, bindFreeCam, bindFreelook;
     }
 }
