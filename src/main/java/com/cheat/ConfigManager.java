@@ -57,6 +57,11 @@ public class ConfigManager {
         data.fakeDeviceId = CheatClient.fakeDeviceId;
         data.spoofUserAgent = CheatClient.spoofUserAgent;
 
+        data.menuAccentColor = CheatClient.menuAccentColor;
+        data.menuGlowIntensity = CheatClient.menuGlowIntensity;
+        data.menuBlurEnabled = CheatClient.menuBlurEnabled;
+        data.menuLightTheme = CheatClient.menuLightTheme;
+
         data.gigaHatEnabled = CheatClient.gigaHatEnabled;
         data.gigaHatSize = CheatClient.gigaHatSize;
         data.gigaHatSpeed = CheatClient.gigaHatSpeed;
@@ -196,6 +201,11 @@ public class ConfigManager {
             CheatClient.spoofUserAgent = data.spoofUserAgent;
             CheatClient.applyDeviceSpoof();
 
+            CheatClient.menuAccentColor = data.menuAccentColor != 0 ? data.menuAccentColor : 0xFF8B5CF6;
+            CheatClient.menuGlowIntensity = data.menuGlowIntensity > 0 ? data.menuGlowIntensity : 0.75f;
+            CheatClient.menuBlurEnabled = data.menuBlurEnabled;
+            CheatClient.menuLightTheme = data.menuLightTheme;
+
             CheatClient.gigaHatEnabled = data.gigaHatEnabled;
             CheatClient.gigaHatSize = data.gigaHatSize > 0 ? data.gigaHatSize : 0.45f;
             CheatClient.gigaHatSpeed = data.gigaHatSpeed > 0 ? data.gigaHatSpeed : 1.0f;
@@ -309,6 +319,11 @@ public class ConfigManager {
         int deviceProfile;
         String fakeDeviceId;
         boolean spoofUserAgent;
+
+        int menuAccentColor = 0xFF8B5CF6;
+        float menuGlowIntensity = 0.75f;
+        boolean menuBlurEnabled = true;
+        boolean menuLightTheme = true;
 
         boolean gigaHatEnabled;
         float gigaHatSize;
