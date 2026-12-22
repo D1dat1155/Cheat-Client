@@ -106,6 +106,12 @@ public class CheatClient implements ClientModInitializer {
             "Minecraft/1.21.1"
     };
 
+    // Menu Glass / Theme
+    public static int menuAccentColor = 0xFF8B5CF6;
+    public static float menuGlowIntensity = 0.75f;
+    public static boolean menuBlurEnabled = true;
+    public static boolean menuLightTheme = true;
+
     public static boolean gigaHatEnabled = true;
     public static int gigaHatColor = 0x809B30FF;
     public static int gigaHatMode = 0;
