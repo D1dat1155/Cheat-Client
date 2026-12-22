@@ -20,7 +20,9 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 
 public class ConfigScreen extends Screen {
@@ -37,7 +39,7 @@ public class ConfigScreen extends Screen {
     private String musicQuery = "";
     private boolean musicSearchFocused = false;
 
-    private boolean hudMenuOpen = false;
+    private boolean hudEditorOpen = false;
 
     private boolean isDraggingWatermark = false;
     private boolean isDraggingTargetHud = false;
@@ -48,6 +50,8 @@ public class ConfigScreen extends Screen {
     private boolean isDraggingViewModel = false;
     private double dragOffsetX = 0, dragOffsetY = 0;
     private int waitingForBind = -1;
+
+    private final Map<String, Integer> scrollOffsets = new HashMap<>();
 
     private static final int[] COLOR_PRESETS = {
             0xFF8B5CF6,
@@ -123,12 +127,12 @@ public class ConfigScreen extends Screen {
     }
 
     private int accent() { return CheatClient.menuAccentColor; }
-    private int colBg() { return CheatClient.menuLightTheme ? 0xC8F8FAFF : 0xCC12101C; }
-    private int colHeader() { return CheatClient.menuLightTheme ? 0xE8FFFFFF : 0xE01A1824; }
-    private int colBorder() { return CheatClient.menuLightTheme ? 0xAAFFFFFF : 0x66FFFFFF; }
-    private int colLine() { return CheatClient.menuLightTheme ? 0x339B8FB8 : 0x55FFFFFF; }
-    private int textMain() { return CheatClient.menuLightTheme ? 0xFF1A1C2E : 0xFFF2F0FA; }
-    private int textDim() { return CheatClient.menuLightTheme ? 0xFF6B7189 : 0xFF9A96B0; }
+    private int colBg() { return CheatClient.menuLightTheme ? 0xC8F4F6FF : 0xD8141424; }
+    private int colHeader() { return CheatClient.menuLightTheme ? 0xE8FFFFFF : 0xE81E1B32; }
+    private int colBorder() { return CheatClient.menuLightTheme ? 0x88FFFFFF : 0x66FFFFFF; }
+    private int colLine() { return CheatClient.menuLightTheme ? 0x339B8FB8 : 0x44FFFFFF; }
+    private int textMain() { return CheatClient.menuLightTheme ? 0xFF14162A : 0xFFF4F2FF; }
+    private int textDim() { return CheatClient.menuLightTheme ? 0xFF6B7189 : 0xFF9C98B8; }
 
     @Override
     public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
@@ -138,7 +142,7 @@ public class ConfigScreen extends Screen {
         if (CheatClient.menuLightTheme) {
             context.fill(0, 0, this.width, this.height, 0x66E4E9F5);
         } else {
-            context.fill(0, 0, this.width, this.height, 0x9906050C);
+            context.fill(0, 0, this.width, this.height, 0x99080812);
         }
     }
 
@@ -188,7 +192,7 @@ public class ConfigScreen extends Screen {
         int acc = accent();
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        int baseA = (int) (Math.min(1f, strength) * 70f);
+        int baseA = (int) (Math.min(1f, strength) * 90f);
         for (int i = 4; i >= 1; i--) {
             int a = Math.max(4, baseA / i);
             int col = (a << 24) | (acc & 0x00FFFFFF);
@@ -202,15 +206,8 @@ public class ConfigScreen extends Screen {
         drawGlassGlow(context, x, y, w, h, r, glow * CheatClient.menuGlowIntensity);
         drawRoundedRect(context, x, y, w, h, r, colBorder());
         drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), colBg());
-        drawRoundedRect(context, x + 2, y + 2, w - 4, Math.min(h - 4, 18), Math.max(1, r - 2), 0x33FFFFFF);
-        drawRoundedRect(context, x + 2, y + h - 10, w - 4, 8, Math.max(1, r - 3), 0x18000000);
-    }
-
-    private void drawLightGlassPanel(DrawContext context, int x, int y, int w, int h, int r, float glow) {
-        drawGlassGlow(context, x, y, w, h, r, glow * CheatClient.menuGlowIntensity);
-        drawRoundedRect(context, x, y, w, h, r, 0xCCFFFFFF);
-        drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), 0xEEF7F9FF);
-        drawRoundedRect(context, x + 2, y + 2, w - 4, Math.min(h - 4, 22), Math.max(1, r - 2), 0x55FFFFFF);
+        drawRoundedRect(context, x + 2, y + 2, w - 4, Math.min(h - 4, 16), Math.max(1, r - 2), 0x22FFFFFF);
+        drawRoundedRect(context, x + 2, y + h - 8, w - 4, 6, Math.max(1, r - 3), 0x18000000);
     }
 
     @Override
@@ -218,10 +215,15 @@ public class ConfigScreen extends Screen {
         renderBackground(context, mouseX, mouseY, delta);
         Snowfall.render(context, this.width, this.height);
 
+        if (hudEditorOpen) {
+            renderHudEditor(context, mouseX, mouseY);
+            return;
+        }
+
         int previewW = 86;
         int previewGap = 4;
         int colGap = 4;
-        int maxMenuW = 520;
+        int maxMenuW = 540;
 
         int avail = this.width - 8;
         int menuW = Math.min(maxMenuW, avail - previewW - previewGap);
@@ -233,30 +235,23 @@ public class ConfigScreen extends Screen {
         int previewX = menuStartX - previewGap - previewW;
         int colW = (menuW - colGap * 4) / 5;
 
-        int maxColH = 224;
-        int bottomSpace = 42;
-        int colH = Math.min(maxColH, this.height - bottomSpace - 20);
-        if (colH < 120) colH = Math.max(100, this.height - 30);
-
-        int topY = Math.max(20, (this.height - colH - bottomSpace) / 2 + 10);
+        int bottomSpace = 40;
+        int colH = Math.min(286, Math.max(120, this.height - bottomSpace - 18));
+        int topY = Math.max(18, (this.height - colH - bottomSpace) / 2 + 8);
 
         drawPreviewPanel(context, previewX, topY, previewW, colH);
 
         context.drawTextWithShadow(this.textRenderer,
                 "D1dat Client | " + MinecraftClient.getInstance().getCurrentFps() + " FPS",
-                menuStartX, Math.max(6, topY - 14), accent());
+                menuStartX, Math.max(4, topY - 13), accent());
 
-        int gearW = 68, gearH = 15;
+        int gearW = 64, gearH = 15;
         int gearX = menuStartX + menuW - gearW;
-        int gearY = Math.max(4, topY - 17);
+        int gearY = Math.max(3, topY - 16);
         boolean gearHover = inRect(mouseX, mouseY, gearX, gearY, gearW, gearH);
-        drawGlassPanel(context, gearX, gearY, gearW, gearH, 6, gearHover || hudMenuOpen ? 1.0f : 0.3f);
+        drawGlassPanel(context, gearX, gearY, gearW, gearH, 6, gearHover ? 1.0f : 0.35f);
         context.drawCenteredTextWithShadow(this.textRenderer,
-                "⚙ HUD", gearX + gearW / 2, gearY + 4, hudMenuOpen ? accent() : textMain());
-
-        int listAreaH = colH - 24;
-        int rowH = 14;
-        if (listAreaH / 16 < 16) rowH = Math.max(8, listAreaH / 16);
+                "⚙ HUD", gearX + gearW / 2, gearY + 4, gearHover ? accent() : textMain());
 
         String q = searchQuery.isEmpty() ? null : searchQuery.toLowerCase();
 
@@ -264,29 +259,53 @@ public class ConfigScreen extends Screen {
             int x = menuStartX + c * (colW + colGap);
             int y = topY;
 
-            drawGlassPanel(context, x, y, colW, colH, 9, 0.35f);
-            drawRoundedRect(context, x + 1, y + 1, colW - 2, 20, 8, colHeader());
-            context.fill(x + 4, y + 20, x + colW - 4, y + 21, colLine());
-
-            String header = isRussian ? CAT_RU[c] : CAT_EN[c];
-            context.drawCenteredTextWithShadow(this.textRenderer, header, x + colW / 2, y + 7, textMain());
-
-            int listY = y + 25;
+            List<ModuleItem> visible = new ArrayList<>();
             for (ModuleItem m : MODULES) {
                 if (!m.category.equals(CAT_IDS[c])) continue;
                 if (q != null && !m.searchKey.contains(q)) continue;
+                visible.add(m);
+            }
 
-                boolean enabled = m.isEnabled();
-                boolean hover = inRect(mouseX, mouseY, x + 2, listY, colW - 4, rowH);
-                if (hover) drawRoundedRect(context, x + 2, listY, colW - 4, rowH, 3, 0x33FFFFFF);
+            drawGlassPanel(context, x, y, colW, colH, 8, 0.35f);
+            drawRoundedRect(context, x + 1, y + 1, colW - 2, 19, 7, colHeader());
+            context.fill(x + 4, y + 19, x + colW - 4, y + 20, colLine());
 
-                int nameColor = enabled ? accent() : textMain();
-                context.drawTextWithShadow(this.textRenderer, m.displayName(isRussian), x + 5, listY + (rowH - 8) / 2, nameColor);
+            String header = isRussian ? CAT_RU[c] : CAT_EN[c];
+            context.drawCenteredTextWithShadow(this.textRenderer, header, x + colW / 2, y + 6, textMain());
 
-                String mark = m.hasSettings ? "⚙" : (enabled ? "+" : "-");
-                int markColor = m.hasSettings ? accent() : (enabled ? accent() : textDim());
-                context.drawTextWithShadow(this.textRenderer, mark, x + colW - 12, listY + (rowH - 8) / 2, markColor);
+            int listAreaH = colH - 22;
+            int count = Math.max(1, visible.size());
+            int rowH = Math.max(9, Math.min(13, listAreaH / count));
+
+            int maxScroll = Math.max(0, visible.size() * rowH - listAreaH);
+            int scroll = Math.min(maxScroll, scrollOffsets.getOrDefault(CAT_IDS[c], 0));
+
+            context.enableScissor(x + 2, y + 20, x + colW - 2, y + colH - 2);
+
+            int listY = y + 22 - scroll;
+            for (ModuleItem m : visible) {
+                if (listY + rowH >= y + 20 && listY <= y + colH) {
+                    boolean enabled = m.isEnabled();
+                    boolean hover = inRect(mouseX, mouseY, x + 2, listY, colW - 4, rowH);
+                    if (hover) drawRoundedRect(context, x + 2, listY, colW - 4, rowH, 3, 0x33FFFFFF);
+
+                    int nameColor = enabled ? accent() : textMain();
+                    context.drawTextWithShadow(this.textRenderer, m.displayName(isRussian), x + 5, listY + (rowH - 8) / 2, nameColor);
+
+                    String mark = m.hasSettings ? "⚙" : (enabled ? "+" : "-");
+                    int markColor = m.hasSettings ? accent() : (enabled ? accent() : textDim());
+                    context.drawTextWithShadow(this.textRenderer, mark, x + colW - 12, listY + (rowH - 8) / 2, markColor);
+                }
                 listY += rowH;
+            }
+            context.disableScissor();
+
+            if (maxScroll > 0) {
+                int trackH = listAreaH - 6;
+                int thumbH = Math.max(12, (int) (trackH * (listAreaH / (float) (visible.size() * rowH))));
+                int thumbY = y + 23 + (int) ((trackH - thumbH) * (scroll / (float) maxScroll));
+                drawRoundedRect(context, x + colW - 4, y + 23, 2, trackH, 1, 0x33FFFFFF);
+                drawRoundedRect(context, x + colW - 4, thumbY, 2, thumbH, 1, accent());
             }
         }
 
@@ -331,7 +350,6 @@ public class ConfigScreen extends Screen {
         drawLangButton(context, mouseX, mouseY);
 
         if (musicOpen) renderMusicWindow(context, mouseX, mouseY);
-        else if (hudMenuOpen) renderLightHudMenu(context, mouseX, mouseY);
         else if (openSettings != null) renderSettingsOverlay(context, mouseX, mouseY);
 
         if (waitingForBind != -1) {
@@ -339,6 +357,87 @@ public class ConfigScreen extends Screen {
             context.drawCenteredTextWithShadow(this.textRenderer, L("Press key...", "Нажми клавишу..."), this.width / 2, this.height / 2 - 10, 0xFFFFFF);
             context.drawCenteredTextWithShadow(this.textRenderer, L("ESC - clear", "ESC - очистить"), this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         }
+    }
+
+    // ================= HUD EDITOR GRID =================
+
+    private void renderHudEditor(DrawContext context, int mouseX, int mouseY) {
+        int gridStep = 20;
+        for (int x = 0; x < this.width; x += gridStep) {
+            context.fill(x, 0, x + 1, this.height, 0x14FFFFFF);
+        }
+        for (int y = 0; y < this.height; y += gridStep) {
+            context.fill(0, y, this.width, y + 1, 0x14FFFFFF);
+        }
+
+        MinecraftClient client = MinecraftClient.getInstance();
+
+        // Top glass bar
+        int barW = Math.min(520, this.width - 16);
+        int barH = 24;
+        int barX = (this.width - barW) / 2;
+        int barY = 6;
+        drawGlassPanel(context, barX, barY, barW, barH, 8, 0.8f);
+        context.drawTextWithShadow(this.textRenderer, L("HUD EDITOR", "РЕДАКТОР HUD"), barX + 10, barY + 8, accent());
+
+        int bx = barX + 86;
+        boolean hTheme = inRect(mouseX, mouseY, bx, barY + 4, 74, 16);
+        drawRoundedRect(context, bx, barY + 4, 74, 16, 5, hTheme ? accent() : 0x33FFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer,
+                L("Theme: ", "Тема: ") + (CheatClient.menuLightTheme ? L("Light", "Светл") : L("Dark", "Тёмн")),
+                bx + 37, barY + 8, hTheme ? 0xFFFFFF : textMain());
+        bx += 80;
+
+        boolean hBlur = inRect(mouseX, mouseY, bx, barY + 4, 64, 16);
+        drawRoundedRect(context, bx, barY + 4, 64, 16, 5, hBlur ? accent() : 0x33FFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer,
+                L("Blur: ", "Блюр: ") + (CheatClient.menuBlurEnabled ? "ON" : "OFF"),
+                bx + 32, barY + 8, hBlur ? 0xFFFFFF : textMain());
+        bx += 70;
+
+        boolean hGlowMinus = inRect(mouseX, mouseY, bx, barY + 4, 18, 16);
+        drawRoundedRect(context, bx, barY + 4, 18, 16, 5, hGlowMinus ? accent() : 0x33FFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, "-", bx + 9, barY + 8, textMain());
+        bx += 22;
+
+        context.drawTextWithShadow(this.textRenderer, (int)(CheatClient.menuGlowIntensity * 100) + "%", bx, barY + 8, textMain());
+        bx += 30;
+
+        boolean hGlowPlus = inRect(mouseX, mouseY, bx, barY + 4, 18, 16);
+        drawRoundedRect(context, bx, barY + 4, 18, 16, 5, hGlowPlus ? accent() : 0x33FFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, "+", bx + 9, barY + 8, textMain());
+        bx += 24;
+
+        boolean hReset = inRect(mouseX, mouseY, bx, barY + 4, 56, 16);
+        drawRoundedRect(context, bx, barY + 4, 56, 16, 5, hReset ? accent() : 0x33FFFFFF);
+        context.drawCenteredTextWithShadow(this.textRenderer, L("Reset", "Сброс"), bx + 28, barY + 8, hReset ? 0xFFFFFF : textMain());
+
+        int closeW = 54;
+        int closeX = barX + barW - closeW - 6;
+        boolean hClose = inRect(mouseX, mouseY, closeX, barY + 4, closeW, 16);
+        drawRoundedRect(context, closeX, barY + 4, closeW, 16, 5, hClose ? accent() : 0xFF3A2A4A);
+        context.drawCenteredTextWithShadow(this.textRenderer, L("Back", "Назад"), closeX + closeW / 2, barY + 8, 0xFFFFFF);
+
+        // Draw HUD cards as glass widgets
+        if (client.player != null && client.world != null) {
+            List<CheatClient.HudBox> boxes = CheatClient.getHudBoxes(client);
+            for (CheatClient.HudBox b : boxes) {
+                boolean active = b.id.equals(CheatClient.chatDraggingHud);
+                boolean hover = inRect(mouseX, mouseY, b.x, b.y, b.w, b.h);
+                float glow = active ? 1.4f : (hover ? 1.0f : 0.4f);
+                drawGlassPanel(context, b.x, b.y, b.w, b.h, 7, glow);
+                drawRoundedRect(context, b.x + 1, b.y + 1, b.w - 2, 14, 6, 0x33FFFFFF);
+                context.drawTextWithShadow(this.textRenderer, b.name, b.x + 5, b.y + 3, textMain());
+                if (active) {
+                    context.drawBorder(b.x, b.y, b.w, b.h, accent());
+                }
+            }
+        }
+
+        context.drawCenteredTextWithShadow(this.textRenderer,
+                L("Drag HUD widgets to move | R / Back = close editor",
+                        "Перетаскивай виджеты HUD | R / Назад = закрыть"),
+                this.width / 2, this.height - 12, textDim());
     }
 
     private void drawFilledCircle(DrawContext context, int cx, int cy, int r, int color) {
@@ -350,75 +449,6 @@ public class ConfigScreen extends Screen {
                 }
             }
         }
-    }
-
-    private void renderLightHudMenu(DrawContext context, int mouseX, int mouseY) {
-        int w = 350, h = 236;
-        int x = (this.width - w) / 2;
-        int y = (this.height - h) / 2;
-
-        drawLightGlassPanel(context, x, y, w, h, 12, 1.0f);
-        context.drawCenteredTextWithShadow(this.textRenderer, L("HUD Settings", "Настройка HUD"), x + w / 2, y + 8, 0xFF1A1C2E);
-        context.fill(x + 12, y + 22, x + w - 12, y + 23, 0x339B8FB8);
-
-        int closeX = x + w - 54, closeY = y + 6;
-        boolean hClose = inRect(mouseX, mouseY, closeX, closeY, 46, 14);
-        drawRoundedRect(context, closeX, closeY, 46, 14, 5, hClose ? accent() : 0x33FFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer, L("Close", "Закр."), closeX + 23, closeY + 3, hClose ? 0xFFFFFF : 0xFF1A1C2E);
-
-        String[] namesEn = {"Watermark", "ArrayList", "Keybinds", "Position", "Compass", "ArmorHUD", "TargetHUD", "MusicHUD", "ViewModel"};
-        String[] namesRu = {"Ватермарка", "Список", "Клавиши", "Координ.", "Компас", "Броня", "Цель HUD", "Плеер HUD", "Руки (VM)"};
-        boolean[] states = {
-                CheatClient.watermarkEnabled, CheatClient.arrayListEnabled, CheatClient.keybindsHudEnabled,
-                CheatClient.positionHudEnabled, CheatClient.compassEnabled, CheatClient.armorHudEnabled,
-                CheatClient.targetHudEnabled, CheatClient.musicHudEnabled, CheatClient.viewModelEnabled
-        };
-
-        int cellW = 104, cellH = 20;
-        int startX = x + 14, startY = y + 32;
-        for (int i = 0; i < namesEn.length; i++) {
-            int col = i % 3;
-            int row = i / 3;
-            int bx = startX + col * (cellW + 6);
-            int by = startY + row * (cellH + 6);
-            boolean hov = inRect(mouseX, mouseY, bx, by, cellW, cellH);
-            drawRoundedRect(context, bx, by, cellW, cellH, 6, states[i] ? accent() : (hov ? 0x33FFFFFF : 0x22FFFFFF));
-            context.drawCenteredTextWithShadow(this.textRenderer, isRussian ? namesRu[i] : namesEn[i],
-                    bx + cellW / 2, by + 6, states[i] ? 0xFFFFFF : 0xFF1A1C2E);
-        }
-
-        int optY = y + 118;
-        context.fill(x + 12, optY - 6, x + w - 12, optY - 5, 0x339B8FB8);
-
-        int bx = x + 14;
-        boolean hTheme = inRect(mouseX, mouseY, bx, optY, 100, 18);
-        drawRoundedRect(context, bx, optY, 100, 18, 6, hTheme ? accent() : 0x22FFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer,
-                L("Theme: ", "Тема: ") + (CheatClient.menuLightTheme ? L("Light", "Светлая") : L("Dark", "Тёмная")),
-                bx + 50, optY + 5, hTheme ? 0xFFFFFF : 0xFF1A1C2E);
-        bx += 108;
-
-        boolean hBlur = inRect(mouseX, mouseY, bx, optY, 100, 18);
-        drawRoundedRect(context, bx, optY, 100, 18, 6, hBlur ? accent() : 0x22FFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer,
-                L("Blur: ", "Блюр: ") + (CheatClient.menuBlurEnabled ? "ON" : "OFF"),
-                bx + 50, optY + 5, hBlur ? 0xFFFFFF : 0xFF1A1C2E);
-
-        int glowY = optY + 28;
-        context.drawTextWithShadow(this.textRenderer,
-                L("Glow: ", "Свечение: ") + String.format("%.0f%%", CheatClient.menuGlowIntensity * 100f),
-                x + 14, glowY + 5, 0xFF1A1C2E);
-        int mX = x + 150;
-        boolean hMinus = inRect(mouseX, mouseY, mX, glowY, 22, 18);
-        boolean hPlus = inRect(mouseX, mouseY, mX + 28, glowY, 22, 18);
-        drawRoundedRect(context, mX, glowY, 22, 18, 5, hMinus ? accent() : 0x22FFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer, "-", mX + 11, glowY + 5, hMinus ? 0xFFFFFF : 0xFF1A1C2E);
-        drawRoundedRect(context, mX + 28, glowY, 22, 18, 5, hPlus ? accent() : 0x22FFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer, "+", mX + 39, glowY + 5, hPlus ? 0xFFFFFF : 0xFF1A1C2E);
-
-        boolean hReset = inRect(mouseX, mouseY, x + 230, glowY, 104, 18);
-        drawRoundedRect(context, x + 230, glowY, 104, 18, 6, hReset ? accent() : 0x22FFFFFF);
-        context.drawCenteredTextWithShadow(this.textRenderer, L("Reset HUD Pos", "Сброс HUD"), x + 282, glowY + 5, hReset ? 0xFFFFFF : 0xFF1A1C2E);
     }
 
     // ================= 3D PREVIEW =================
@@ -442,8 +472,8 @@ public class ConfigScreen extends Screen {
     }
 
     private void drawPreviewPanel(DrawContext context, int px, int py, int pw, int ph) {
-        drawGlassPanel(context, px, py, pw, ph, 9, CheatClient.playerOutlineEnabled ? 0.8f : 0.3f);
-        drawRoundedRect(context, px + 1, py + 1, pw - 2, 18, 8, colHeader());
+        drawGlassPanel(context, px, py, pw, ph, 8, CheatClient.playerOutlineEnabled ? 0.8f : 0.3f);
+        drawRoundedRect(context, px + 1, py + 1, pw - 2, 18, 7, colHeader());
         context.drawCenteredTextWithShadow(this.textRenderer, "PREVIEW", px + pw / 2, py + 6, textMain());
         context.fill(px + 4, py + 20, px + pw - 4, py + 21, colLine());
 
@@ -920,6 +950,32 @@ public class ConfigScreen extends Screen {
         }
         if (waitingForBind != -1) return true;
 
+        if (hudEditorOpen) {
+            int barW = Math.min(520, this.width - 16);
+            int barX = (this.width - barW) / 2;
+            int barY = 6;
+
+            int closeX = barX + barW - 60;
+            if (inRect(mouseX, mouseY, closeX, barY + 4, 54, 16)) {
+                hudEditorOpen = false;
+                return true;
+            }
+
+            int tbx = barX + 86;
+            if (inRect(mouseX, mouseY, tbx, barY + 4, 74, 16)) { CheatClient.menuLightTheme = !CheatClient.menuLightTheme; ConfigManager.save(); return true; }
+            tbx += 80;
+            if (inRect(mouseX, mouseY, tbx, barY + 4, 64, 16)) { CheatClient.menuBlurEnabled = !CheatClient.menuBlurEnabled; ConfigManager.save(); return true; }
+            tbx += 70;
+            if (inRect(mouseX, mouseY, tbx, barY + 4, 18, 16)) { CheatClient.menuGlowIntensity = Math.max(0f, CheatClient.menuGlowIntensity - 0.1f); ConfigManager.save(); return true; }
+            tbx += 52;
+            if (inRect(mouseX, mouseY, tbx, barY + 4, 18, 16)) { CheatClient.menuGlowIntensity = Math.min(1.5f, CheatClient.menuGlowIntensity + 0.1f); ConfigManager.save(); return true; }
+            tbx += 24;
+            if (inRect(mouseX, mouseY, tbx, barY + 4, 56, 16)) { resetHudPositions(); return true; }
+
+            CheatClient.tryStartChatDrag(mouseX, mouseY, button);
+            return true;
+        }
+
         int searchW = 150, searchH = 16;
         int searchX = (this.width - searchW) / 2 - 28;
         int searchY = this.height - 24;
@@ -929,7 +985,6 @@ public class ConfigScreen extends Screen {
             musicOpen = !musicOpen;
             if (musicOpen) {
                 openSettings = null;
-                hudMenuOpen = false;
                 if (MusicManager.getResults().isEmpty() && !MusicManager.isLoading()) MusicManager.loadDabbackwood();
             }
             musicSearchFocused = false;
@@ -992,54 +1047,12 @@ public class ConfigScreen extends Screen {
             return true;
         }
 
-        if (hudMenuOpen) {
-            int w = 350, h = 236;
-            int x = (this.width - w) / 2;
-            int y = (this.height - h) / 2;
-            if (inRect(mouseX, mouseY, x + w - 54, y + 6, 46, 14)) { hudMenuOpen = false; return true; }
-
-            int cellW = 104, cellH = 20;
-            int startX = x + 14, startY = y + 32;
-            for (int i = 0; i < 9; i++) {
-                int col = i % 3;
-                int row = i / 3;
-                int cbx = startX + col * (cellW + 6);
-                int cby = startY + row * (cellH + 6);
-                if (inRect(mouseX, mouseY, cbx, cby, cellW, cellH)) {
-                    switch (i) {
-                        case 0 -> CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled;
-                        case 1 -> CheatClient.arrayListEnabled = !CheatClient.arrayListEnabled;
-                        case 2 -> CheatClient.keybindsHudEnabled = !CheatClient.keybindsHudEnabled;
-                        case 3 -> CheatClient.positionHudEnabled = !CheatClient.positionHudEnabled;
-                        case 4 -> CheatClient.compassEnabled = !CheatClient.compassEnabled;
-                        case 5 -> CheatClient.armorHudEnabled = !CheatClient.armorHudEnabled;
-                        case 6 -> CheatClient.targetHudEnabled = !CheatClient.targetHudEnabled;
-                        case 7 -> CheatClient.musicHudEnabled = !CheatClient.musicHudEnabled;
-                        case 8 -> CheatClient.viewModelEnabled = !CheatClient.viewModelEnabled;
-                    }
-                    ConfigManager.save();
-                    return true;
-                }
-            }
-
-            int optY = y + 118;
-            if (inRect(mouseX, mouseY, x + 14, optY, 100, 18)) { CheatClient.menuLightTheme = !CheatClient.menuLightTheme; ConfigManager.save(); return true; }
-            if (inRect(mouseX, mouseY, x + 122, optY, 100, 18)) { CheatClient.menuBlurEnabled = !CheatClient.menuBlurEnabled; ConfigManager.save(); return true; }
-
-            int glowY = optY + 28;
-            int mX = x + 150;
-            if (inRect(mouseX, mouseY, mX, glowY, 22, 18)) { CheatClient.menuGlowIntensity = Math.max(0f, CheatClient.menuGlowIntensity - 0.1f); ConfigManager.save(); return true; }
-            if (inRect(mouseX, mouseY, mX + 28, glowY, 22, 18)) { CheatClient.menuGlowIntensity = Math.min(1.5f, CheatClient.menuGlowIntensity + 0.1f); ConfigManager.save(); return true; }
-            if (inRect(mouseX, mouseY, x + 230, glowY, 104, 18)) { resetHudPositions(); return true; }
-            return true;
-        }
-
         if (inRect(mouseX, mouseY, searchX, searchY, searchW, searchH)) {
             searchFocused = true;
             return true;
         } else searchFocused = false;
 
-        int previewW = 86, previewGap = 4, colGap = 4, maxMenuW = 520;
+        int previewW = 86, previewGap = 4, colGap = 4, maxMenuW = 540;
         int avail = this.width - 8;
         int menuW = Math.min(maxMenuW, avail - previewW - previewGap);
         if (menuW < 240) menuW = Math.max(200, avail - previewW - previewGap);
@@ -1047,17 +1060,18 @@ public class ConfigScreen extends Screen {
         int blockStartX = Math.max(4, (this.width - totalBlockW) / 2);
         int menuStartX = blockStartX + previewW + previewGap;
         int colW = (menuW - colGap * 4) / 5;
-        int maxColH = 224, bottomSpace = 42;
-        int colH = Math.min(maxColH, this.height - bottomSpace - 20);
-        if (colH < 120) colH = Math.max(100, this.height - 30);
-        int topY = Math.max(20, (this.height - colH - bottomSpace) / 2 + 10);
+        int bottomSpace = 40;
+        int colH = Math.min(286, Math.max(120, this.height - bottomSpace - 18));
+        int topY = Math.max(18, (this.height - colH - bottomSpace) / 2 + 8);
 
-        int gearW = 68, gearH = 15;
+        int gearW = 64, gearH = 15;
         int gearX = menuStartX + menuW - gearW;
-        int gearY = Math.max(4, topY - 17);
+        int gearY = Math.max(3, topY - 16);
         if (inRect(mouseX, mouseY, gearX, gearY, gearW, gearH)) {
-            hudMenuOpen = !hudMenuOpen;
-            if (hudMenuOpen) { openSettings = null; musicOpen = false; }
+            hudEditorOpen = true;
+            openSettings = null;
+            musicOpen = false;
+            searchFocused = false;
             return true;
         }
 
@@ -1166,10 +1180,6 @@ public class ConfigScreen extends Screen {
             return true;
         }
 
-        int listAreaH = colH - 24;
-        int rowH = 14;
-        if (listAreaH / 16 < 16) rowH = Math.max(8, listAreaH / 16);
-
         String q = searchQuery.isEmpty() ? null : searchQuery.toLowerCase();
 
         for (int c = 0; c < 5; c++) {
@@ -1177,78 +1187,84 @@ public class ConfigScreen extends Screen {
             int y = topY;
             if (!inRect(mouseX, mouseY, x, y, colW, colH)) continue;
 
-            int listY = y + 25;
+            List<ModuleItem> visible = new ArrayList<>();
             for (ModuleItem m : MODULES) {
                 if (!m.category.equals(CAT_IDS[c])) continue;
                 if (q != null && !m.searchKey.contains(q)) continue;
+                visible.add(m);
+            }
 
-                int rightZoneX = x + (int) (colW * 0.72);
-                if (inRect(mouseX, mouseY, rightZoneX, listY, colW - (rightZoneX - x) - 2, rowH) && m.hasSettings) {
-                    openSettings = m.id;
-                    swingPosOpen = false;
-                    return true;
-                } else if (inRect(mouseX, mouseY, x + 2, listY, colW - 4, rowH)) {
-                    if ("SaveConfig".equals(m.id)) {
-                        ConfigManager.save();
-                        CheatClient.sendNotification(isRussian ? "Конфиг сохранен!" : "Config saved!");
-                    } else if ("ResetConfig".equals(m.id)) {
-                        resetDefaults();
-                        CheatClient.sendNotification(isRussian ? "Конфиг сброшен!" : "Config reset!");
+            int listAreaH = colH - 22;
+            int count = Math.max(1, visible.size());
+            int rowH = Math.max(9, Math.min(13, listAreaH / count));
+            int scroll = scrollOffsets.getOrDefault(CAT_IDS[c], 0);
+
+            int listY = y + 22 - scroll;
+            for (ModuleItem m : visible) {
+                if (inRect(mouseX, mouseY, x + 2, listY, colW - 4, rowH)) {
+                    int rightZoneX = x + (int) (colW * 0.72);
+                    if (mouseX >= rightZoneX && m.hasSettings) {
+                        openSettings = m.id;
+                        swingPosOpen = false;
+                        return true;
                     } else {
-                        toggleModule(m.id);
+                        if ("SaveConfig".equals(m.id)) {
+                            ConfigManager.save();
+                            CheatClient.sendNotification(isRussian ? "Конфиг сохранен!" : "Config saved!");
+                        } else if ("ResetConfig".equals(m.id)) {
+                            resetDefaults();
+                            CheatClient.sendNotification(isRussian ? "Конфиг сброшен!" : "Config reset!");
+                        } else {
+                            toggleModule(m.id);
+                        }
+                        return true;
                     }
-                    return true;
                 }
                 listY += rowH;
             }
         }
 
-        if (inRect(mouseX, mouseY, menuStartX, topY, menuW, colH)) {
-            if (CheatClient.watermarkEnabled && inRect(mouseX, mouseY, CheatClient.watermarkX, CheatClient.watermarkY, 100, 14)) {
-                isDraggingWatermark = true;
-                dragOffsetX = mouseX - CheatClient.watermarkX;
-                dragOffsetY = mouseY - CheatClient.watermarkY;
-                return true;
-            }
-            if (CheatClient.targetHudEnabled && inRect(mouseX, mouseY, CheatClient.targetHudX, CheatClient.targetHudY, 120, 40)) {
-                isDraggingTargetHud = true;
-                dragOffsetX = mouseX - CheatClient.targetHudX;
-                dragOffsetY = mouseY - CheatClient.targetHudY;
-                return true;
-            }
-            if (CheatClient.arrayListEnabled && inRect(mouseX, mouseY, CheatClient.arrayListX, CheatClient.arrayListY - 12, 60, 27)) {
-                isDraggingArrayList = true;
-                dragOffsetX = mouseX - CheatClient.arrayListX;
-                dragOffsetY = mouseY - CheatClient.arrayListY;
-                return true;
-            }
-            if (CheatClient.keybindsHudEnabled && inRect(mouseX, mouseY, CheatClient.keybindsX, CheatClient.keybindsY - 12, 80, 27)) {
-                isDraggingKeybinds = true;
-                dragOffsetX = mouseX - CheatClient.keybindsX;
-                dragOffsetY = mouseY - CheatClient.keybindsY;
-                return true;
-            }
-            if (CheatClient.positionHudEnabled && inRect(mouseX, mouseY, CheatClient.positionX, CheatClient.positionY - 2, 70, 24)) {
-                isDraggingPosition = true;
-                dragOffsetX = mouseX - CheatClient.positionX;
-                dragOffsetY = mouseY - CheatClient.positionY;
-                return true;
-            }
-            if (CheatClient.armorHudEnabled && inRect(mouseX, mouseY, CheatClient.armorX, CheatClient.armorY - 2, 90, 22)) {
-                isDraggingArmor = true;
-                dragOffsetX = mouseX - CheatClient.armorX;
-                dragOffsetY = mouseY - CheatClient.armorY;
-                return true;
-            }
-            if (CheatClient.viewModelEnabled && inRect(mouseX, mouseY, CheatClient.viewModelDragX, CheatClient.viewModelDragY, 60, 20)) {
-                isDraggingViewModel = true;
-                dragOffsetX = mouseX - CheatClient.viewModelDragX;
-                dragOffsetY = mouseY - CheatClient.viewModelDragY;
-                return true;
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (!hudEditorOpen) {
+            int previewW = 86, previewGap = 4, colGap = 4, maxMenuW = 540;
+            int avail = this.width - 8;
+            int menuW = Math.min(maxMenuW, avail - previewW - previewGap);
+            if (menuW < 240) menuW = Math.max(200, avail - previewW - previewGap);
+            int totalBlockW = previewW + previewGap + menuW;
+            int blockStartX = Math.max(4, (this.width - totalBlockW) / 2);
+            int menuStartX = blockStartX + previewW + previewGap;
+            int colW = (menuW - colGap * 4) / 5;
+            int bottomSpace = 40;
+            int colH = Math.min(286, Math.max(120, this.height - bottomSpace - 18));
+            int topY = Math.max(18, (this.height - colH - bottomSpace) / 2 + 8);
+
+            String q = searchQuery.isEmpty() ? null : searchQuery.toLowerCase();
+            for (int c = 0; c < 5; c++) {
+                int x = menuStartX + c * (colW + colGap);
+                if (!inRect(mouseX, mouseY, x, topY, colW, colH)) continue;
+                int cnt = 0;
+                for (ModuleItem m : MODULES) {
+                    if (!m.category.equals(CAT_IDS[c])) continue;
+                    if (q != null && !m.searchKey.contains(q)) continue;
+                    cnt++;
+                }
+                int listAreaH = colH - 22;
+                int rowH = Math.max(9, Math.min(13, listAreaH / Math.max(1, cnt)));
+                int maxScroll = Math.max(0, cnt * rowH - listAreaH);
+                if (maxScroll > 0) {
+                    int cur = scrollOffsets.getOrDefault(CAT_IDS[c], 0);
+                    cur = (int) (cur - verticalAmount * rowH * 2);
+                    cur = Math.max(0, Math.min(maxScroll, cur));
+                    scrollOffsets.put(CAT_IDS[c], cur);
+                    return true;
+                }
             }
         }
-
-        return super.mouseClicked(mouseX, mouseY, button);
+        return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
     }
 
     private void toggleModule(String name) {
@@ -1333,7 +1349,7 @@ public class ConfigScreen extends Screen {
         CheatClient.menuAccentColor = 0xFF8B5CF6;
         CheatClient.menuGlowIntensity = 0.75f;
         CheatClient.menuBlurEnabled = true;
-        CheatClient.menuLightTheme = true;
+        CheatClient.menuLightTheme = false;
         ConfigManager.save();
     }
 
@@ -1343,6 +1359,10 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
+        if (hudEditorOpen) {
+            CheatClient.updateChatDrag(mouseX, mouseY);
+            return true;
+        }
         if (isDraggingWatermark) { CheatClient.watermarkX = (int) (mouseX - dragOffsetX); CheatClient.watermarkY = (int) (mouseY - dragOffsetY); return true; }
         if (isDraggingTargetHud) { CheatClient.targetHudX = (int) (mouseX - dragOffsetX); CheatClient.targetHudY = (int) (mouseY - dragOffsetY); return true; }
         if (isDraggingArrayList) { CheatClient.arrayListX = (int) (mouseX - dragOffsetX); CheatClient.arrayListY = (int) (mouseY - dragOffsetY); return true; }
@@ -1361,6 +1381,10 @@ public class ConfigScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (hudEditorOpen) {
+            CheatClient.stopChatDrag();
+            return true;
+        }
         if (button == 0) {
             isDraggingWatermark = isDraggingTargetHud = isDraggingArrayList = false;
             isDraggingKeybinds = isDraggingPosition = isDraggingArmor = isDraggingViewModel = false;
@@ -1428,7 +1452,11 @@ public class ConfigScreen extends Screen {
                 return true;
             }
         }
-        if (keyCode == GLFW.GLFW_KEY_R && openSettings == null && !searchFocused && !musicSearchFocused && !hudMenuOpen) {
+        if (keyCode == GLFW.GLFW_KEY_R && openSettings == null && !searchFocused && !musicSearchFocused) {
+            if (hudEditorOpen) {
+                hudEditorOpen = false;
+                return true;
+            }
             this.close();
             return true;
         }
