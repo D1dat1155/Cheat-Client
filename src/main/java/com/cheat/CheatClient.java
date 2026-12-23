@@ -1,5 +1,7 @@
 package com.cheat;
 
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -14,11 +16,13 @@ import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.effect.StatusEffectInstance;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.ItemStack;
@@ -45,6 +49,7 @@ import org.lwjgl.glfw.GLFW;
 import java.io.File;
 import java.io.FileInputStream;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
@@ -106,11 +111,26 @@ public class CheatClient implements ClientModInitializer {
             "Minecraft/1.21.1"
     };
 
-    // Menu Glass / Theme
+    // Menu Theme
     public static int menuAccentColor = 0xFF8B5CF6;
     public static float menuGlowIntensity = 0.75f;
-    public static boolean menuBlurEnabled = true;
-    public static boolean menuLightTheme = true;
+    public static boolean menuBlurEnabled = false;
+    public static boolean menuLightTheme = false;
+
+    // Item Delay + Cooldown HUD
+    public static boolean itemDelayEnabled = false;
+    public static int itemDelayMs = 450;
+    public static boolean itemDelayThrowablesOnly = true;
+    public static long lastItemUseTime = 0L;
+    public static ItemStack lastUsedItemStack = ItemStack.EMPTY;
+    public static boolean cooldownHudEnabled = true;
+    public static boolean cooldownHudShowName = true;
+    public static int cooldownHudX = 10, cooldownHudY = 420;
+
+    // Potion HUD
+    public static boolean potionHudEnabled = true;
+    public static boolean potionHudShowTimer = true;
+    public static int potionHudX = 10, potionHudY = 360;
 
     public static boolean gigaHatEnabled = true;
     public static int gigaHatColor = 0x809B30FF;
@@ -257,6 +277,14 @@ public class CheatClient implements ClientModInitializer {
             String ua = DEVICE_UAS[Math.floorMod(deviceProfile, DEVICE_UAS.length)];
             System.setProperty("http.agent", ua + " | DeviceID=" + fakeDeviceId);
         }
+    }
+
+    public static boolean isThrowableItem(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        var item = stack.getItem();
+        return item == Items.ENDER_PEARL || item == Items.SNOWBALL || item == Items.EGG
+                || item == Items.EXPERIENCE_BOTTLE || item == Items.SPLASH_POTION
+                || item == Items.LINGERING_POTION || item == Items.WIND_CHARGE;
     }
 
     @Override
@@ -451,29 +479,15 @@ public class CheatClient implements ClientModInitializer {
             }
 
             if (System.currentTimeMillis() < notificationEndTime) {
-                String text = "§b[D1dat] §f" + notificationText;
+                String text = "[D1dat] " + notificationText;
                 int width = client.textRenderer.getWidth(text);
-                int x = (client.getWindow().getScaledWidth() - width) / 2;
-                int y = (client.getWindow().getScaledHeight() - 65);
-                drawContext.fill(x - 4, y - 2, x + width + 4, y + 10, 0x90000000);
-                drawContext.drawTextWithShadow(client.textRenderer, text, x, y, 0xFFFFFF);
+                int x = (client.getWindow().getScaledWidth() - width) / 2 - 8;
+                int y = client.getWindow().getScaledHeight() - 72;
+                drawHudGlassPanel(drawContext, x, y, width + 16, 18, 6, 1.0f);
+                drawContext.drawTextWithShadow(client.textRenderer, text, x + 8, y + 5, 0xFFFFFF);
             }
 
-            if (compassEnabled) {
-                int cx = (compassX >= 0) ? compassX : client.getWindow().getScaledWidth() / 2;
-                int cy = compassY;
-                drawContext.fill(cx - 100, cy, cx + 100, cy + 14, 0x90000000);
-                drawContext.drawBorder(cx - 100, cy, 200, 14, 0xFF9B30FF);
-                String[] dirs = {"Ю", "ЮЗ", "З", "СЗ", "С", "СВ", "В", "ЮВ"};
-                float[] angles = {0, 45, 90, 135, 180, 225, 270, 315};
-                float pYaw = MathHelper.wrapDegrees(client.player.getYaw());
-                for (int i = 0; i < dirs.length; i++) {
-                    float diff = MathHelper.wrapDegrees(angles[i] - pYaw);
-                    if (Math.abs(diff) < 90)
-                        drawContext.drawCenteredTextWithShadow(client.textRenderer, dirs[i], cx + (int) (diff * 1.5f), cy + 3, 0xFFFFFF);
-                }
-                drawContext.fill(cx, cy, cx + 1, cy + 14, 0xFFFF0000);
-            }
+            if (compassEnabled) drawCompassHud(drawContext, client);
 
             List<String> active = new ArrayList<>();
             if (killAuraEnabled) active.add("KillAura");
@@ -499,273 +513,20 @@ public class CheatClient implements ClientModInitializer {
             if (jumpCircleEnabled) active.add("JumpCircle");
             if (handGlowEnabled) active.add("HandGlow");
             if (deviceSpoofEnabled) active.add("AntiBan");
+            if (itemDelayEnabled) active.add("ItemDelay");
 
-            if (arrayListEnabled) {
-                int ay = arrayListY;
-                drawContext.fill(arrayListX, ay - 12, arrayListX + 80, ay - 2, 0xFF9B30FF);
-                drawContext.drawTextWithShadow(client.textRenderer, "Active", arrayListX + 5, ay - 10, 0xFFFFFF);
-                for (String mod : active) {
-                    int w = client.textRenderer.getWidth(mod) + 10;
-                    drawContext.fill(arrayListX, ay, arrayListX + w, ay + 10, 0x90000000);
-                    drawContext.fill(arrayListX, ay, arrayListX + 2, ay + 10, 0xFF9B30FF);
-                    drawContext.drawTextWithShadow(client.textRenderer, "• " + mod, arrayListX + 4, ay, 0xFFFFFF);
-                    ay += 10;
-                }
-            }
+            if (arrayListEnabled) drawArrayListHud(drawContext, client, active);
+            if (keybindsHudEnabled) drawKeybindsHud(drawContext, client);
+            if (positionHudEnabled) drawPositionHud(drawContext, client);
+            if (armorHudEnabled) drawArmorHud(drawContext, client);
 
-            if (keybindsHudEnabled) {
-                List<String> bindsList = new ArrayList<>();
-                if (bindKillAura > 0) bindsList.add("KillAura: " + InputUtil.fromKeyCode(bindKillAura, 0).getLocalizedText().getString());
-                if (bindScaffold > 0) bindsList.add("Scaffold: " + InputUtil.fromKeyCode(bindScaffold, 0).getLocalizedText().getString());
-                if (bindAutoTotem > 0) bindsList.add("AutoTotem: " + InputUtil.fromKeyCode(bindAutoTotem, 0).getLocalizedText().getString());
-                if (bindFreeCam > 0) bindsList.add("FreeCam: " + InputUtil.fromKeyCode(bindFreeCam, 0).getLocalizedText().getString());
-                if (bindFreelook > 0) bindsList.add("Freelook: " + InputUtil.fromKeyCode(bindFreelook, 0).getLocalizedText().getString());
-                if (!bindsList.isEmpty()) {
-                    int ky = keybindsY;
-                    drawContext.fill(keybindsX, ky - 12, keybindsX + 80, ky - 2, 0xFF9B30FF);
-                    drawContext.drawTextWithShadow(client.textRenderer, "Keybinds", keybindsX + 5, ky - 10, 0xFFFFFF);
-                    for (String bind : bindsList) {
-                        int w = client.textRenderer.getWidth(bind) + 10;
-                        drawContext.fill(keybindsX, ky, keybindsX + w, ky + 10, 0x90000000);
-                        drawContext.drawTextWithShadow(client.textRenderer, bind, keybindsX + 4, ky, 0xFFFFFF);
-                        ky += 10;
-                    }
-                }
-            }
+            if (gigaHatEnabled && client.player != null) drawGigaHat(drawContext, client, tickDelta);
 
-            if (positionHudEnabled) {
-                String posText = String.format("%.0f / %.0f / %.0f", client.player.getX(), client.player.getY(), client.player.getZ());
-                drawContext.fill(positionX, positionY - 2, positionX + 70, positionY + 20, 0x90000000);
-                drawContext.drawBorder(positionX, positionY - 2, 70, 22, 0xFF9B30FF);
-                drawContext.drawTextWithShadow(client.textRenderer, "Position", positionX + 4, positionY, 0xAAAAAA);
-                drawContext.drawTextWithShadow(client.textRenderer, posText, positionX + 4, positionY + 10, 0xFFFFFF);
-            }
-
-            if (armorHudEnabled) {
-                int ax = armorX, ay = armorY;
-                for (int i = 3; i >= 0; i--) {
-                    ItemStack stack = client.player.getInventory().getArmorStack(i);
-                    if (!stack.isEmpty()) {
-                        drawContext.drawItem(stack, ax, ay);
-                        drawContext.drawItemInSlot(client.textRenderer, stack, ax, ay);
-                        ax += 18;
-                    }
-                }
-                ItemStack offhand = client.player.getOffHandStack();
-                if (!offhand.isEmpty()) {
-                    drawContext.drawItem(offhand, ax, ay);
-                    drawContext.drawItemInSlot(client.textRenderer, offhand, ax, ay);
-                }
-            }
-
-            if (client.currentScreen instanceof ConfigScreen && ((ConfigScreen) client.currentScreen).currentTab == 1 && viewModelEnabled) {
-                drawContext.fill(viewModelDragX, viewModelDragY, viewModelDragX + 60, viewModelDragY + 20, 0x90000000);
-                drawContext.drawBorder(viewModelDragX, viewModelDragY, 60, 20, 0xFFFF00FF);
-                drawContext.drawTextWithShadow(client.textRenderer, "View Model", viewModelDragX + 5, viewModelDragY + 6, 0xFFFFFF);
-            }
-
-            if (gigaHatEnabled && client.player != null) {
-                Vec3d playerPos = client.player.getLerpedPos(tickDelta);
-                double headY = playerPos.y + client.player.getHeight() + 0.08;
-                float size = CheatClient.gigaHatSize;
-                float speed = CheatClient.gigaHatSpeed;
-                float rot = (float) ((System.currentTimeMillis() % 36000) / 1000.0 * speed);
-                int segments = 8;
-                int rings = 3;
-                for (int r = 0; r <= rings; r++) {
-                    float prog = (float) r / rings;
-                    float rad = size * (1.0f - prog * 0.8f) * (1.0f + 0.05f * (float) Math.sin(System.currentTimeMillis() / 200.0));
-                    double y = headY + 0.65 * prog;
-                    float[] prev = null;
-                    for (int i = 0; i <= segments; i++) {
-                        double ang = rot + (i / (double) segments) * Math.PI * 2;
-                        float[] p = project2D(new Vec3d(playerPos.x + Math.cos(ang) * rad, y, playerPos.z + Math.sin(ang) * rad), client);
-                        if (p != null) {
-                            if (prev != null) drawLine2D(drawContext, prev, p, gigaHatColor);
-                            prev = p;
-                        } else prev = null;
-                    }
-                }
-                for (int i = 0; i < segments; i++) {
-                    double ang = rot + (i / (double) segments) * Math.PI * 2;
-                    float[] prev = null;
-                    for (int r = 0; r <= rings; r++) {
-                        float prog = (float) r / rings;
-                        float rad = size * (1.0f - prog * 0.8f);
-                        double y = headY + 0.65 * prog;
-                        float[] p = project2D(new Vec3d(playerPos.x + Math.cos(ang) * rad, y, playerPos.z + Math.sin(ang) * rad), client);
-                        if (p != null) {
-                            if (prev != null) drawLine2D(drawContext, prev, p, gigaHatColor);
-                            prev = p;
-                        } else prev = null;
-                    }
-                }
-            }
-
-            if (espEnabled) {
-                for (Entity entity : client.world.getEntities()) {
-                    if (entity instanceof LivingEntity living && entity != client.player && entity.isAlive()) {
-                        if (client.player.distanceTo(entity) > 128) continue;
-                        if (espMode == 0) {
-                            Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
-                            Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
-                            float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-                            boolean valid = true;
-                            Vec3d[] corners = {
-                                    new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
-                                    new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
-                                    new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
-                                    new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
-                            };
-                            for (Vec3d corner : corners) {
-                                float[] p = project2D(corner, client);
-                                if (p == null) {
-                                    valid = false;
-                                    break;
-                                }
-                                minX = Math.min(minX, p[0]);
-                                minY = Math.min(minY, p[1]);
-                                maxX = Math.max(maxX, p[0]);
-                                maxY = Math.max(maxY, p[1]);
-                            }
-                            if (valid) {
-                                int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
-                                int w = (int) (maxX - minX), h = (int) (maxY - minY);
-                                drawContext.drawBorder((int) minX, (int) minY, w, h, color);
-                                float hp = living.getHealth() / living.getMaxHealth();
-                                int hpHeight = (int) (h * hp);
-                                drawContext.fill((int) minX - 4, (int) minY, (int) minX - 2, (int) minY + h, 0xFF333333);
-                                drawContext.fill((int) minX - 4, (int) minY + h - hpHeight, (int) minX - 2, (int) minY + h, 0xFF00FF00);
-                                drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int) minX, (int) minY - 20, 0xFFFFFF);
-                                drawContext.drawTextWithShadow(client.textRenderer, String.format("%.0fm", client.player.distanceTo(entity)), (int) minX, (int) minY - 10, color);
-                            }
-                        } else if (espMode == 1) drawSkeletonESP(drawContext, living, tickDelta, client);
-                    }
-                }
-            }
-
-            if (targetEspEnabled && targetEntity != null && targetEntity.isAlive()) {
-                long timeSince = System.currentTimeMillis() - lastHitTime;
-                if (timeSince < 5000) {
-                    Vec3d lerpedPos = targetEntity.getLerpedPos(tickDelta);
-                    float alpha = 1.0f - (timeSince / 5000.0f);
-                    int color = ((int) (alpha * 255) << 24) | 0x9B30FF;
-                    if (targetEspMode == 0) {
-                        double timeSec = time / 1000.0;
-                        for (int i = 0; i < 4; i++) {
-                            double angle = timeSec * 2.0 + (i * Math.PI / 2);
-                            double y = lerpedPos.y + targetEntity.getHeight() / 2 + Math.sin(timeSec * 3.0 + i) * 0.4;
-                            float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.8, y, lerpedPos.z + Math.sin(angle) * 0.8), client);
-                            if (p != null) {
-                                int radius = 4 + (int) (Math.sin(timeSec * 5.0 + i) * 2);
-                                drawFilledCircle(drawContext, (int) p[0], (int) p[1], radius, color);
-                                drawFilledCircle(drawContext, (int) p[0], (int) p[1], radius - 1, 0xFFFFFFFF);
-                            }
-                        }
-                    } else if (targetEspMode == 1) {
-                        float[] prev = null;
-                        for (int i = 0; i <= 30; i++) {
-                            double angle = (time / 200.0) + (i * Math.PI / 5);
-                            double y = lerpedPos.y + (i * targetEntity.getHeight() / 30.0);
-                            float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.5, y, lerpedPos.z + Math.sin(angle) * 0.5), client);
-                            if (p != null) {
-                                if (prev != null) drawLine2D(drawContext, prev, p, color);
-                                drawContext.fill((int) p[0], (int) p[1], (int) p[0] + 2, (int) p[1] + 2, color);
-                                prev = p;
-                            } else prev = null;
-                        }
-                    } else if (targetEspMode == 2) {
-                        float[] p = project2D(lerpedPos.add(0, targetEntity.getHeight() + 0.3, 0), client);
-                        if (p != null) {
-                            drawDiamond(drawContext, p[0], p[1], 5, color);
-                            drawDiamond(drawContext, p[0], p[1], 3, 0xFFFFFFFF);
-                            drawContext.fill((int) p[0], (int) p[1] + 5, (int) p[0] + 1, (int) p[1] + 15, color);
-                        }
-                    }
-                }
-            }
-
-            if (blockOverlayEnabled && client.crosshairTarget != null && client.crosshairTarget.getType() == HitResult.Type.BLOCK) {
-                BlockPos pos = ((BlockHitResult) client.crosshairTarget).getBlockPos();
-                Box box = new Box(pos);
-                Vec3d[] corners = {
-                        new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
-                        new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
-                        new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
-                        new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
-                };
-                float[][] pts = new float[8][];
-                boolean valid = true;
-                for (int i = 0; i < 8; i++) {
-                    pts[i] = project2D(corners[i], client);
-                    if (pts[i] == null) {
-                        valid = false;
-                        break;
-                    }
-                }
-                if (valid) {
-                    int outlineColor = 0xFF000000 | (overlayColor & 0x00FFFFFF);
-                    drawLine2D(drawContext, pts[0], pts[1], outlineColor);
-                    drawLine2D(drawContext, pts[1], pts[2], outlineColor);
-                    drawLine2D(drawContext, pts[2], pts[3], outlineColor);
-                    drawLine2D(drawContext, pts[3], pts[0], outlineColor);
-                    drawLine2D(drawContext, pts[4], pts[5], outlineColor);
-                    drawLine2D(drawContext, pts[5], pts[6], outlineColor);
-                    drawLine2D(drawContext, pts[6], pts[7], outlineColor);
-                    drawLine2D(drawContext, pts[7], pts[4], outlineColor);
-                    drawLine2D(drawContext, pts[0], pts[4], outlineColor);
-                    drawLine2D(drawContext, pts[1], pts[5], outlineColor);
-                    drawLine2D(drawContext, pts[2], pts[6], outlineColor);
-                    drawLine2D(drawContext, pts[3], pts[7], outlineColor);
-                    float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
-                    for (float[] p : pts) {
-                        minX = Math.min(minX, p[0]);
-                        minY = Math.min(minY, p[1]);
-                        maxX = Math.max(maxX, p[0]);
-                        maxY = Math.max(maxY, p[1]);
-                    }
-                    drawContext.fill((int) minX, (int) minY, (int) maxX, (int) maxY, (overlayAlpha << 24) | (overlayColor & 0x00FFFFFF));
-                }
-            }
-
-            if (jumpCircleEnabled && jumpTimer > 0) {
-                int total = Math.max(1, CheatClient.jumpCircleTime);
-                float prog = 1.0f - (float) jumpTimer / total;
-                float rad = 0.1f + prog * CheatClient.jumpCircleRadius;
-                int alpha = (int) ((1.0f - prog) * 255);
-                int color = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
-                int seg = 16;
-                float[] prev = null;
-                for (int i = 0; i <= seg; i++) {
-                    double ang = (i / (double) seg) * Math.PI * 2;
-                    float[] p = project2D(new Vec3d(jumpStartPos.x + Math.cos(ang) * rad, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(ang) * rad), client);
-                    if (p != null) {
-                        if (prev != null) drawLine2D(drawContext, prev, p, color);
-                        prev = p;
-                    } else prev = null;
-                }
-                float rad2 = rad * 0.7f;
-                int alpha2 = alpha / 2;
-                int color2 = (alpha2 << 24) | (jumpCircleColor & 0x00FFFFFF);
-                prev = null;
-                for (int i = 0; i <= seg; i++) {
-                    double ang = (i / (double) seg) * Math.PI * 2;
-                    float[] p = project2D(new Vec3d(jumpStartPos.x + Math.cos(ang) * rad2, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(ang) * rad2), client);
-                    if (p != null) {
-                        if (prev != null) drawLine2D(drawContext, prev, p, color2);
-                        prev = p;
-                    } else prev = null;
-                }
-            }
-
-            if (watermarkEnabled) {
-                String t1 = "D1dat Client", t2 = "| " + client.getCurrentFps() + " FPS";
-                int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
-                drawContext.fill(watermarkX, watermarkY, watermarkX + w, watermarkY + 14, 0x90000000);
-                drawContext.fill(watermarkX, watermarkY, watermarkX + 2, watermarkY + 14, 0xFF9B30FF);
-                drawContext.drawTextWithShadow(client.textRenderer, t1, watermarkX + 6, watermarkY + 3, 0xFF9B30FF);
-                drawContext.drawTextWithShadow(client.textRenderer, t2, watermarkX + 6 + client.textRenderer.getWidth(t1) + 4, watermarkY + 3, 0xFFFFFF);
-            }
+            if (espEnabled) drawEsp(drawContext, client, tickDelta);
+            if (targetEspEnabled) drawTargetEsp(drawContext, client, time, tickDelta);
+            if (blockOverlayEnabled) drawBlockOverlay(drawContext, client);
+            if (jumpCircleEnabled && jumpTimer > 0) drawJumpCircle(drawContext, client);
+            if (watermarkEnabled) drawWatermarkHud(drawContext, client);
 
             boolean hasTarget = targetEntity != null && targetEntity.isAlive() && (System.currentTimeMillis() - lastHitTime < 5000);
             if (hasTarget) {
@@ -780,8 +541,180 @@ public class CheatClient implements ClientModInitializer {
             if (targetHudEnabled && targetHudAnimAlpha > 0.02f) drawModernTargetHud(drawContext, client, targetHudAnimAlpha, targetHudAnimHp);
 
             if (musicHudEnabled && MusicManager.hasTrack()) drawMusicHud(drawContext, client);
+            if (potionHudEnabled) drawPotionHud(drawContext, client);
+            if (cooldownHudEnabled) drawCooldownHud(drawContext, client, time);
         });
     }
+
+    // ================= HUD GLASS STYLE =================
+
+    private static void hudGlow(DrawContext context, int x, int y, int w, int h, int r, float strength) {
+        if (strength <= 0.01f) return;
+        int acc = menuAccentColor;
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+        int baseA = (int) (Math.min(1f, strength) * 60f);
+        for (int i = 2; i >= 1; i--) {
+            int a = Math.max(4, baseA / i);
+            int col = (a << 24) | (acc & 0x00FFFFFF);
+            drawRoundedRect(context, x - i, y - i, w + i * 2, h + i * 2, r + i, col);
+        }
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
+    }
+
+    public static void drawHudGlassPanel(DrawContext context, int x, int y, int w, int h, int r, float glow) {
+        int acc = menuAccentColor;
+        hudGlow(context, x, y, w, h, r, glow * menuGlowIntensity * 0.6f);
+        drawRoundedRect(context, x, y, w, h, r, 0x66FFFFFF);
+        drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), 0xD0121220);
+        drawRoundedRect(context, x + 2, y + 2, w - 4, Math.min(h - 4, 10), Math.max(1, r - 2), 0x22FFFFFF);
+        drawRoundedRect(context, x + 2, y + h - 6, w - 4, 4, Math.max(1, r - 3), 0x22000000);
+        drawRoundedRect(context, x + 3, y + 3, 3, Math.max(4, h - 6), 2, (0xCC << 24) | (acc & 0x00FFFFFF));
+    }
+
+    private void drawWatermarkHud(DrawContext context, MinecraftClient client) {
+        String t1 = "D1dat Client";
+        String t2 = "| " + client.getCurrentFps() + " FPS";
+        int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 24;
+        drawHudGlassPanel(context, watermarkX, watermarkY, w, 18, 6, 0.7f);
+        context.drawTextWithShadow(client.textRenderer, t1, watermarkX + 10, watermarkY + 5, menuAccentColor);
+        context.drawTextWithShadow(client.textRenderer, t2, watermarkX + 14 + client.textRenderer.getWidth(t1), watermarkY + 5, 0xFFFFFF);
+    }
+
+    private void drawArrayListHud(DrawContext context, MinecraftClient client, List<String> active) {
+        int maxW = 80;
+        for (String s : active) maxW = Math.max(maxW, client.textRenderer.getWidth(s) + 24);
+        int totalH = 20 + active.size() * 11 + 4;
+        drawHudGlassPanel(context, arrayListX, arrayListY - 12, maxW, totalH, 7, 0.6f);
+        context.drawTextWithShadow(client.textRenderer, "Active", arrayListX + 10, arrayListY - 8, menuAccentColor);
+        int ay = arrayListY + 6;
+        for (String mod : active) {
+            drawRoundedRect(context, arrayListX + 8, ay + 3, 4, 4, 2, menuAccentColor);
+            context.drawTextWithShadow(client.textRenderer, mod, arrayListX + 16, ay, 0xF0EEFF);
+            ay += 11;
+        }
+    }
+
+    private void drawKeybindsHud(DrawContext context, MinecraftClient client) {
+        List<String> binds = new ArrayList<>();
+        if (bindKillAura > 0) binds.add("KillAura: " + InputUtil.fromKeyCode(bindKillAura, 0).getLocalizedText().getString());
+        if (bindScaffold > 0) binds.add("Scaffold: " + InputUtil.fromKeyCode(bindScaffold, 0).getLocalizedText().getString());
+        if (bindAutoTotem > 0) binds.add("AutoTotem: " + InputUtil.fromKeyCode(bindAutoTotem, 0).getLocalizedText().getString());
+        if (bindFreeCam > 0) binds.add("FreeCam: " + InputUtil.fromKeyCode(bindFreeCam, 0).getLocalizedText().getString());
+        if (bindFreelook > 0) binds.add("Freelook: " + InputUtil.fromKeyCode(bindFreelook, 0).getLocalizedText().getString());
+        if (binds.isEmpty()) return;
+        int maxW = 80;
+        for (String s : binds) maxW = Math.max(maxW, client.textRenderer.getWidth(s) + 20);
+        int totalH = 20 + binds.size() * 11 + 4;
+        drawHudGlassPanel(context, keybindsX, keybindsY - 12, maxW, totalH, 7, 0.5f);
+        context.drawTextWithShadow(client.textRenderer, "Keybinds", keybindsX + 10, keybindsY - 8, menuAccentColor);
+        int ky = keybindsY + 6;
+        for (String b : binds) {
+            context.drawTextWithShadow(client.textRenderer, b, keybindsX + 10, ky, 0xF0EEFF);
+            ky += 11;
+        }
+    }
+
+    private void drawPositionHud(DrawContext context, MinecraftClient client) {
+        String posText = String.format("%.0f / %.0f / %.0f", client.player.getX(), client.player.getY(), client.player.getZ());
+        int w = Math.max(70, client.textRenderer.getWidth(posText) + 16);
+        drawHudGlassPanel(context, positionX, positionY - 2, w, 24, 6, 0.4f);
+        context.drawTextWithShadow(client.textRenderer, "Position", positionX + 8, positionY + 1, menuAccentColor);
+        context.drawTextWithShadow(client.textRenderer, posText, positionX + 8, positionY + 11, 0xFFFFFF);
+    }
+
+    private void drawArmorHud(DrawContext context, MinecraftClient client) {
+        int count = 0;
+        for (int i = 3; i >= 0; i--) if (!client.player.getInventory().getArmorStack(i).isEmpty()) count++;
+        if (!client.player.getOffHandStack().isEmpty()) count++;
+        if (count == 0) return;
+        int w = count * 18 + 8;
+        drawHudGlassPanel(context, armorX, armorY - 2, w, 22, 6, 0.4f);
+        int ax = armorX + 4, ay = armorY;
+        for (int i = 3; i >= 0; i--) {
+            ItemStack stack = client.player.getInventory().getArmorStack(i);
+            if (!stack.isEmpty()) {
+                context.drawItem(stack, ax, ay);
+                context.drawItemInSlot(client.textRenderer, stack, ax, ay);
+                ax += 18;
+            }
+        }
+        ItemStack offhand = client.player.getOffHandStack();
+        if (!offhand.isEmpty()) {
+            context.drawItem(offhand, ax, ay);
+            context.drawItemInSlot(client.textRenderer, offhand, ax, ay);
+        }
+    }
+
+    private void drawCompassHud(DrawContext context, MinecraftClient client) {
+        int cx = (compassX >= 0) ? compassX : client.getWindow().getScaledWidth() / 2;
+        int cy = compassY;
+        drawHudGlassPanel(context, cx - 100, cy, 200, 18, 6, 0.5f);
+        String[] dirs = {"Ю", "ЮЗ", "З", "СЗ", "С", "СВ", "В", "ЮВ"};
+        float[] angles = {0, 45, 90, 135, 180, 225, 270, 315};
+        float pYaw = MathHelper.wrapDegrees(client.player.getYaw());
+        for (int i = 0; i < dirs.length; i++) {
+            float diff = MathHelper.wrapDegrees(angles[i] - pYaw);
+            if (Math.abs(diff) < 90)
+                context.drawCenteredTextWithShadow(client.textRenderer, dirs[i], cx + (int) (diff * 1.5f), cy + 5, 0xFFFFFF);
+        }
+        context.fill(cx, cy + 2, cx + 1, cy + 16, menuAccentColor);
+    }
+
+    private void drawPotionHud(DrawContext context, MinecraftClient client) {
+        Collection<StatusEffectInstance> effects = client.player.getStatusEffects();
+        if (effects.isEmpty()) return;
+        int maxW = 110;
+        for (StatusEffectInstance e : effects) {
+            String n = I18n.translate(e.getEffectType().value().getTranslationKey());
+            int lvl = e.getAmplifier() + 1;
+            String line = n + (lvl > 1 ? " " + lvl : "") + (potionHudShowTimer ? "  00:00" : "");
+            maxW = Math.max(maxW, client.textRenderer.getWidth(line) + 26);
+        }
+        int h = 20 + effects.size() * 12 + 4;
+        drawHudGlassPanel(context, potionHudX, potionHudY - 12, maxW, h, 7, 0.6f);
+        context.drawTextWithShadow(client.textRenderer, "Effects", potionHudX + 10, potionHudY - 8, menuAccentColor);
+        int py = potionHudY + 6;
+        for (StatusEffectInstance e : effects) {
+            int color = e.getEffectType().value().getColor();
+            drawRoundedRect(context, potionHudX + 8, py + 3, 4, 4, 2, 0xFF000000 | (color & 0xFFFFFF));
+            String n = I18n.translate(e.getEffectType().value().getTranslationKey());
+            int lvl = e.getAmplifier() + 1;
+            String durStr = "";
+            if (potionHudShowTimer) {
+                if (e.isInfinite()) durStr = " ∞";
+                else {
+                    int s = Math.max(0, e.getDuration() / 20);
+                    durStr = String.format(" %d:%02d", s / 60, s % 60);
+                }
+            }
+            String line = n + (lvl > 1 ? " " + lvl : "") + durStr;
+            context.drawTextWithShadow(client.textRenderer, line, potionHudX + 16, py, 0xF0EEFF);
+            py += 12;
+        }
+    }
+
+    private void drawCooldownHud(DrawContext context, MinecraftClient client, long now) {
+        if (!itemDelayEnabled || lastUsedItemStack.isEmpty()) return;
+        long elapsed = now - lastItemUseTime;
+        if (elapsed >= itemDelayMs) return;
+        float prog = 1.0f - (elapsed / (float) itemDelayMs);
+        int w = cooldownHudShowName ? 100 : 48;
+        drawHudGlassPanel(context, cooldownHudX, cooldownHudY, w, 22, 6, 0.6f);
+        context.drawItem(lastUsedItemStack, cooldownHudX + 6, cooldownHudY + 3);
+        int bx = cooldownHudX + 26;
+        int bw = w - 32;
+        context.fill(bx, cooldownHudY + 8, bx + bw, cooldownHudY + 14, 0x55FFFFFF);
+        context.fill(bx, cooldownHudY + 8, bx + (int) (bw * prog), cooldownHudY + 14, menuAccentColor);
+        if (cooldownHudShowName) {
+            String nm = lastUsedItemStack.getName().getString();
+            if (nm.length() > 10) nm = nm.substring(0, 9) + "…";
+            context.drawTextWithShadow(client.textRenderer, nm, cooldownHudX + 6, cooldownHudY - 1, 0xFFFFFF);
+        }
+    }
+
+    // ================= EXISTING MODULE RENDERING =================
 
     private static void spawnHitParticles(LivingEntity entity) {
         if (!hitParticlesEnabled) return;
@@ -843,39 +776,30 @@ public class CheatClient implements ClientModInitializer {
     private void drawModernTargetHud(DrawContext context, MinecraftClient client, float alpha, float animHp) {
         int x = targetHudX, y = targetHudY;
         int w = 144, h = 46;
-        int a = Math.max(0, Math.min(255, (int) (alpha * 255)));
-        int bgCol = (a << 24) | 0x121018;
-        int borderCol = (a << 24) | 0x9B30FF;
-        int avatarBg = (a << 24) | 0x2A1B3D;
-        int barBg = (a << 24) | 0x231F30;
-
-        drawRoundedRect(context, x + 1, y + 1, w, h, 9, ((int) (a * 0.35f) << 24));
-        drawRoundedRect(context, x, y, w, h, 8, borderCol);
-        drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, 7, bgCol);
-        drawRoundedRect(context, x + 6, y + 6, 34, 34, 6, avatarBg);
-        context.drawBorder(x + 6, y + 6, 34, 34, borderCol);
+        drawHudGlassPanel(context, x, y, w, h, 8, alpha);
+        drawRoundedRect(context, x + 7, y + 7, 32, 32, 6, 0x552A1B3D);
+        context.drawBorder(x + 7, y + 7, 32, 32, menuAccentColor);
         String initial = lastTargetName.isEmpty() ? "?" : lastTargetName.substring(0, 1).toUpperCase();
-        context.drawCenteredTextWithShadow(client.textRenderer, initial, x + 23, y + 18, (a << 24) | 0xC45CFF);
+        context.drawCenteredTextWithShadow(client.textRenderer, initial, x + 23, y + 19, menuAccentColor);
 
         String name = lastTargetName;
         if (name.length() > 12) name = name.substring(0, 11) + "…";
-        context.drawTextWithShadow(client.textRenderer, name, x + 46, y + 6, (a << 24) | 0xFFFFFF);
+        context.drawTextWithShadow(client.textRenderer, name, x + 46, y + 7, 0xFFFFFF);
 
         String distStr = "0m";
         if (targetEntity != null && client.player != null) distStr = String.format("%.1fm", client.player.distanceTo(targetEntity));
         int dw = client.textRenderer.getWidth(distStr);
-        context.drawTextWithShadow(client.textRenderer, distStr, x + w - dw - 8, y + 6, (a << 24) | 0xAAAAAA);
+        context.drawTextWithShadow(client.textRenderer, distStr, x + w - dw - 8, y + 7, 0xAAAAAA);
 
-        int barX = x + 46, barY = y + 20, barW = 90, barH = 8;
-        drawRoundedRect(context, barX, barY, barW, barH, 4, barBg);
+        int barX = x + 46, barY = y + 21, barW = 90, barH = 8;
+        drawRoundedRect(context, barX, barY, barW, barH, 4, 0x55231F30);
         int fillW = Math.max(0, Math.min(barW, (int) (barW * animHp)));
         if (fillW > 0) {
             int hpColor = animHp > 0.6f ? 0xFF4CFF6A : (animHp > 0.3f ? 0xFFFFC83D : 0xFFFF4C4C);
-            drawRoundedRect(context, barX, barY, fillW, barH, 4, (a << 24) | (hpColor & 0x00FFFFFF));
-            context.fill(barX + 2, barY + 1, barX + Math.max(2, fillW - 2), barY + 2, (a << 24) | 0x55FFFFFF);
+            drawRoundedRect(context, barX, barY, fillW, barH, 4, hpColor);
         }
         String hpText = "HP: " + String.format("%.1f", animHp * 20f);
-        context.drawTextWithShadow(client.textRenderer, hpText, x + 46, y + 32, (a << 24) | 0xB9B4D0);
+        context.drawTextWithShadow(client.textRenderer, hpText, x + 46, y + 33, 0xB9B4D0);
     }
 
     private static boolean inRect(double mx, double my, int x, int y, int w, int h) {
@@ -889,7 +813,7 @@ public class CheatClient implements ClientModInitializer {
             return;
         }
         r = Math.min(r, Math.min(w / 2, h / 2));
-        if (r > 6) r = 6;
+        if (r > 4) r = 4;
         for (int i = 0; i < r; i++) {
             int dy = r - i;
             int inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
@@ -906,11 +830,10 @@ public class CheatClient implements ClientModInitializer {
     private void drawMusicHud(DrawContext context, MinecraftClient client) {
         int x = musicHudX, y = musicHudY;
         int w = 190, h = 58;
-        drawRoundedRect(context, x, y, w, h, 8, 0xFF9B30FF);
-        drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, 7, 0xE8121118);
-        drawRoundedRect(context, x + 6, y + 7, 42, 42, 6, 0xFF2A1B3D);
-        context.drawBorder(x + 6, y + 7, 42, 42, 0xFF9B30FF);
-        context.drawCenteredTextWithShadow(client.textRenderer, "♫", x + 27, y + 22, 0xFFC45CFF);
+        drawHudGlassPanel(context, x, y, w, h, 8, 0.7f);
+        drawRoundedRect(context, x + 7, y + 8, 40, 40, 6, 0x552A1B3D);
+        context.drawBorder(x + 7, y + 8, 40, 40, menuAccentColor);
+        context.drawCenteredTextWithShadow(client.textRenderer, "♫", x + 27, y + 23, menuAccentColor);
         String cur = MusicManager.getCurrentName();
         String title = cur, artist = "";
         int dash = cur.indexOf(" - ");
@@ -920,19 +843,19 @@ public class CheatClient implements ClientModInitializer {
         }
         if (title.length() > 17) title = title.substring(0, 16) + "…";
         if (artist.length() > 20) artist = artist.substring(0, 19) + "…";
-        context.drawTextWithShadow(client.textRenderer, title, x + 54, y + 7, 0xFFE6E4F0);
-        context.drawTextWithShadow(client.textRenderer, artist, x + 54, y + 18, 0xFF8A869C);
-        context.fill(x + 54, y + 30, x + 180, y + 33, 0xFF2E2B3D);
+        context.drawTextWithShadow(client.textRenderer, title, x + 54, y + 8, 0xE6E4F0);
+        context.drawTextWithShadow(client.textRenderer, artist, x + 54, y + 19, 0x8A869C);
+        context.fill(x + 54, y + 31, x + 180, y + 34, 0x552E2B3D);
         int pw = (int) (126 * MusicManager.getProgress());
-        context.fill(x + 54, y + 30, x + 54 + pw, y + 33, 0xFF9B30FF);
-        drawRoundedRect(context, x + 54, y + 38, 20, 14, 3, 0xFF2A2738);
-        context.drawCenteredTextWithShadow(client.textRenderer, "|<", x + 64, y + 41, 0xFFFFFF);
-        drawRoundedRect(context, x + 76, y + 38, 20, 14, 3, 0xFF2A2738);
-        context.drawCenteredTextWithShadow(client.textRenderer, MusicManager.isPlaying() ? "||" : ">", x + 86, y + 41, 0xFFFFFF);
-        drawRoundedRect(context, x + 98, y + 38, 20, 14, 3, 0xFF2A2738);
-        context.drawCenteredTextWithShadow(client.textRenderer, ">|", x + 108, y + 41, 0xFFFFFF);
-        drawRoundedRect(context, x + 120, y + 38, 20, 14, 3, 0xFF2A2738);
-        context.drawCenteredTextWithShadow(client.textRenderer, "X", x + 130, y + 41, 0xFFFFFF);
+        context.fill(x + 54, y + 31, x + 54 + pw, y + 34, menuAccentColor);
+        drawRoundedRect(context, x + 54, y + 39, 20, 13, 3, 0x662A2738);
+        context.drawCenteredTextWithShadow(client.textRenderer, "|<", x + 64, y + 42, 0xFFFFFF);
+        drawRoundedRect(context, x + 76, y + 39, 20, 13, 3, 0x662A2738);
+        context.drawCenteredTextWithShadow(client.textRenderer, MusicManager.isPlaying() ? "||" : ">", x + 86, y + 42, 0xFFFFFF);
+        drawRoundedRect(context, x + 98, y + 39, 20, 13, 3, 0x662A2738);
+        context.drawCenteredTextWithShadow(client.textRenderer, ">|", x + 108, y + 42, 0xFFFFFF);
+        drawRoundedRect(context, x + 120, y + 39, 20, 13, 3, 0x662A2738);
+        context.drawCenteredTextWithShadow(client.textRenderer, "X", x + 130, y + 42, 0xFFFFFF);
     }
 
     public static class HudBox {
@@ -953,20 +876,22 @@ public class CheatClient implements ClientModInitializer {
         List<HudBox> boxes = new ArrayList<>();
         if (watermarkEnabled) {
             String t1 = "D1dat Client", t2 = "| " + client.getCurrentFps() + " FPS";
-            int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 15;
-            boxes.add(new HudBox("watermark", "Ватермарка", watermarkX, watermarkY, Math.max(w, 80), 16));
+            int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 24;
+            boxes.add(new HudBox("watermark", "Ватермарка", watermarkX, watermarkY, Math.max(w, 90), 18));
         }
         if (targetHudEnabled) boxes.add(new HudBox("targetHud", "Target HUD", targetHudX, targetHudY, 144, 46));
-        if (arrayListEnabled) boxes.add(new HudBox("arrayList", "Список модулей", arrayListX, arrayListY - 12, 90, 110));
-        if (keybindsHudEnabled) boxes.add(new HudBox("keybinds", "Клавиши", keybindsX, keybindsY - 12, 90, 48));
-        if (positionHudEnabled) boxes.add(new HudBox("position", "Координаты", positionX, positionY - 2, 72, 24));
-        if (armorHudEnabled) boxes.add(new HudBox("armor", "Броня", armorX, armorY - 2, 92, 24));
+        if (arrayListEnabled) boxes.add(new HudBox("arrayList", "Список модулей", arrayListX, arrayListY - 12, 100, 80));
+        if (keybindsHudEnabled) boxes.add(new HudBox("keybinds", "Клавиши", keybindsX, keybindsY - 12, 100, 44));
+        if (positionHudEnabled) boxes.add(new HudBox("position", "Координаты", positionX, positionY - 2, 80, 24));
+        if (armorHudEnabled) boxes.add(new HudBox("armor", "Броня", armorX, armorY - 2, 92, 22));
         if (compassEnabled) {
             int cx = (compassX >= 0) ? compassX : client.getWindow().getScaledWidth() / 2;
-            boxes.add(new HudBox("compass", "Компас", cx - 100, compassY, 200, 16));
+            boxes.add(new HudBox("compass", "Компас", cx - 100, compassY, 200, 18));
         }
         if (viewModelEnabled) boxes.add(new HudBox("viewModel", "View Model", viewModelDragX, viewModelDragY, 60, 20));
         if (musicHudEnabled && MusicManager.hasTrack()) boxes.add(new HudBox("musicHud", "Плеер", musicHudX, musicHudY, 190, 58));
+        if (potionHudEnabled) boxes.add(new HudBox("potionHud", "Зелья", potionHudX, potionHudY - 12, 120, 40));
+        if (cooldownHudEnabled) boxes.add(new HudBox("cooldownHud", "Кулдаун", cooldownHudX, cooldownHudY, 100, 22));
         return boxes;
     }
 
@@ -1006,6 +931,8 @@ public class CheatClient implements ClientModInitializer {
             case "armor" -> { armorX = nx; armorY = ny + 2; }
             case "compass" -> { compassX = nx + 100; compassY = ny; }
             case "musicHud" -> { musicHudX = nx; musicHudY = ny; }
+            case "potionHud" -> { potionHudX = nx; potionHudY = ny + 12; }
+            case "cooldownHud" -> { cooldownHudX = nx; cooldownHudY = ny; }
             case "viewModel" -> {
                 viewModelDragX = nx;
                 viewModelDragY = ny;
@@ -1024,20 +951,193 @@ public class CheatClient implements ClientModInitializer {
         return true;
     }
 
-    public static void renderChatDragOverlay(DrawContext context, int mouseX, int mouseY) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null) return;
-        List<HudBox> boxes = getHudBoxes(client);
-        for (HudBox b : boxes) {
-            boolean active = b.id.equals(chatDraggingHud);
-            boolean hover = mouseX >= b.x && mouseX <= b.x + b.w && mouseY >= b.y && mouseY <= b.y + b.h;
-            int borderCol = active ? 0xFF00FF00 : (hover ? 0xFF9B30FF : 0x909B30FF);
-            context.drawBorder(b.x, b.y, b.w, b.h, borderCol);
-            if (active || hover) {
-                int tw = client.textRenderer.getWidth(b.name) + 6;
-                context.fill(b.x, Math.max(0, b.y - 11), b.x + tw, b.y, 0xDD000000);
-                context.drawTextWithShadow(client.textRenderer, b.name, b.x + 3, Math.max(0, b.y - 9), 0xFFFFFF);
+    // ================= GAMEPLAY RENDERING =================
+
+    private void drawGigaHat(DrawContext drawContext, MinecraftClient client, float tickDelta) {
+        Vec3d playerPos = client.player.getLerpedPos(tickDelta);
+        double headY = playerPos.y + client.player.getHeight() + 0.08;
+        float size = gigaHatSize;
+        float speed = gigaHatSpeed;
+        float rot = (float) ((System.currentTimeMillis() % 36000) / 1000.0 * speed);
+        int segments = 8;
+        int rings = 3;
+        for (int r = 0; r <= rings; r++) {
+            float prog = (float) r / rings;
+            float rad = size * (1.0f - prog * 0.8f) * (1.0f + 0.05f * (float) Math.sin(System.currentTimeMillis() / 200.0));
+            double y = headY + 0.65 * prog;
+            float[] prev = null;
+            for (int i = 0; i <= segments; i++) {
+                double ang = rot + (i / (double) segments) * Math.PI * 2;
+                float[] p = project2D(new Vec3d(playerPos.x + Math.cos(ang) * rad, y, playerPos.z + Math.sin(ang) * rad), client);
+                if (p != null) {
+                    if (prev != null) drawLine2D(drawContext, prev, p, gigaHatColor);
+                    prev = p;
+                } else prev = null;
             }
+        }
+        for (int i = 0; i < segments; i++) {
+            double ang = rot + (i / (double) segments) * Math.PI * 2;
+            float[] prev = null;
+            for (int r = 0; r <= rings; r++) {
+                float prog = (float) r / rings;
+                float rad = size * (1.0f - prog * 0.8f);
+                double y = headY + 0.65 * prog;
+                float[] p = project2D(new Vec3d(playerPos.x + Math.cos(ang) * rad, y, playerPos.z + Math.sin(ang) * rad), client);
+                if (p != null) {
+                    if (prev != null) drawLine2D(drawContext, prev, p, gigaHatColor);
+                    prev = p;
+                } else prev = null;
+            }
+        }
+    }
+
+    private void drawEsp(DrawContext drawContext, MinecraftClient client, float tickDelta) {
+        for (Entity entity : client.world.getEntities()) {
+            if (entity instanceof LivingEntity living && entity != client.player && entity.isAlive()) {
+                if (client.player.distanceTo(entity) > 128) continue;
+                if (espMode == 0) {
+                    Vec3d lerpedPos = entity.getLerpedPos(tickDelta);
+                    Box box = entity.getBoundingBox().offset(lerpedPos.subtract(entity.getPos()));
+                    float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+                    boolean valid = true;
+                    Vec3d[] corners = {
+                            new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
+                            new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
+                            new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
+                            new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
+                    };
+                    for (Vec3d corner : corners) {
+                        float[] p = project2D(corner, client);
+                        if (p == null) { valid = false; break; }
+                        minX = Math.min(minX, p[0]);
+                        minY = Math.min(minY, p[1]);
+                        maxX = Math.max(maxX, p[0]);
+                        maxY = Math.max(maxY, p[1]);
+                    }
+                    if (valid) {
+                        int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
+                        int w = (int) (maxX - minX), h = (int) (maxY - minY);
+                        drawContext.drawBorder((int) minX, (int) minY, w, h, color);
+                        float hp = living.getHealth() / living.getMaxHealth();
+                        int hpHeight = (int) (h * hp);
+                        drawContext.fill((int) minX - 4, (int) minY, (int) minX - 2, (int) minY + h, 0xFF333333);
+                        drawContext.fill((int) minX - 4, (int) minY + h - hpHeight, (int) minX - 2, (int) minY + h, 0xFF00FF00);
+                        drawContext.drawTextWithShadow(client.textRenderer, entity.getName().getString(), (int) minX, (int) minY - 20, 0xFFFFFF);
+                        drawContext.drawTextWithShadow(client.textRenderer, String.format("%.0fm", client.player.distanceTo(entity)), (int) minX, (int) minY - 10, color);
+                    }
+                } else if (espMode == 1) drawSkeletonESP(drawContext, living, tickDelta, client);
+            }
+        }
+    }
+
+    private void drawTargetEsp(DrawContext drawContext, MinecraftClient client, long time, float tickDelta) {
+        if (targetEntity == null || !targetEntity.isAlive()) return;
+        long timeSince = System.currentTimeMillis() - lastHitTime;
+        if (timeSince >= 5000) return;
+        Vec3d lerpedPos = targetEntity.getLerpedPos(tickDelta);
+        float alpha = 1.0f - (timeSince / 5000.0f);
+        int color = ((int) (alpha * 255) << 24) | 0x9B30FF;
+        if (targetEspMode == 0) {
+            double timeSec = time / 1000.0;
+            for (int i = 0; i < 4; i++) {
+                double angle = timeSec * 2.0 + (i * Math.PI / 2);
+                double y = lerpedPos.y + targetEntity.getHeight() / 2 + Math.sin(timeSec * 3.0 + i) * 0.4;
+                float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.8, y, lerpedPos.z + Math.sin(angle) * 0.8), client);
+                if (p != null) {
+                    int radius = 4 + (int) (Math.sin(timeSec * 5.0 + i) * 2);
+                    drawFilledCircle(drawContext, (int) p[0], (int) p[1], radius, color);
+                    drawFilledCircle(drawContext, (int) p[0], (int) p[1], radius - 1, 0xFFFFFFFF);
+                }
+            }
+        } else if (targetEspMode == 1) {
+            float[] prev = null;
+            for (int i = 0; i <= 30; i++) {
+                double angle = (time / 200.0) + (i * Math.PI / 5);
+                double y = lerpedPos.y + (i * targetEntity.getHeight() / 30.0);
+                float[] p = project2D(new Vec3d(lerpedPos.x + Math.cos(angle) * 0.5, y, lerpedPos.z + Math.sin(angle) * 0.5), client);
+                if (p != null) {
+                    if (prev != null) drawLine2D(drawContext, prev, p, color);
+                    drawContext.fill((int) p[0], (int) p[1], (int) p[0] + 2, (int) p[1] + 2, color);
+                    prev = p;
+                } else prev = null;
+            }
+        } else if (targetEspMode == 2) {
+            float[] p = project2D(lerpedPos.add(0, targetEntity.getHeight() + 0.3, 0), client);
+            if (p != null) {
+                drawDiamond(drawContext, p[0], p[1], 5, color);
+                drawDiamond(drawContext, p[0], p[1], 3, 0xFFFFFFFF);
+                drawContext.fill((int) p[0], (int) p[1] + 5, (int) p[0] + 1, (int) p[1] + 15, color);
+            }
+        }
+    }
+
+    private void drawBlockOverlay(DrawContext drawContext, MinecraftClient client) {
+        if (client.crosshairTarget == null || client.crosshairTarget.getType() != HitResult.Type.BLOCK) return;
+        BlockPos pos = ((BlockHitResult) client.crosshairTarget).getBlockPos();
+        Box box = new Box(pos);
+        Vec3d[] corners = {
+                new Vec3d(box.minX, box.minY, box.minZ), new Vec3d(box.minX, box.minY, box.maxZ),
+                new Vec3d(box.maxX, box.minY, box.maxZ), new Vec3d(box.maxX, box.minY, box.minZ),
+                new Vec3d(box.minX, box.maxY, box.minZ), new Vec3d(box.minX, box.maxY, box.maxZ),
+                new Vec3d(box.maxX, box.maxY, box.maxZ), new Vec3d(box.maxX, box.maxY, box.minZ)
+        };
+        float[][] pts = new float[8][];
+        boolean valid = true;
+        for (int i = 0; i < 8; i++) {
+            pts[i] = project2D(corners[i], client);
+            if (pts[i] == null) { valid = false; break; }
+        }
+        if (!valid) return;
+        int outlineColor = 0xFF000000 | (overlayColor & 0x00FFFFFF);
+        drawLine2D(drawContext, pts[0], pts[1], outlineColor);
+        drawLine2D(drawContext, pts[1], pts[2], outlineColor);
+        drawLine2D(drawContext, pts[2], pts[3], outlineColor);
+        drawLine2D(drawContext, pts[3], pts[0], outlineColor);
+        drawLine2D(drawContext, pts[4], pts[5], outlineColor);
+        drawLine2D(drawContext, pts[5], pts[6], outlineColor);
+        drawLine2D(drawContext, pts[6], pts[7], outlineColor);
+        drawLine2D(drawContext, pts[7], pts[4], outlineColor);
+        drawLine2D(drawContext, pts[0], pts[4], outlineColor);
+        drawLine2D(drawContext, pts[1], pts[5], outlineColor);
+        drawLine2D(drawContext, pts[2], pts[6], outlineColor);
+        drawLine2D(drawContext, pts[3], pts[7], outlineColor);
+        float minX = Float.MAX_VALUE, minY = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+        for (float[] p : pts) {
+            minX = Math.min(minX, p[0]);
+            minY = Math.min(minY, p[1]);
+            maxX = Math.max(maxX, p[0]);
+            maxY = Math.max(maxY, p[1]);
+        }
+        drawContext.fill((int) minX, (int) minY, (int) maxX, (int) maxY, (overlayAlpha << 24) | (overlayColor & 0x00FFFFFF));
+    }
+
+    private void drawJumpCircle(DrawContext drawContext, MinecraftClient client) {
+        int total = Math.max(1, jumpCircleTime);
+        float prog = 1.0f - (float) jumpTimer / total;
+        float rad = 0.1f + prog * jumpCircleRadius;
+        int alpha = (int) ((1.0f - prog) * 255);
+        int color = (alpha << 24) | (jumpCircleColor & 0x00FFFFFF);
+        int seg = 16;
+        float[] prev = null;
+        for (int i = 0; i <= seg; i++) {
+            double ang = (i / (double) seg) * Math.PI * 2;
+            float[] p = project2D(new Vec3d(jumpStartPos.x + Math.cos(ang) * rad, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(ang) * rad), client);
+            if (p != null) {
+                if (prev != null) drawLine2D(drawContext, prev, p, color);
+                prev = p;
+            } else prev = null;
+        }
+        float rad2 = rad * 0.7f;
+        int alpha2 = alpha / 2;
+        int color2 = (alpha2 << 24) | (jumpCircleColor & 0x00FFFFFF);
+        prev = null;
+        for (int i = 0; i <= seg; i++) {
+            double ang = (i / (double) seg) * Math.PI * 2;
+            float[] p = project2D(new Vec3d(jumpStartPos.x + Math.cos(ang) * rad2, jumpStartPos.y + 0.05, jumpStartPos.z + Math.sin(ang) * rad2), client);
+            if (p != null) {
+                if (prev != null) drawLine2D(drawContext, prev, p, color2);
+                prev = p;
+            } else prev = null;
         }
     }
 
@@ -1309,10 +1409,7 @@ public class CheatClient implements ClientModInitializer {
         boolean valid = true;
         for (int i = 0; i < 8; i++) {
             pts[i] = project2D(corners[i], client);
-            if (pts[i] == null) {
-                valid = false;
-                break;
-            }
+            if (pts[i] == null) { valid = false; break; }
         }
         if (valid) {
             drawLine2D(context, pts[0], pts[1], color);
