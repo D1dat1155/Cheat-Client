@@ -195,7 +195,7 @@ public class ConfigScreen extends Screen {
         int acc = accent();
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        int baseA = (int) (Math.min(1f, strength) * 60f);
+        int baseA = (int) (Math.min(1f, strength) * 55f);
         for (int i = 2; i >= 1; i--) {
             int a = Math.max(4, baseA / i);
             int col = (a << 24) | (acc & 0x00FFFFFF);
@@ -375,7 +375,7 @@ public class ConfigScreen extends Screen {
         int barH = 24;
         int barX = (this.width - barW) / 2;
         int barY = 6;
-        drawGlassPanel(context, barX, barY, barW, barH, 8, 0.8f);
+        CheatClient.drawHudGlassPanel(context, barX, barY, barW, barH, 8, 0.8f);
         context.drawTextWithShadow(this.textRenderer, L("HUD EDITOR", "РЕДАКТОР HUD"), barX + 10, barY + 8, accent());
 
         int bx = barX + 86;
@@ -422,9 +422,8 @@ public class ConfigScreen extends Screen {
                 boolean active = b.id.equals(CheatClient.chatDraggingHud);
                 boolean hover = inRect(mouseX, mouseY, b.x, b.y, b.w, b.h);
                 float glow = active ? 1.2f : (hover ? 0.8f : 0.35f);
-                drawGlassPanel(context, b.x, b.y, b.w, b.h, 7, glow);
-                drawRoundedRect(context, b.x + 1, b.y + 1, b.w - 2, 14, 6, 0x33FFFFFF);
-                context.drawTextWithShadow(this.textRenderer, b.name, b.x + 5, b.y + 3, textMain());
+                CheatClient.drawHudGlassPanel(context, b.x, b.y, b.w, b.h, 7, glow);
+                context.drawTextWithShadow(this.textRenderer, b.name, b.x + 6, b.y + 4, textMain());
                 if (active) context.drawBorder(b.x, b.y, b.w, b.h, accent());
             }
         }
