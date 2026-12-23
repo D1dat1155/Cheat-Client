@@ -62,6 +62,19 @@ public class ConfigManager {
         data.menuBlurEnabled = CheatClient.menuBlurEnabled;
         data.menuLightTheme = CheatClient.menuLightTheme;
 
+        data.itemDelayEnabled = CheatClient.itemDelayEnabled;
+        data.itemDelayMs = CheatClient.itemDelayMs;
+        data.itemDelayThrowablesOnly = CheatClient.itemDelayThrowablesOnly;
+        data.cooldownHudEnabled = CheatClient.cooldownHudEnabled;
+        data.cooldownHudShowName = CheatClient.cooldownHudShowName;
+        data.cooldownHudX = CheatClient.cooldownHudX;
+        data.cooldownHudY = CheatClient.cooldownHudY;
+
+        data.potionHudEnabled = CheatClient.potionHudEnabled;
+        data.potionHudShowTimer = CheatClient.potionHudShowTimer;
+        data.potionHudX = CheatClient.potionHudX;
+        data.potionHudY = CheatClient.potionHudY;
+
         data.gigaHatEnabled = CheatClient.gigaHatEnabled;
         data.gigaHatSize = CheatClient.gigaHatSize;
         data.gigaHatSpeed = CheatClient.gigaHatSpeed;
@@ -206,6 +219,19 @@ public class ConfigManager {
             CheatClient.menuBlurEnabled = data.menuBlurEnabled;
             CheatClient.menuLightTheme = data.menuLightTheme;
 
+            CheatClient.itemDelayEnabled = data.itemDelayEnabled;
+            CheatClient.itemDelayMs = Math.max(50, Math.min(data.itemDelayMs > 0 ? data.itemDelayMs : 450, 2000));
+            CheatClient.itemDelayThrowablesOnly = data.itemDelayThrowablesOnly;
+            CheatClient.cooldownHudEnabled = data.cooldownHudEnabled;
+            CheatClient.cooldownHudShowName = data.cooldownHudShowName;
+            CheatClient.cooldownHudX = data.cooldownHudX;
+            CheatClient.cooldownHudY = data.cooldownHudY;
+
+            CheatClient.potionHudEnabled = data.potionHudEnabled;
+            CheatClient.potionHudShowTimer = data.potionHudShowTimer;
+            CheatClient.potionHudX = data.potionHudX;
+            CheatClient.potionHudY = data.potionHudY;
+
             CheatClient.gigaHatEnabled = data.gigaHatEnabled;
             CheatClient.gigaHatSize = data.gigaHatSize > 0 ? data.gigaHatSize : 0.45f;
             CheatClient.gigaHatSpeed = data.gigaHatSpeed > 0 ? data.gigaHatSpeed : 1.0f;
@@ -322,8 +348,21 @@ public class ConfigManager {
 
         int menuAccentColor = 0xFF8B5CF6;
         float menuGlowIntensity = 0.75f;
-        boolean menuBlurEnabled = true;
-        boolean menuLightTheme = true;
+        boolean menuBlurEnabled = false;
+        boolean menuLightTheme = false;
+
+        boolean itemDelayEnabled;
+        int itemDelayMs = 450;
+        boolean itemDelayThrowablesOnly = true;
+        boolean cooldownHudEnabled = true;
+        boolean cooldownHudShowName = true;
+        int cooldownHudX = 10;
+        int cooldownHudY = 420;
+
+        boolean potionHudEnabled = true;
+        boolean potionHudShowTimer = true;
+        int potionHudX = 10;
+        int potionHudY = 360;
 
         boolean gigaHatEnabled;
         float gigaHatSize;
