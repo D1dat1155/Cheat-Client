@@ -32,7 +32,6 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
@@ -89,7 +88,6 @@ public class CheatClient implements ClientModInitializer {
     public static int hitParticleType = 0;
     public static int hitParticleCount = 5;
 
-    // Hand Glow
     public static boolean handGlowEnabled = false;
     public static int handGlowColorIndex = 0;
     public static float handGlowIntensity = 0.55f;
@@ -97,7 +95,6 @@ public class CheatClient implements ClientModInitializer {
             0xFFFFFF, 0x3399FF, 0xFF3333, 0x9B30FF, 0x33FFFF, 0x33FF66
     };
 
-    // Device Spoof / AntiBan
     public static boolean deviceSpoofEnabled = false;
     public static int deviceProfile = 0;
     public static String fakeDeviceId = "";
@@ -112,13 +109,11 @@ public class CheatClient implements ClientModInitializer {
             "Minecraft/1.21.1"
     };
 
-    // Menu Theme
     public static int menuAccentColor = 0xFF8B5CF6;
     public static float menuGlowIntensity = 0.75f;
     public static boolean menuBlurEnabled = false;
     public static boolean menuLightTheme = false;
 
-    // Item Delay + Cooldown HUD
     public static boolean itemDelayEnabled = false;
     public static int itemDelayMs = 450;
     public static boolean itemDelayThrowablesOnly = true;
@@ -128,7 +123,6 @@ public class CheatClient implements ClientModInitializer {
     public static boolean cooldownHudShowName = true;
     public static int cooldownHudX = 10, cooldownHudY = 420;
 
-    // Potion HUD
     public static boolean potionHudEnabled = true;
     public static boolean potionHudShowTimer = true;
     public static int potionHudX = 10, potionHudY = 360;
@@ -191,7 +185,6 @@ public class CheatClient implements ClientModInitializer {
     public static int overlayColor = 0xFFFF9B30;
     public static int overlayAlpha = 80;
 
-    // KillAura + Smooth Rotation
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 2.8f;
     public static int killAuraCps = 5;
@@ -554,11 +547,8 @@ public class CheatClient implements ClientModInitializer {
             if (musicHudEnabled && MusicManager.hasTrack()) drawMusicHud(drawContext, client);
             if (potionHudEnabled) drawPotionHud(drawContext, client);
             if (cooldownHudEnabled) drawCooldownHud(drawContext, client, time);
-            if (handGlowEnabled) drawHandGlowOutline(drawContext, client, tickDelta);
         });
     }
-
-    // ================= FAST HUD GLASS =================
 
     public static void drawHudGlassPanel(DrawContext context, int x, int y, int w, int h, int r, float glow) {
         int acc = menuAccentColor;
@@ -574,64 +564,6 @@ public class CheatClient implements ClientModInitializer {
         context.fillGradient(x, y, x + w, y + h, 0xB0121222, 0x880A0A14);
         context.drawBorder(x, y, w, h, (0x66 << 24) | (acc & 0x00FFFFFF));
         context.fill(x + 2, y + 2, x + w - 2, y + 3, 0x33FFFFFF);
-    }
-
-    private void drawHandGlowOutline(DrawContext context, MinecraftClient client, float tickDelta) {
-        int c = getHandGlowColor();
-        float pulse = 0.65f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 180.0);
-        float swing = client.player != null ? client.player.handSwingProgress : 0f;
-        int baseAlpha = (int) (Math.min(1f, handGlowIntensity * pulse) * 170);
-        if (baseAlpha <= 5) return;
-
-        int sw = client.getWindow().getScaledWidth();
-        int sh = client.getWindow().getScaledHeight();
-
-        int cx, cy, w, h;
-        if (viewModelEnabled) {
-            cx = viewModelDragX - 12;
-            cy = viewModelDragY - 34;
-            w = 84;
-            h = 84;
-        } else {
-            boolean leftArm = client.player != null && client.player.getMainArm() == Arm.LEFT;
-            w = 118;
-            h = 138;
-            if (leftArm) {
-                cx = 14;
-                cy = sh - h - 14;
-            } else {
-                cx = sw - w - 14;
-                cy = sh - h - 14;
-            }
-        }
-
-        int swingShiftY = (int) (Math.sin(swing * Math.PI) * 14.0);
-        cy -= swingShiftY;
-
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-
-        // Hollow multi-layered outer halo (не закрашивает руку)
-        for (int layer = 3; layer >= 1; layer--) {
-            int expand = layer * 3;
-            int alpha = Math.max(6, baseAlpha / (layer * 3));
-            int col = (alpha << 24) | (c & 0x00FFFFFF);
-            int x1 = cx - expand, y1 = cy - expand, x2 = cx + w + expand, y2 = cy + h + expand;
-            context.fill(x1, y1, x2, y1 + 2, col);
-            context.fill(x1, y2 - 2, x2, y2, col);
-            context.fill(x1, y1, x1 + 2, y2, col);
-            context.fill(x2 - 2, y1, x2, y2, col);
-        }
-
-        // Crisp inner outline
-        int innerCol = (Math.min(255, baseAlpha + 60) << 24) | (c & 0x00FFFFFF);
-        context.fill(cx, cy, cx + w, cy + 2, innerCol);
-        context.fill(cx, cy + h - 2, cx + w, cy + h, innerCol);
-        context.fill(cx, cy, cx + 2, cy + h, innerCol);
-        context.fill(cx + w - 2, cy, cx + w, cy + h, innerCol);
-
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
     }
 
     private void drawWatermarkHud(DrawContext context, MinecraftClient client) {
@@ -774,8 +706,6 @@ public class CheatClient implements ClientModInitializer {
             context.drawTextWithShadow(client.textRenderer, nm, cooldownHudX + 6, cooldownHudY - 1, 0xFFFFFF);
         }
     }
-
-    // ================= EXISTING MODULE RENDERING =================
 
     private static void spawnHitParticles(LivingEntity entity) {
         if (!hitParticlesEnabled) return;
