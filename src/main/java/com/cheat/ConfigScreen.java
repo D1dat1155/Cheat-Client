@@ -107,9 +107,12 @@ public class ConfigScreen extends Screen {
         MODULES.add(new ModuleItem("TargetHUD", "TargetHUD", "Цель HUD", "Player", () -> CheatClient.targetHudEnabled, false));
         MODULES.add(new ModuleItem("MusicHUD", "MusicHUD", "Плеер HUD", "Player", () -> CheatClient.musicHudEnabled, false));
         MODULES.add(new ModuleItem("Freelook", "Freelook", "Своб. обзор", "Player", () -> CheatClient.freelookEnabled, true));
+        MODULES.add(new ModuleItem("PotionHUD", "PotionHUD", "Зелья HUD", "Player", () -> CheatClient.potionHudEnabled, true));
+        MODULES.add(new ModuleItem("CooldownHUD", "CooldownHUD", "Кулдаун HUD", "Player", () -> CheatClient.cooldownHudEnabled, true));
 
         MODULES.add(new ModuleItem("HitSound", "HitSound", "Звук удара", "Miscellaneous", () -> CheatClient.hitSoundEnabled, true));
         MODULES.add(new ModuleItem("AntiBan", "AntiBan", "Обход бана", "Miscellaneous", () -> CheatClient.deviceSpoofEnabled, true));
+        MODULES.add(new ModuleItem("ItemDelay", "ItemDelay", "Задержка предм.", "Miscellaneous", () -> CheatClient.itemDelayEnabled, true));
         MODULES.add(new ModuleItem("SaveConfig", "SaveConfig", "Сохранить", "Miscellaneous", () -> false, false));
         MODULES.add(new ModuleItem("ResetConfig", "ResetConfig", "Сброс", "Miscellaneous", () -> false, false));
     }
@@ -142,7 +145,7 @@ public class ConfigScreen extends Screen {
         if (CheatClient.menuLightTheme) {
             context.fill(0, 0, this.width, this.height, 0x66E4E9F5);
         } else {
-            context.fill(0, 0, this.width, this.height, 0x99080812);
+            context.fill(0, 0, this.width, this.height, 0xA0080812);
         }
     }
 
@@ -173,7 +176,7 @@ public class ConfigScreen extends Screen {
             return;
         }
         r = Math.min(r, Math.min(w / 2, h / 2));
-        if (r > 6) r = 6;
+        if (r > 4) r = 4;
         for (int i = 0; i < r; i++) {
             int dy = r - i;
             int inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
@@ -192,8 +195,8 @@ public class ConfigScreen extends Screen {
         int acc = accent();
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        int baseA = (int) (Math.min(1f, strength) * 90f);
-        for (int i = 4; i >= 1; i--) {
+        int baseA = (int) (Math.min(1f, strength) * 60f);
+        for (int i = 2; i >= 1; i--) {
             int a = Math.max(4, baseA / i);
             int col = (a << 24) | (acc & 0x00FFFFFF);
             drawRoundedRect(context, x - i, y - i, w + i * 2, h + i * 2, r + i, col);
@@ -206,14 +209,14 @@ public class ConfigScreen extends Screen {
         drawGlassGlow(context, x, y, w, h, r, glow * CheatClient.menuGlowIntensity);
         drawRoundedRect(context, x, y, w, h, r, colBorder());
         drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), colBg());
-        drawRoundedRect(context, x + 2, y + 2, w - 4, Math.min(h - 4, 16), Math.max(1, r - 2), 0x22FFFFFF);
-        drawRoundedRect(context, x + 2, y + h - 8, w - 4, 6, Math.max(1, r - 3), 0x18000000);
+        drawRoundedRect(context, x + 2, y + 2, w - 4, Math.min(h - 4, 14), Math.max(1, r - 2), 0x22FFFFFF);
+        drawRoundedRect(context, x + 2, y + h - 7, w - 4, 5, Math.max(1, r - 3), 0x18000000);
+        drawRoundedRect(context, x + 3, y + 3, 3, Math.max(4, h - 6), 2, (0xCC << 24) | (accent() & 0x00FFFFFF));
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
-        Snowfall.render(context, this.width, this.height);
 
         if (hudEditorOpen) {
             renderHudEditor(context, mouseX, mouseY);
@@ -363,16 +366,11 @@ public class ConfigScreen extends Screen {
 
     private void renderHudEditor(DrawContext context, int mouseX, int mouseY) {
         int gridStep = 20;
-        for (int x = 0; x < this.width; x += gridStep) {
-            context.fill(x, 0, x + 1, this.height, 0x14FFFFFF);
-        }
-        for (int y = 0; y < this.height; y += gridStep) {
-            context.fill(0, y, this.width, y + 1, 0x14FFFFFF);
-        }
+        for (int x = 0; x < this.width; x += gridStep) context.fill(x, 0, x + 1, this.height, 0x14FFFFFF);
+        for (int y = 0; y < this.height; y += gridStep) context.fill(0, y, this.width, y + 1, 0x14FFFFFF);
 
         MinecraftClient client = MinecraftClient.getInstance();
 
-        // Top glass bar
         int barW = Math.min(520, this.width - 16);
         int barH = 24;
         int barX = (this.width - barW) / 2;
@@ -400,7 +398,7 @@ public class ConfigScreen extends Screen {
         context.drawCenteredTextWithShadow(this.textRenderer, "-", bx + 9, barY + 8, textMain());
         bx += 22;
 
-        context.drawTextWithShadow(this.textRenderer, (int)(CheatClient.menuGlowIntensity * 100) + "%", bx, barY + 8, textMain());
+        context.drawTextWithShadow(this.textRenderer, (int) (CheatClient.menuGlowIntensity * 100) + "%", bx, barY + 8, textMain());
         bx += 30;
 
         boolean hGlowPlus = inRect(mouseX, mouseY, bx, barY + 4, 18, 16);
@@ -418,19 +416,16 @@ public class ConfigScreen extends Screen {
         drawRoundedRect(context, closeX, barY + 4, closeW, 16, 5, hClose ? accent() : 0xFF3A2A4A);
         context.drawCenteredTextWithShadow(this.textRenderer, L("Back", "Назад"), closeX + closeW / 2, barY + 8, 0xFFFFFF);
 
-        // Draw HUD cards as glass widgets
         if (client.player != null && client.world != null) {
             List<CheatClient.HudBox> boxes = CheatClient.getHudBoxes(client);
             for (CheatClient.HudBox b : boxes) {
                 boolean active = b.id.equals(CheatClient.chatDraggingHud);
                 boolean hover = inRect(mouseX, mouseY, b.x, b.y, b.w, b.h);
-                float glow = active ? 1.4f : (hover ? 1.0f : 0.4f);
+                float glow = active ? 1.2f : (hover ? 0.8f : 0.35f);
                 drawGlassPanel(context, b.x, b.y, b.w, b.h, 7, glow);
                 drawRoundedRect(context, b.x + 1, b.y + 1, b.w - 2, 14, 6, 0x33FFFFFF);
                 context.drawTextWithShadow(this.textRenderer, b.name, b.x + 5, b.y + 3, textMain());
-                if (active) {
-                    context.drawBorder(b.x, b.y, b.w, b.h, accent());
-                }
+                if (active) context.drawBorder(b.x, b.y, b.w, b.h, accent());
             }
         }
 
@@ -827,6 +822,13 @@ public class ConfigScreen extends Screen {
             drawModeButton(context, L("Device: ", "Устройство: "), isRussian ? ruProfiles[p] : enProfiles[p], x + 12, rowY, mouseX, mouseY);
             drawModeButton(context, L("Spoof UA: ", "Подмена UA: "), CheatClient.spoofUserAgent ? "ON" : "OFF", x + 12, rowY + 26, mouseX, mouseY);
             drawModeButton(context, L("New ID", "Новый ID"), CheatClient.fakeDeviceId == null || CheatClient.fakeDeviceId.isEmpty() ? "EMPTY" : CheatClient.fakeDeviceId.substring(0, 8) + "…", x + 12, rowY + 52, mouseX, mouseY);
+        } else if ("ItemDelay".equals(openSettings)) {
+            drawSetting(context, L("Delay ms", "Задержка мс"), String.valueOf(CheatClient.itemDelayMs), x + 12, rowY, mouseX, mouseY);
+            drawModeButton(context, L("Throwables Only: ", "Только метат.: "), CheatClient.itemDelayThrowablesOnly ? "ON" : "OFF", x + 12, rowY + 26, mouseX, mouseY);
+        } else if ("PotionHUD".equals(openSettings)) {
+            drawModeButton(context, L("Timer: ", "Таймер: "), CheatClient.potionHudShowTimer ? "ON" : "OFF", x + 12, rowY, mouseX, mouseY);
+        } else if ("CooldownHUD".equals(openSettings)) {
+            drawModeButton(context, L("Show Name: ", "Имя: "), CheatClient.cooldownHudShowName ? "ON" : "OFF", x + 12, rowY, mouseX, mouseY);
         } else if ("GigaHat".equals(openSettings)) {
             drawSetting(context, L("Size", "Размер"), String.format("%.2f", CheatClient.gigaHatSize), x + 12, rowY, mouseX, mouseY);
             drawSetting(context, L("Speed", "Скорость"), String.format("%.2f", CheatClient.gigaHatSpeed), x + 12, rowY + 26, mouseX, mouseY);
@@ -938,6 +940,8 @@ public class ConfigScreen extends Screen {
         CheatClient.armorX = 10; CheatClient.armorY = 300;
         CheatClient.compassX = -1; CheatClient.compassY = 10;
         CheatClient.musicHudX = 10; CheatClient.musicHudY = 340;
+        CheatClient.potionHudX = 10; CheatClient.potionHudY = 360;
+        CheatClient.cooldownHudX = 10; CheatClient.cooldownHudY = 420;
         ConfigManager.save();
     }
 
@@ -954,12 +958,8 @@ public class ConfigScreen extends Screen {
             int barW = Math.min(520, this.width - 16);
             int barX = (this.width - barW) / 2;
             int barY = 6;
-
             int closeX = barX + barW - 60;
-            if (inRect(mouseX, mouseY, closeX, barY + 4, 54, 16)) {
-                hudEditorOpen = false;
-                return true;
-            }
+            if (inRect(mouseX, mouseY, closeX, barY + 4, 54, 16)) { hudEditorOpen = false; return true; }
 
             int tbx = barX + 86;
             if (inRect(mouseX, mouseY, tbx, barY + 4, 74, 16)) { CheatClient.menuLightTheme = !CheatClient.menuLightTheme; ConfigManager.save(); return true; }
@@ -1137,6 +1137,14 @@ public class ConfigScreen extends Screen {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.deviceProfile = (CheatClient.deviceProfile + 1) % 5; CheatClient.applyDeviceSpoof(); ConfigManager.save(); return true; }
                 if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 190, 18)) { CheatClient.spoofUserAgent = !CheatClient.spoofUserAgent; CheatClient.applyDeviceSpoof(); ConfigManager.save(); return true; }
                 if (inRect(mouseX, mouseY, ox + 12, rowY + 52, 190, 18)) { CheatClient.fakeDeviceId = CheatClient.generateFakeDeviceId(); CheatClient.applyDeviceSpoof(); ConfigManager.save(); return true; }
+            } else if ("ItemDelay".equals(openSettings)) {
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.itemDelayMs = Math.max(50, CheatClient.itemDelayMs - 50); ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.itemDelayMs = Math.min(2000, CheatClient.itemDelayMs + 50); ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 190, 18)) { CheatClient.itemDelayThrowablesOnly = !CheatClient.itemDelayThrowablesOnly; ConfigManager.save(); return true; }
+            } else if ("PotionHUD".equals(openSettings)) {
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.potionHudShowTimer = !CheatClient.potionHudShowTimer; ConfigManager.save(); return true; }
+            } else if ("CooldownHUD".equals(openSettings)) {
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.cooldownHudShowName = !CheatClient.cooldownHudShowName; ConfigManager.save(); return true; }
             } else if ("GigaHat".equals(openSettings)) {
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.gigaHatSize = Math.max(0.2f, CheatClient.gigaHatSize - 0.05f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.gigaHatSize = Math.min(1.0f, CheatClient.gigaHatSize + 0.05f); ConfigManager.save(); return true; }
@@ -1298,6 +1306,9 @@ public class ConfigScreen extends Screen {
                 CheatClient.deviceSpoofEnabled = !CheatClient.deviceSpoofEnabled;
                 CheatClient.applyDeviceSpoof();
             }
+            case "ItemDelay" -> CheatClient.itemDelayEnabled = !CheatClient.itemDelayEnabled;
+            case "PotionHUD" -> CheatClient.potionHudEnabled = !CheatClient.potionHudEnabled;
+            case "CooldownHUD" -> CheatClient.cooldownHudEnabled = !CheatClient.cooldownHudEnabled;
             case "Watermark" -> CheatClient.watermarkEnabled = !CheatClient.watermarkEnabled;
             case "ArrayList" -> CheatClient.arrayListEnabled = !CheatClient.arrayListEnabled;
             case "KeybindsHUD" -> CheatClient.keybindsHudEnabled = !CheatClient.keybindsHudEnabled;
@@ -1342,13 +1353,20 @@ public class ConfigScreen extends Screen {
         CheatClient.deviceProfile = 0;
         CheatClient.spoofUserAgent = true;
         CheatClient.fakeDeviceId = "";
+        CheatClient.itemDelayEnabled = false;
+        CheatClient.itemDelayMs = 450;
+        CheatClient.itemDelayThrowablesOnly = true;
+        CheatClient.potionHudEnabled = true;
+        CheatClient.potionHudShowTimer = true;
+        CheatClient.cooldownHudEnabled = true;
+        CheatClient.cooldownHudShowName = true;
         CheatClient.gigaHatSize = 0.45f;
         CheatClient.gigaHatSpeed = 1.0f;
         CheatClient.jumpCircleTime = 20;
         CheatClient.jumpCircleRadius = 1.5f;
         CheatClient.menuAccentColor = 0xFF8B5CF6;
         CheatClient.menuGlowIntensity = 0.75f;
-        CheatClient.menuBlurEnabled = true;
+        CheatClient.menuBlurEnabled = false;
         CheatClient.menuLightTheme = false;
         ConfigManager.save();
     }
