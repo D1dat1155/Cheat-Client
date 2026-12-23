@@ -32,6 +32,7 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
@@ -88,6 +89,7 @@ public class CheatClient implements ClientModInitializer {
     public static int hitParticleType = 0;
     public static int hitParticleCount = 5;
 
+    // Hand Glow
     public static boolean handGlowEnabled = false;
     public static int handGlowColorIndex = 0;
     public static float handGlowIntensity = 0.55f;
@@ -95,6 +97,7 @@ public class CheatClient implements ClientModInitializer {
             0xFFFFFF, 0x3399FF, 0xFF3333, 0x9B30FF, 0x33FFFF, 0x33FF66
     };
 
+    // Device Spoof / AntiBan
     public static boolean deviceSpoofEnabled = false;
     public static int deviceProfile = 0;
     public static String fakeDeviceId = "";
@@ -109,11 +112,13 @@ public class CheatClient implements ClientModInitializer {
             "Minecraft/1.21.1"
     };
 
+    // Menu Theme
     public static int menuAccentColor = 0xFF8B5CF6;
     public static float menuGlowIntensity = 0.75f;
     public static boolean menuBlurEnabled = false;
     public static boolean menuLightTheme = false;
 
+    // Item Delay + Cooldown HUD
     public static boolean itemDelayEnabled = false;
     public static int itemDelayMs = 450;
     public static boolean itemDelayThrowablesOnly = true;
@@ -123,6 +128,7 @@ public class CheatClient implements ClientModInitializer {
     public static boolean cooldownHudShowName = true;
     public static int cooldownHudX = 10, cooldownHudY = 420;
 
+    // Potion HUD
     public static boolean potionHudEnabled = true;
     public static boolean potionHudShowTimer = true;
     public static int potionHudX = 10, potionHudY = 360;
@@ -185,6 +191,7 @@ public class CheatClient implements ClientModInitializer {
     public static int overlayColor = 0xFFFF9B30;
     public static int overlayAlpha = 80;
 
+    // KillAura + Smooth Rotation
     public static boolean killAuraEnabled = false;
     public static float killAuraRange = 2.8f;
     public static int killAuraCps = 5;
@@ -193,6 +200,11 @@ public class CheatClient implements ClientModInitializer {
     private static LivingEntity killAuraTarget = null;
     private static long lastAttackTime = 0;
     private static final Random random = new Random();
+
+    public static boolean killAuraSmoothRotation = true;
+    public static float killAuraRotSpeed = 0.35f;
+    public static float auraCurrentYaw = 0f, auraCurrentPitch = 0f;
+    private static boolean auraRotInit = false;
 
     public static boolean autoTotemEnabled = false;
     public static float autoTotemHealth = 10.0f;
@@ -421,6 +433,10 @@ public class CheatClient implements ClientModInitializer {
             } else jumpTimer = 0;
 
             if (killAuraEnabled && client.player != null && client.world != null) updateKillAura(client);
+            else {
+                killAuraTarget = null;
+                auraRotInit = false;
+            }
             if (scaffoldEnabled && client.player != null && client.world != null) updateScaffold(client);
             if (autoTotemEnabled && client.player != null) updateAutoTotem(client);
             if (client.currentScreen == null) handleBinds(client);
@@ -538,7 +554,7 @@ public class CheatClient implements ClientModInitializer {
             if (musicHudEnabled && MusicManager.hasTrack()) drawMusicHud(drawContext, client);
             if (potionHudEnabled) drawPotionHud(drawContext, client);
             if (cooldownHudEnabled) drawCooldownHud(drawContext, client, time);
-            if (handGlowEnabled) drawHandGlowOutline(drawContext, client);
+            if (handGlowEnabled) drawHandGlowOutline(drawContext, client, tickDelta);
         });
     }
 
@@ -560,35 +576,60 @@ public class CheatClient implements ClientModInitializer {
         context.fill(x + 2, y + 2, x + w - 2, y + 3, 0x33FFFFFF);
     }
 
-    private void drawHandGlowOutline(DrawContext context, MinecraftClient client) {
+    private void drawHandGlowOutline(DrawContext context, MinecraftClient client, float tickDelta) {
         int c = getHandGlowColor();
-        float pulse = 0.6f + 0.4f * (float) Math.sin(System.currentTimeMillis() / 180.0);
-        int alpha = (int) (Math.min(1f, handGlowIntensity * pulse) * 180);
-        if (alpha <= 5) return;
-        int col = (alpha << 24) | (c & 0x00FFFFFF);
+        float pulse = 0.65f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 180.0);
+        float swing = client.player != null ? client.player.handSwingProgress : 0f;
+        int baseAlpha = (int) (Math.min(1f, handGlowIntensity * pulse) * 170);
+        if (baseAlpha <= 5) return;
+
+        int sw = client.getWindow().getScaledWidth();
+        int sh = client.getWindow().getScaledHeight();
+
         int cx, cy, w, h;
         if (viewModelEnabled) {
-            w = 80;
-            h = 80;
-            cx = viewModelDragX - 10;
-            cy = viewModelDragY - 30;
+            cx = viewModelDragX - 12;
+            cy = viewModelDragY - 34;
+            w = 84;
+            h = 84;
         } else {
-            w = 130;
-            h = 160;
-            cx = client.getWindow().getScaledWidth() - w - 10;
-            cy = client.getWindow().getScaledHeight() - h - 10;
+            boolean leftArm = client.player != null && client.player.getMainArm() == Arm.LEFT;
+            w = 118;
+            h = 138;
+            if (leftArm) {
+                cx = 14;
+                cy = sh - h - 14;
+            } else {
+                cx = sw - w - 14;
+                cy = sh - h - 14;
+            }
         }
+
+        int swingShiftY = (int) (Math.sin(swing * Math.PI) * 14.0);
+        cy -= swingShiftY;
+
         RenderSystem.enableBlend();
         RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        context.fill(cx, cy, cx + w, cy + 2, col);
-        context.fill(cx, cy + h - 2, cx + w, cy + h, col);
-        context.fill(cx, cy, cx + 2, cy + h, col);
-        context.fill(cx + w - 2, cy, cx + w, cy + h, col);
-        int col2 = ((alpha / 3) << 24) | (c & 0x00FFFFFF);
-        context.fill(cx + 2, cy + 2, cx + w - 2, cy + 4, col2);
-        context.fill(cx + 2, cy + h - 4, cx + w - 2, cy + h - 2, col2);
-        context.fill(cx + 2, cy + 2, cx + 4, cy + h - 2, col2);
-        context.fill(cx + w - 4, cy + 2, cx + w - 2, cy + h - 2, col2);
+
+        // Hollow multi-layered outer halo (не закрашивает руку)
+        for (int layer = 3; layer >= 1; layer--) {
+            int expand = layer * 3;
+            int alpha = Math.max(6, baseAlpha / (layer * 3));
+            int col = (alpha << 24) | (c & 0x00FFFFFF);
+            int x1 = cx - expand, y1 = cy - expand, x2 = cx + w + expand, y2 = cy + h + expand;
+            context.fill(x1, y1, x2, y1 + 2, col);
+            context.fill(x1, y2 - 2, x2, y2, col);
+            context.fill(x1, y1, x1 + 2, y2, col);
+            context.fill(x2 - 2, y1, x2, y2, col);
+        }
+
+        // Crisp inner outline
+        int innerCol = (Math.min(255, baseAlpha + 60) << 24) | (c & 0x00FFFFFF);
+        context.fill(cx, cy, cx + w, cy + 2, innerCol);
+        context.fill(cx, cy + h - 2, cx + w, cy + h, innerCol);
+        context.fill(cx, cy, cx + 2, cy + h, innerCol);
+        context.fill(cx + w - 2, cy, cx + w, cy + h, innerCol);
+
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
     }
@@ -1164,11 +1205,7 @@ public class CheatClient implements ClientModInitializer {
         if (killAuraTarget == null || !killAuraTarget.isAlive() || client.player.distanceTo(killAuraTarget) > killAuraRange + 0.6 || (teamCheckEnabled && TeamManager.isTeammate(killAuraTarget)))
             killAuraTarget = findBestTarget(client);
         if (killAuraTarget == null) return;
-        long now = System.currentTimeMillis();
-        int cps = Math.max(2, Math.min(killAuraCps, 8));
-        long minDelay = 1000L / cps;
-        if (now - lastAttackTime < Math.max(minDelay, 110)) return;
-        if (client.player.getAttackCooldownProgress(0.5f) < 0.95f) return;
+
         Vec3d eye = client.player.getEyePos();
         Box box = killAuraTarget.getBoundingBox().expand(0.05);
         Vec3d closest = new Vec3d(
@@ -1176,18 +1213,48 @@ public class CheatClient implements ClientModInitializer {
                 MathHelper.clamp(eye.y, box.minY, box.maxY),
                 MathHelper.clamp(eye.z, box.minZ, box.maxZ)
         );
+
+        double dx = closest.x - eye.x, dy = closest.y - eye.y, dz = closest.z - eye.z;
+        double horiz = Math.sqrt(dx * dx + dz * dz);
+        float targetYaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+        float targetPitch = (float) (-Math.toDegrees(Math.atan2(dy, horiz)));
+        targetPitch = MathHelper.clamp(targetPitch, -89.0f, 89.0f);
+
+        if (!auraRotInit) {
+            auraCurrentYaw = client.player.getYaw();
+            auraCurrentPitch = client.player.getPitch();
+            auraRotInit = true;
+        }
+
+        float step = MathHelper.clamp(killAuraRotSpeed, 0.08f, 1.0f);
+        float dYaw = MathHelper.wrapDegrees(targetYaw - auraCurrentYaw);
+        float dPitch = targetPitch - auraCurrentPitch;
+
+        auraCurrentYaw = MathHelper.wrapDegrees(auraCurrentYaw + dYaw * step);
+        auraCurrentPitch = MathHelper.clamp(auraCurrentPitch + dPitch * step, -89.0f, 89.0f);
+
+        if (killAuraSmoothRotation) {
+            client.player.setYaw(auraCurrentYaw);
+            client.player.setPitch(auraCurrentPitch);
+            client.player.setHeadYaw(auraCurrentYaw);
+            client.player.setBodyYaw(auraCurrentYaw);
+            client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
+                    auraCurrentYaw, auraCurrentPitch, client.player.isOnGround()));
+        }
+
+        long now = System.currentTimeMillis();
+        int cps = Math.max(2, Math.min(killAuraCps, 8));
+        long minDelay = 1000L / cps;
+        if (now - lastAttackTime < Math.max(minDelay, 110)) return;
+        if (client.player.getAttackCooldownProgress(0.5f) < 0.95f) return;
+
         double dist = eye.distanceTo(closest);
         double maxReach = Math.min(Math.max(killAuraRange, 2.2f), 3.0f);
         if (dist > maxReach) return;
+
         BlockHitResult wall = client.world.raycast(new RaycastContext(eye, closest, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, client.player));
         if (wall.getType() == HitResult.Type.BLOCK && eye.distanceTo(Vec3d.ofCenter(wall.getBlockPos())) < dist - 0.08) return;
-        double dx = closest.x - eye.x, dy = closest.y - eye.y, dz = closest.z - eye.z;
-        double horiz = Math.sqrt(dx * dx + dz * dz);
-        float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
-        float pitch = (float) (-Math.toDegrees(Math.atan2(dy, horiz)));
-        float spoofYaw = yaw + (random.nextFloat() - 0.5f) * 0.35f;
-        float spoofPitch = MathHelper.clamp(pitch + (random.nextFloat() - 0.5f) * 0.2f, -89.0f, 89.0f);
-        client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(spoofYaw, spoofPitch, client.player.isOnGround()));
+
         client.interactionManager.attackEntity(client.player, killAuraTarget);
         client.player.swingHand(Hand.MAIN_HAND);
         if (hitSoundEnabled) playHitSound(client.player);
