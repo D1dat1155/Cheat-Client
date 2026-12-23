@@ -88,7 +88,6 @@ public class CheatClient implements ClientModInitializer {
     public static int hitParticleType = 0;
     public static int hitParticleCount = 5;
 
-    // Hand Glow
     public static boolean handGlowEnabled = false;
     public static int handGlowColorIndex = 0;
     public static float handGlowIntensity = 0.55f;
@@ -96,7 +95,6 @@ public class CheatClient implements ClientModInitializer {
             0xFFFFFF, 0x3399FF, 0xFF3333, 0x9B30FF, 0x33FFFF, 0x33FF66
     };
 
-    // Device Spoof / AntiBan
     public static boolean deviceSpoofEnabled = false;
     public static int deviceProfile = 0;
     public static String fakeDeviceId = "";
@@ -111,13 +109,11 @@ public class CheatClient implements ClientModInitializer {
             "Minecraft/1.21.1"
     };
 
-    // Menu Theme
     public static int menuAccentColor = 0xFF8B5CF6;
     public static float menuGlowIntensity = 0.75f;
     public static boolean menuBlurEnabled = false;
     public static boolean menuLightTheme = false;
 
-    // Item Delay + Cooldown HUD
     public static boolean itemDelayEnabled = false;
     public static int itemDelayMs = 450;
     public static boolean itemDelayThrowablesOnly = true;
@@ -127,7 +123,6 @@ public class CheatClient implements ClientModInitializer {
     public static boolean cooldownHudShowName = true;
     public static int cooldownHudX = 10, cooldownHudY = 420;
 
-    // Potion HUD
     public static boolean potionHudEnabled = true;
     public static boolean potionHudShowTimer = true;
     public static int potionHudX = 10, potionHudY = 360;
@@ -543,34 +538,59 @@ public class CheatClient implements ClientModInitializer {
             if (musicHudEnabled && MusicManager.hasTrack()) drawMusicHud(drawContext, client);
             if (potionHudEnabled) drawPotionHud(drawContext, client);
             if (cooldownHudEnabled) drawCooldownHud(drawContext, client, time);
+            if (handGlowEnabled) drawHandGlowOutline(drawContext, client);
         });
     }
 
-    // ================= HUD GLASS STYLE =================
-
-    private static void hudGlow(DrawContext context, int x, int y, int w, int h, int r, float strength) {
-        if (strength <= 0.01f) return;
-        int acc = menuAccentColor;
-        RenderSystem.enableBlend();
-        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-        int baseA = (int) (Math.min(1f, strength) * 60f);
-        for (int i = 2; i >= 1; i--) {
-            int a = Math.max(4, baseA / i);
-            int col = (a << 24) | (acc & 0x00FFFFFF);
-            drawRoundedRect(context, x - i, y - i, w + i * 2, h + i * 2, r + i, col);
-        }
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableBlend();
-    }
+    // ================= FAST HUD GLASS =================
 
     public static void drawHudGlassPanel(DrawContext context, int x, int y, int w, int h, int r, float glow) {
         int acc = menuAccentColor;
-        hudGlow(context, x, y, w, h, r, glow * menuGlowIntensity * 0.6f);
-        drawRoundedRect(context, x, y, w, h, r, 0x66FFFFFF);
-        drawRoundedRect(context, x + 1, y + 1, w - 2, h - 2, Math.max(1, r - 1), 0xD0121220);
-        drawRoundedRect(context, x + 2, y + 2, w - 4, Math.min(h - 4, 10), Math.max(1, r - 2), 0x22FFFFFF);
-        drawRoundedRect(context, x + 2, y + h - 6, w - 4, 4, Math.max(1, r - 3), 0x22000000);
-        drawRoundedRect(context, x + 3, y + 3, 3, Math.max(4, h - 6), 2, (0xCC << 24) | (acc & 0x00FFFFFF));
+        if (glow > 0.05f) {
+            int a = (int) (Math.min(1f, glow * menuGlowIntensity) * 35);
+            int col = (a << 24) | (acc & 0x00FFFFFF);
+            RenderSystem.enableBlend();
+            RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+            context.fill(x - 2, y - 2, x + w + 2, y + h + 2, col);
+            RenderSystem.defaultBlendFunc();
+            RenderSystem.disableBlend();
+        }
+        context.fillGradient(x, y, x + w, y + h, 0xB0121222, 0x880A0A14);
+        context.drawBorder(x, y, w, h, (0x66 << 24) | (acc & 0x00FFFFFF));
+        context.fill(x + 2, y + 2, x + w - 2, y + 3, 0x33FFFFFF);
+    }
+
+    private void drawHandGlowOutline(DrawContext context, MinecraftClient client) {
+        int c = getHandGlowColor();
+        float pulse = 0.6f + 0.4f * (float) Math.sin(System.currentTimeMillis() / 180.0);
+        int alpha = (int) (Math.min(1f, handGlowIntensity * pulse) * 180);
+        if (alpha <= 5) return;
+        int col = (alpha << 24) | (c & 0x00FFFFFF);
+        int cx, cy, w, h;
+        if (viewModelEnabled) {
+            w = 80;
+            h = 80;
+            cx = viewModelDragX - 10;
+            cy = viewModelDragY - 30;
+        } else {
+            w = 130;
+            h = 160;
+            cx = client.getWindow().getScaledWidth() - w - 10;
+            cy = client.getWindow().getScaledHeight() - h - 10;
+        }
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+        context.fill(cx, cy, cx + w, cy + 2, col);
+        context.fill(cx, cy + h - 2, cx + w, cy + h, col);
+        context.fill(cx, cy, cx + 2, cy + h, col);
+        context.fill(cx + w - 2, cy, cx + w, cy + h, col);
+        int col2 = ((alpha / 3) << 24) | (c & 0x00FFFFFF);
+        context.fill(cx + 2, cy + 2, cx + w - 2, cy + 4, col2);
+        context.fill(cx + 2, cy + h - 4, cx + w - 2, cy + h - 2, col2);
+        context.fill(cx + 2, cy + 2, cx + 4, cy + h - 2, col2);
+        context.fill(cx + w - 4, cy + 2, cx + w - 2, cy + h - 2, col2);
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
     }
 
     private void drawWatermarkHud(DrawContext context, MinecraftClient client) {
@@ -590,7 +610,7 @@ public class CheatClient implements ClientModInitializer {
         context.drawTextWithShadow(client.textRenderer, "Active", arrayListX + 10, arrayListY - 8, menuAccentColor);
         int ay = arrayListY + 6;
         for (String mod : active) {
-            drawRoundedRect(context, arrayListX + 8, ay + 3, 4, 4, 2, menuAccentColor);
+            context.fill(arrayListX + 8, ay + 3, arrayListX + 12, ay + 7, menuAccentColor);
             context.drawTextWithShadow(client.textRenderer, mod, arrayListX + 16, ay, 0xF0EEFF);
             ay += 11;
         }
@@ -678,7 +698,7 @@ public class CheatClient implements ClientModInitializer {
         int py = potionHudY + 6;
         for (StatusEffectInstance e : effects) {
             int color = e.getEffectType().value().getColor();
-            drawRoundedRect(context, potionHudX + 8, py + 3, 4, 4, 2, 0xFF000000 | (color & 0xFFFFFF));
+            context.fill(potionHudX + 8, py + 3, potionHudX + 12, py + 7, 0xFF000000 | (color & 0xFFFFFF));
             String n = I18n.translate(e.getEffectType().value().getTranslationKey());
             int lvl = e.getAmplifier() + 1;
             String durStr = "";
@@ -777,7 +797,7 @@ public class CheatClient implements ClientModInitializer {
         int x = targetHudX, y = targetHudY;
         int w = 144, h = 46;
         drawHudGlassPanel(context, x, y, w, h, 8, alpha);
-        drawRoundedRect(context, x + 7, y + 7, 32, 32, 6, 0x552A1B3D);
+        context.fill(x + 7, y + 7, x + 39, y + 39, 0x552A1B3D);
         context.drawBorder(x + 7, y + 7, 32, 32, menuAccentColor);
         String initial = lastTargetName.isEmpty() ? "?" : lastTargetName.substring(0, 1).toUpperCase();
         context.drawCenteredTextWithShadow(client.textRenderer, initial, x + 23, y + 19, menuAccentColor);
@@ -792,11 +812,11 @@ public class CheatClient implements ClientModInitializer {
         context.drawTextWithShadow(client.textRenderer, distStr, x + w - dw - 8, y + 7, 0xAAAAAA);
 
         int barX = x + 46, barY = y + 21, barW = 90, barH = 8;
-        drawRoundedRect(context, barX, barY, barW, barH, 4, 0x55231F30);
+        context.fill(barX, barY, barX + barW, barY + barH, 0x55231F30);
         int fillW = Math.max(0, Math.min(barW, (int) (barW * animHp)));
         if (fillW > 0) {
             int hpColor = animHp > 0.6f ? 0xFF4CFF6A : (animHp > 0.3f ? 0xFFFFC83D : 0xFFFF4C4C);
-            drawRoundedRect(context, barX, barY, fillW, barH, 4, hpColor);
+            context.fill(barX, barY, barX + fillW, barY + barH, hpColor);
         }
         String hpText = "HP: " + String.format("%.1f", animHp * 20f);
         context.drawTextWithShadow(client.textRenderer, hpText, x + 46, y + 33, 0xB9B4D0);
@@ -831,7 +851,7 @@ public class CheatClient implements ClientModInitializer {
         int x = musicHudX, y = musicHudY;
         int w = 190, h = 58;
         drawHudGlassPanel(context, x, y, w, h, 8, 0.7f);
-        drawRoundedRect(context, x + 7, y + 8, 40, 40, 6, 0x552A1B3D);
+        context.fill(x + 7, y + 8, x + 47, y + 48, 0x552A1B3D);
         context.drawBorder(x + 7, y + 8, 40, 40, menuAccentColor);
         context.drawCenteredTextWithShadow(client.textRenderer, "♫", x + 27, y + 23, menuAccentColor);
         String cur = MusicManager.getCurrentName();
@@ -848,13 +868,13 @@ public class CheatClient implements ClientModInitializer {
         context.fill(x + 54, y + 31, x + 180, y + 34, 0x552E2B3D);
         int pw = (int) (126 * MusicManager.getProgress());
         context.fill(x + 54, y + 31, x + 54 + pw, y + 34, menuAccentColor);
-        drawRoundedRect(context, x + 54, y + 39, 20, 13, 3, 0x662A2738);
+        context.fill(x + 54, y + 39, x + 74, y + 52, 0x662A2738);
         context.drawCenteredTextWithShadow(client.textRenderer, "|<", x + 64, y + 42, 0xFFFFFF);
-        drawRoundedRect(context, x + 76, y + 39, 20, 13, 3, 0x662A2738);
+        context.fill(x + 76, y + 39, x + 96, y + 52, 0x662A2738);
         context.drawCenteredTextWithShadow(client.textRenderer, MusicManager.isPlaying() ? "||" : ">", x + 86, y + 42, 0xFFFFFF);
-        drawRoundedRect(context, x + 98, y + 39, 20, 13, 3, 0x662A2738);
+        context.fill(x + 98, y + 39, x + 118, y + 52, 0x662A2738);
         context.drawCenteredTextWithShadow(client.textRenderer, ">|", x + 108, y + 42, 0xFFFFFF);
-        drawRoundedRect(context, x + 120, y + 39, 20, 13, 3, 0x662A2738);
+        context.fill(x + 120, y + 39, x + 140, y + 52, 0x662A2738);
         context.drawCenteredTextWithShadow(client.textRenderer, "X", x + 130, y + 42, 0xFFFFFF);
     }
 
@@ -950,8 +970,6 @@ public class CheatClient implements ClientModInitializer {
         ConfigManager.save();
         return true;
     }
-
-    // ================= GAMEPLAY RENDERING =================
 
     private void drawGigaHat(DrawContext drawContext, MinecraftClient client, float tickDelta) {
         Vec3d playerPos = client.player.getLerpedPos(tickDelta);
