@@ -52,6 +52,11 @@ public class ConfigManager {
         data.handGlowColorIndex = CheatClient.handGlowColorIndex;
         data.handGlowIntensity = CheatClient.handGlowIntensity;
 
+        data.tracersEnabled = CheatClient.tracersEnabled;
+        data.tracersColorIndex = CheatClient.tracersColorIndex;
+        data.tracersThickness = CheatClient.tracersThickness;
+        data.tracersPlayersOnly = CheatClient.tracersPlayersOnly;
+
         data.deviceSpoofEnabled = CheatClient.deviceSpoofEnabled;
         data.deviceProfile = CheatClient.deviceProfile;
         data.fakeDeviceId = CheatClient.fakeDeviceId;
@@ -208,6 +213,11 @@ public class ConfigManager {
             CheatClient.handGlowColorIndex = Math.max(0, Math.min(data.handGlowColorIndex, 5));
             CheatClient.handGlowIntensity = data.handGlowIntensity > 0 ? data.handGlowIntensity : 0.55f;
 
+            CheatClient.tracersEnabled = data.tracersEnabled;
+            CheatClient.tracersColorIndex = Math.max(0, Math.min(data.tracersColorIndex, 5));
+            CheatClient.tracersThickness = Math.max(0.5f, Math.min(data.tracersThickness > 0 ? data.tracersThickness : 1.5f, 4.0f));
+            CheatClient.tracersPlayersOnly = data.tracersPlayersOnly;
+
             CheatClient.deviceSpoofEnabled = data.deviceSpoofEnabled;
             CheatClient.deviceProfile = Math.max(0, Math.min(data.deviceProfile, 4));
             CheatClient.fakeDeviceId = data.fakeDeviceId == null ? "" : data.fakeDeviceId;
@@ -340,6 +350,11 @@ public class ConfigManager {
         boolean handGlowEnabled;
         int handGlowColorIndex;
         float handGlowIntensity;
+
+        boolean tracersEnabled;
+        int tracersColorIndex;
+        float tracersThickness;
+        boolean tracersPlayersOnly;
 
         boolean deviceSpoofEnabled;
         int deviceProfile;
