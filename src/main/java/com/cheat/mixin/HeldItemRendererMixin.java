@@ -82,8 +82,8 @@ public class HeldItemRendererMixin {
 
         for (int[] e : edges) {
             int i1 = e[0], i2 = e[1];
-            vc.vertex(mat, cx[i1], cy[i1], cz[i1]).color(r, g, b, a).normal(mat, 0f, 1f, 0f).next();
-            vc.vertex(mat, cx[i2], cy[i2], cz[i2]).color(r, g, b, a).normal(mat, 0f, 1f, 0f).next();
+            vc.vertex(mat, cx[i1], cy[i1], cz[i1]).color(r, g, b, a).normal(0f, 1f, 0f).next();
+            vc.vertex(mat, cx[i2], cy[i2], cz[i2]).color(r, g, b, a).normal(0f, 1f, 0f).next();
         }
     }
 }
