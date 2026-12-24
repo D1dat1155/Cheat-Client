@@ -97,6 +97,7 @@ public class ConfigScreen extends Screen {
         MODULES.add(new ModuleItem("CustomSky", "CustomSky", "Кастом небо", "Visuals", () -> CheatClient.customSkyEnabled, true));
         MODULES.add(new ModuleItem("HitParticles", "HitParticles", "Частицы уд.", "Visuals", () -> CheatClient.hitParticlesEnabled, true));
         MODULES.add(new ModuleItem("HandGlow", "HandGlow", "Свечение руки", "Visuals", () -> CheatClient.handGlowEnabled, true));
+        MODULES.add(new ModuleItem("Tracers", "Tracers", "Трассеры", "Visuals", () -> CheatClient.tracersEnabled, true));
 
         MODULES.add(new ModuleItem("Watermark", "Watermark", "Ватермарка", "Player", () -> CheatClient.watermarkEnabled, false));
         MODULES.add(new ModuleItem("ArrayList", "ArrayList", "Список", "Player", () -> CheatClient.arrayListEnabled, false));
@@ -361,8 +362,6 @@ public class ConfigScreen extends Screen {
             context.drawCenteredTextWithShadow(this.textRenderer, L("ESC - clear", "ESC - очистить"), this.width / 2, this.height / 2 + 10, 0xAAAAAA);
         }
     }
-
-    // ================= HUD EDITOR GRID =================
 
     private void renderHudEditor(DrawContext context, int mouseX, int mouseY) {
         int gridStep = 20;
@@ -814,6 +813,13 @@ public class ConfigScreen extends Screen {
             int ci = Math.max(0, Math.min(CheatClient.handGlowColorIndex, 5));
             drawModeButton(context, L("Color: ", "Цвет: "), isRussian ? ruColors[ci] : enColors[ci], x + 12, rowY, mouseX, mouseY);
             drawSetting(context, L("Intensity", "Яркость"), String.format("%.2f", CheatClient.handGlowIntensity), x + 12, rowY + 26, mouseX, mouseY);
+        } else if ("Tracers".equals(openSettings)) {
+            String[] enColors = {"Purple", "Red", "Cyan", "Green", "White", "Gold"};
+            String[] ruColors = {"Фиолет", "Красный", "Голубой", "Зелёный", "Белый", "Золото"};
+            int ci = Math.max(0, Math.min(CheatClient.tracersColorIndex, 5));
+            drawModeButton(context, L("Color: ", "Цвет: "), isRussian ? ruColors[ci] : enColors[ci], x + 12, rowY, mouseX, mouseY);
+            drawSetting(context, L("Thickness", "Толщина"), String.format("%.1f", CheatClient.tracersThickness), x + 12, rowY + 26, mouseX, mouseY);
+            drawModeButton(context, L("Players Only: ", "Только игроки: "), CheatClient.tracersPlayersOnly ? "ON" : "OFF", x + 12, rowY + 52, mouseX, mouseY);
         } else if ("AntiBan".equals(openSettings)) {
             String[] enProfiles = {"Vanilla", "Fabric", "Forge", "Lunar", "Feather"};
             String[] ruProfiles = {"Ванилла", "Fabric", "Forge", "Lunar", "Feather"};
@@ -1132,6 +1138,11 @@ public class ConfigScreen extends Screen {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.handGlowColorIndex = (CheatClient.handGlowColorIndex + 1) % 6; ConfigManager.save(); return true; }
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.handGlowIntensity = Math.max(0.05f, CheatClient.handGlowIntensity - 0.05f); ConfigManager.save(); return true; }
                 if (clickPlus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.handGlowIntensity = Math.min(1.0f, CheatClient.handGlowIntensity + 0.05f); ConfigManager.save(); return true; }
+            } else if ("Tracers".equals(openSettings)) {
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.tracersColorIndex = (CheatClient.tracersColorIndex + 1) % 6; ConfigManager.save(); return true; }
+                if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.tracersThickness = Math.max(0.5f, CheatClient.tracersThickness - 0.5f); ConfigManager.save(); return true; }
+                if (clickPlus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.tracersThickness = Math.min(4.0f, CheatClient.tracersThickness + 0.5f); ConfigManager.save(); return true; }
+                if (inRect(mouseX, mouseY, ox + 12, rowY + 52, 190, 18)) { CheatClient.tracersPlayersOnly = !CheatClient.tracersPlayersOnly; ConfigManager.save(); return true; }
             } else if ("AntiBan".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.deviceProfile = (CheatClient.deviceProfile + 1) % 5; CheatClient.applyDeviceSpoof(); ConfigManager.save(); return true; }
                 if (inRect(mouseX, mouseY, ox + 12, rowY + 26, 190, 18)) { CheatClient.spoofUserAgent = !CheatClient.spoofUserAgent; CheatClient.applyDeviceSpoof(); ConfigManager.save(); return true; }
@@ -1301,6 +1312,7 @@ public class ConfigScreen extends Screen {
             case "CustomSky" -> CheatClient.customSkyEnabled = !CheatClient.customSkyEnabled;
             case "HitParticles" -> CheatClient.hitParticlesEnabled = !CheatClient.hitParticlesEnabled;
             case "HandGlow" -> CheatClient.handGlowEnabled = !CheatClient.handGlowEnabled;
+            case "Tracers" -> CheatClient.tracersEnabled = !CheatClient.tracersEnabled;
             case "AntiBan" -> {
                 CheatClient.deviceSpoofEnabled = !CheatClient.deviceSpoofEnabled;
                 CheatClient.applyDeviceSpoof();
@@ -1348,6 +1360,10 @@ public class ConfigScreen extends Screen {
         CheatClient.handGlowEnabled = false;
         CheatClient.handGlowColorIndex = 0;
         CheatClient.handGlowIntensity = 0.55f;
+        CheatClient.tracersEnabled = false;
+        CheatClient.tracersColorIndex = 0;
+        CheatClient.tracersThickness = 1.5f;
+        CheatClient.tracersPlayersOnly = true;
         CheatClient.deviceSpoofEnabled = false;
         CheatClient.deviceProfile = 0;
         CheatClient.spoofUserAgent = true;
