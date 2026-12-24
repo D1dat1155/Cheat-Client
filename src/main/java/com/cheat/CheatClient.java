@@ -15,7 +15,13 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.render.Tessellator;
+import net.minecraft.client.render.VertexFormat;
+import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.resource.language.I18n;
 import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
@@ -93,6 +99,15 @@ public class CheatClient implements ClientModInitializer {
     public static float handGlowIntensity = 0.55f;
     private static final int[] HAND_GLOW_COLORS = {
             0xFFFFFF, 0x3399FF, 0xFF3333, 0x9B30FF, 0x33FFFF, 0x33FF66
+    };
+
+    // Tracers
+    public static boolean tracersEnabled = false;
+    public static int tracersColorIndex = 0;
+    public static float tracersThickness = 1.5f;
+    public static boolean tracersPlayersOnly = true;
+    private static final int[] TRACER_COLORS = {
+            0xFF9B30FF, 0xFFFF3333, 0xFF33FFFF, 0xFF33FF66, 0xFFFFFFFF, 0xFFFFD700
     };
 
     public static boolean deviceSpoofEnabled = false;
@@ -250,6 +265,13 @@ public class CheatClient implements ClientModInitializer {
             handGlowColorIndex = 0;
         }
         return HAND_GLOW_COLORS[handGlowColorIndex];
+    }
+
+    public static int getTracersColor() {
+        if (tracersColorIndex < 0 || tracersColorIndex >= TRACER_COLORS.length) {
+            tracersColorIndex = 0;
+        }
+        return TRACER_COLORS[tracersColorIndex];
     }
 
     public static String getSpoofedBrand() {
@@ -475,6 +497,7 @@ public class CheatClient implements ClientModInitializer {
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
 
+            if (tracersEnabled) drawTracers(drawContext, client, tickDelta);
             if (chestEspEnabled) for (BlockPos pos : foundChests) drawBlockBox(drawContext, pos, client, 0xFF00FFFF);
             if (xrayEnabled) for (BlockPos pos : foundOres) drawBlockBox(drawContext, pos, client, getOreColor(client.world.getBlockState(pos).getBlock()));
             if (worldParticlesEnabled) for (WorldParticle p : particles) {
@@ -518,6 +541,7 @@ public class CheatClient implements ClientModInitializer {
             if (handGlowEnabled) active.add("HandGlow");
             if (deviceSpoofEnabled) active.add("AntiBan");
             if (itemDelayEnabled) active.add("ItemDelay");
+            if (tracersEnabled) active.add("Tracers");
 
             if (arrayListEnabled) drawArrayListHud(drawContext, client, active);
             if (keybindsHudEnabled) drawKeybindsHud(drawContext, client);
@@ -549,6 +573,74 @@ public class CheatClient implements ClientModInitializer {
             if (cooldownHudEnabled) drawCooldownHud(drawContext, client, time);
         });
     }
+
+    // ================= TRACERS =================
+
+    private void drawTracers(DrawContext context, MinecraftClient client, float tickDelta) {
+        if (client.player == null || client.world == null) return;
+        int sw = client.getWindow().getScaledWidth();
+        int sh = client.getWindow().getScaledHeight();
+        float cx = sw / 2f;
+        float cy = sh / 2f;
+        int color = getTracersColor();
+        int count = 0;
+
+        for (Entity e : client.world.getEntities()) {
+            if (e == client.player) continue;
+            if (!(e instanceof LivingEntity living) || !living.isAlive() || living.isInvisible()) continue;
+            if (tracersPlayersOnly && !(e instanceof PlayerEntity)) continue;
+            if (client.player.distanceTo(e) > 128) continue;
+
+            Vec3d pos = e.getLerpedPos(tickDelta).add(0, e.getHeight() / 2.0, 0);
+            float[] p = project2D(pos, client);
+            if (p == null) continue;
+
+            float pulse = 0.7f + 0.3f * (float) Math.sin(System.currentTimeMillis() / 150.0 + e.getId());
+            drawTracerLine(context, cx, cy, p[0], p[1], color, tracersThickness, pulse);
+            if (++count >= 32) break;
+        }
+    }
+
+    private void drawTracerLine(DrawContext context, float x1, float y1, float x2, float y2,
+                                int color, float thickness, float pulse) {
+        float dx = x2 - x1;
+        float dy = y2 - y1;
+        float len = (float) Math.sqrt(dx * dx + dy * dy);
+        if (len < 1f) return;
+
+        float nx = -dy / len;
+        float ny = dx / len;
+
+        int r = (color >> 16) & 0xFF;
+        int g = (color >> 8) & 0xFF;
+        int b = color & 0xFF;
+
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+        RenderSystem.disableDepthTest();
+        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+
+        Matrix4f mat = context.getMatrices().peek().getPositionMatrix();
+
+        for (int i = 3; i >= 1; i--) {
+            float off = (i - 2) * thickness * 0.8f;
+            float ox = nx * off;
+            float oy = ny * off;
+            int a = (int) (Math.min(1f, pulse) * (i == 2 ? 230 : 90));
+
+            BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.LINES, VertexFormats.POSITION_COLOR);
+            buffer.vertex(mat, x1 + ox, y1 + oy, 0).color(r, g, b, a).next();
+            buffer.vertex(mat, x2 + ox, y2 + oy, 0).color(r, g, b, a).next();
+            var built = buffer.end();
+            if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+        }
+
+        RenderSystem.enableDepthTest();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
+    }
+
+    // ================= FAST HUD GLASS =================
 
     public static void drawHudGlassPanel(DrawContext context, int x, int y, int w, int h, int r, float glow) {
         int acc = menuAccentColor;
@@ -1164,8 +1256,8 @@ public class CheatClient implements ClientModInitializer {
         auraCurrentPitch = MathHelper.clamp(auraCurrentPitch + dPitch * step, -89.0f, 89.0f);
 
         if (killAuraSmoothRotation) {
-            client.player.setYaw(auraCurrentYaw);
-            client.player.setPitch(auraCurrentPitch);
+            // НЕ трогаем player.setYaw/setPitch — камера от 1-го лица остаётся на месте.
+            // Крутим только голову/тело (видно в 3-м лице) и отправляем серверу.
             client.player.setHeadYaw(auraCurrentYaw);
             client.player.setBodyYaw(auraCurrentYaw);
             client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
