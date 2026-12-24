@@ -101,7 +101,6 @@ public class CheatClient implements ClientModInitializer {
             0xFFFFFF, 0x3399FF, 0xFF3333, 0x9B30FF, 0x33FFFF, 0x33FF66
     };
 
-    // Tracers
     public static boolean tracersEnabled = false;
     public static int tracersColorIndex = 0;
     public static float tracersThickness = 1.5f;
@@ -574,8 +573,6 @@ public class CheatClient implements ClientModInitializer {
         });
     }
 
-    // ================= TRACERS =================
-
     private void drawTracers(DrawContext context, MinecraftClient client, float tickDelta) {
         if (client.player == null || client.world == null) return;
         int sw = client.getWindow().getScaledWidth();
@@ -629,8 +626,8 @@ public class CheatClient implements ClientModInitializer {
             int a = (int) (Math.min(1f, pulse) * (i == 2 ? 230 : 90));
 
             BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.LINES, VertexFormats.POSITION_COLOR);
-            buffer.vertex(mat, x1 + ox, y1 + oy, 0).color(r, g, b, a).next();
-            buffer.vertex(mat, x2 + ox, y2 + oy, 0).color(r, g, b, a).next();
+            buffer.vertex(mat, x1 + ox, y1 + oy, 0).color(r, g, b, a);
+            buffer.vertex(mat, x2 + ox, y2 + oy, 0).color(r, g, b, a);
             var built = buffer.end();
             if (built != null) BufferRenderer.drawWithGlobalProgram(built);
         }
@@ -639,8 +636,6 @@ public class CheatClient implements ClientModInitializer {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
     }
-
-    // ================= FAST HUD GLASS =================
 
     public static void drawHudGlassPanel(DrawContext context, int x, int y, int w, int h, int r, float glow) {
         int acc = menuAccentColor;
@@ -1256,8 +1251,6 @@ public class CheatClient implements ClientModInitializer {
         auraCurrentPitch = MathHelper.clamp(auraCurrentPitch + dPitch * step, -89.0f, 89.0f);
 
         if (killAuraSmoothRotation) {
-            // НЕ трогаем player.setYaw/setPitch — камера от 1-го лица остаётся на месте.
-            // Крутим только голову/тело (видно в 3-м лице) и отправляем серверу.
             client.player.setHeadYaw(auraCurrentYaw);
             client.player.setBodyYaw(auraCurrentYaw);
             client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
