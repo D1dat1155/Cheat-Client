@@ -54,12 +54,12 @@ public class ConfigScreen extends Screen {
     private final Map<String, Integer> scrollOffsets = new HashMap<>();
 
     private static final int[] COLOR_PRESETS = {
+            0xFFFFD700,
             0xFF8B5CF6,
             0xFF3B82F6,
             0xFF06B6D4,
             0xFF22C55E,
             0xFFEC4899,
-            0xFFF97316,
             0xFFEF4444
     };
 
@@ -94,10 +94,11 @@ public class ConfigScreen extends Screen {
         MODULES.add(new ModuleItem("WorldSnow", "WorldSnow", "Снег", "Visuals", () -> CheatClient.worldSnowEnabled, true));
         MODULES.add(new ModuleItem("ViewModel", "ViewModel", "Руки (VM)", "Visuals", () -> CheatClient.viewModelEnabled, false));
         MODULES.add(new ModuleItem("SwingAnim", "SwingAnim", "Анимация рук", "Visuals", () -> CheatClient.swingAnimEnabled, true));
-        MODULES.add(new ModuleItem("CustomSky", "CustomSky", "Кастом небо", "Visuals", () -> CheatClient.customSkyEnabled, true));
+        MODULES.add(new ModuleItem("WorldTime", "WorldTime", "Время мира", "Visuals", () -> CheatClient.worldTimeEnabled, true));
         MODULES.add(new ModuleItem("HitParticles", "HitParticles", "Частицы уд.", "Visuals", () -> CheatClient.hitParticlesEnabled, true));
         MODULES.add(new ModuleItem("HandGlow", "HandGlow", "Свечение руки", "Visuals", () -> CheatClient.handGlowEnabled, true));
         MODULES.add(new ModuleItem("Tracers", "Tracers", "Трассеры", "Visuals", () -> CheatClient.tracersEnabled, true));
+        MODULES.add(new ModuleItem("HotbarHUD", "HotbarHUD", "Хотбар HUD", "Visuals", () -> CheatClient.hotbarHudEnabled, false));
 
         MODULES.add(new ModuleItem("Watermark", "Watermark", "Ватермарка", "Player", () -> CheatClient.watermarkEnabled, false));
         MODULES.add(new ModuleItem("ArrayList", "ArrayList", "Список", "Player", () -> CheatClient.arrayListEnabled, false));
@@ -444,8 +445,6 @@ public class ConfigScreen extends Screen {
         }
     }
 
-    // ================= 3D PREVIEW =================
-
     private static class PreviewQuad {
         final float[][] pts = new float[4][2];
         final float u1, v1, u2, v2;
@@ -484,9 +483,9 @@ public class ConfigScreen extends Screen {
             float scale = Math.max(2.4f, Math.min(scaleByH, scaleByW));
 
             long time = System.currentTimeMillis();
-            float yaw = (float) Math.toRadians((time % 6000) / 6000.0 * 360.0);
-            float pitch = (float) Math.toRadians(-10.0 + Math.sin(time / 700.0) * 4.0);
-            float bob = (float) Math.sin(time / 450.0) * 1.0f;
+            float yaw = (float) Math.toRadians(-25.0);
+            float pitch = (float) Math.toRadians(-10.0);
+            float bob = 0f;
 
             boolean slim = client.player.getSkinTextures().model() == SkinTextures.Model.SLIM;
             int armW = slim ? 3 : 4;
@@ -524,7 +523,7 @@ public class ConfigScreen extends Screen {
             RenderSystem.enableDepthTest();
 
             if (CheatClient.espEnabled) {
-                drawPreviewEspBox(context, cx, cy + bob, scale, yaw, pitch, -4.8f, -0.5f, -4.8f, 4.8f, 32.8f, 4.8f, 0xFFFF3333);
+                drawPreviewEspBox(context, cx, cy + bob, scale, yaw, pitch, -4.8f, -0.5f, -4.8f, 4.8f, 32.8f, 4.8f, 0xFFFFD700);
             }
 
             if (CheatClient.targetEspEnabled) {
@@ -541,7 +540,7 @@ public class ConfigScreen extends Screen {
         String nick = client.player.getGameProfile().getName();
         if (nick.length() > 10) nick = nick.substring(0, 9) + "…";
         context.drawCenteredTextWithShadow(this.textRenderer, nick, px + pw / 2, py + ph - 14,
-                CheatClient.espEnabled ? 0xFFFF3333 : accent());
+                CheatClient.espEnabled ? 0xFFFFD700 : accent());
     }
 
     private float[] projectPreview(float cx, float cy, float scale, float yaw, float pitch, float x, float y, float z) {
@@ -628,7 +627,7 @@ public class ConfigScreen extends Screen {
         int by = (int) minY;
         int bh = (int) (maxY - minY);
         context.fill(bx, by, bx + 2, by + bh, 0xFF222222);
-        context.fill(bx, by, bx + 2, by + bh, 0xFF00FF66);
+        context.fill(bx, by, bx + 2, by + bh, 0xFFFFD700);
     }
 
     private void drawPreviewLine(DrawContext context, float[] p1, float[] p2, int color) {
@@ -645,8 +644,6 @@ public class ConfigScreen extends Screen {
             if (e2 < dx) { err += dx; y1 += sy; }
         }
     }
-
-    // ================= MUSIC =================
 
     private void renderMusicWindow(DrawContext context, int mouseX, int mouseY) {
         int w = 320, h = 210;
@@ -745,8 +742,6 @@ public class ConfigScreen extends Screen {
         context.drawCenteredTextWithShadow(this.textRenderer, "EN", bx + bw * 3 / 4, by + 4, !isRussian ? 0xFFFFFF : textDim());
     }
 
-    // ================= SETTINGS =================
-
     private int settingsOverlayHeight() {
         if ("SwingAnim".equals(openSettings) && swingPosOpen) return 294;
         return 200;
@@ -798,9 +793,11 @@ public class ConfigScreen extends Screen {
                 drawSetting(context, "RotZ", String.format("%.0f", CheatClient.swingRotZ), x + 12, rowY + 208, mouseX, mouseY);
                 drawModeButton(context, L("Preset: ", "Пресет: "), L("SIDE (Боком)", "БОКОМ"), x + 12, rowY + 234, mouseX, mouseY);
             }
-        } else if ("CustomSky".equals(openSettings)) {
-            drawSetting(context, L("Alpha", "Прозрачность"), String.format("%.2f", CheatClient.skyAlpha), x + 12, rowY, mouseX, mouseY);
-            context.drawTextWithShadow(this.textRenderer, L("File: config/d1dat/sky.png", "Файл: config/d1dat/sky.png"), x + 12, rowY + 30, textDim());
+        } else if ("WorldTime".equals(openSettings)) {
+            String[] en = {"Day", "Noon", "Sunset", "Night", "Midnight"};
+            String[] ru = {"День", "Полдень", "Закат", "Ночь", "Полночь"};
+            int m = Math.max(0, Math.min(CheatClient.worldTimeMode, 4));
+            drawModeButton(context, L("Time: ", "Время: "), isRussian ? ru[m] : en[m], x + 12, rowY, mouseX, mouseY);
         } else if ("HitParticles".equals(openSettings)) {
             String[] enModes = {"Crit", "Ench", "Flame", "Heart", "Totem"};
             String[] ruModes = {"Крит", "Зачар", "Огонь", "Сердце", "Тотем"};
@@ -814,8 +811,8 @@ public class ConfigScreen extends Screen {
             drawModeButton(context, L("Color: ", "Цвет: "), isRussian ? ruColors[ci] : enColors[ci], x + 12, rowY, mouseX, mouseY);
             drawSetting(context, L("Intensity", "Яркость"), String.format("%.2f", CheatClient.handGlowIntensity), x + 12, rowY + 26, mouseX, mouseY);
         } else if ("Tracers".equals(openSettings)) {
-            String[] enColors = {"Purple", "Red", "Cyan", "Green", "White", "Gold"};
-            String[] ruColors = {"Фиолет", "Красный", "Голубой", "Зелёный", "Белый", "Золото"};
+            String[] enColors = {"Gold", "Red", "Cyan", "Green", "White", "Purple"};
+            String[] ruColors = {"Золото", "Красный", "Голубой", "Зелёный", "Белый", "Фиолет"};
             int ci = Math.max(0, Math.min(CheatClient.tracersColorIndex, 5));
             drawModeButton(context, L("Color: ", "Цвет: "), isRussian ? ruColors[ci] : enColors[ci], x + 12, rowY, mouseX, mouseY);
             drawSetting(context, L("Thickness", "Толщина"), String.format("%.1f", CheatClient.tracersThickness), x + 12, rowY + 26, mouseX, mouseY);
@@ -1127,9 +1124,8 @@ public class ConfigScreen extends Screen {
                     if (clickPlus(mouseX, mouseY, ox + 12, rowY + 208)) { CheatClient.swingRotZ += 5f; ConfigManager.save(); return true; }
                     if (inRect(mouseX, mouseY, ox + 12, rowY + 234, 190, 18)) { applySidePreset(); return true; }
                 }
-            } else if ("CustomSky".equals(openSettings)) {
-                if (clickMinus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.skyAlpha = Math.max(0.05f, CheatClient.skyAlpha - 0.05f); ConfigManager.save(); return true; }
-                if (clickPlus(mouseX, mouseY, ox + 12, rowY)) { CheatClient.skyAlpha = Math.min(1.0f, CheatClient.skyAlpha + 0.05f); ConfigManager.save(); return true; }
+            } else if ("WorldTime".equals(openSettings)) {
+                if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.worldTimeMode = (CheatClient.worldTimeMode + 1) % 5; ConfigManager.save(); return true; }
             } else if ("HitParticles".equals(openSettings)) {
                 if (inRect(mouseX, mouseY, ox + 12, rowY, 190, 18)) { CheatClient.hitParticleType = (CheatClient.hitParticleType + 1) % 5; ConfigManager.save(); return true; }
                 if (clickMinus(mouseX, mouseY, ox + 12, rowY + 26)) { CheatClient.hitParticleCount = Math.max(1, CheatClient.hitParticleCount - 1); ConfigManager.save(); return true; }
@@ -1309,10 +1305,11 @@ public class ConfigScreen extends Screen {
             case "WorldSnow" -> CheatClient.worldSnowEnabled = !CheatClient.worldSnowEnabled;
             case "ViewModel" -> CheatClient.viewModelEnabled = !CheatClient.viewModelEnabled;
             case "SwingAnim" -> CheatClient.swingAnimEnabled = !CheatClient.swingAnimEnabled;
-            case "CustomSky" -> CheatClient.customSkyEnabled = !CheatClient.customSkyEnabled;
+            case "WorldTime" -> CheatClient.worldTimeEnabled = !CheatClient.worldTimeEnabled;
             case "HitParticles" -> CheatClient.hitParticlesEnabled = !CheatClient.hitParticlesEnabled;
             case "HandGlow" -> CheatClient.handGlowEnabled = !CheatClient.handGlowEnabled;
             case "Tracers" -> CheatClient.tracersEnabled = !CheatClient.tracersEnabled;
+            case "HotbarHUD" -> CheatClient.hotbarHudEnabled = !CheatClient.hotbarHudEnabled;
             case "AntiBan" -> {
                 CheatClient.deviceSpoofEnabled = !CheatClient.deviceSpoofEnabled;
                 CheatClient.applyDeviceSpoof();
@@ -1356,6 +1353,9 @@ public class ConfigScreen extends Screen {
         CheatClient.swingRotY = 0;
         CheatClient.swingRotZ = 0;
         CheatClient.skyAlpha = 0.35f;
+        CheatClient.worldTimeEnabled = false;
+        CheatClient.worldTimeMode = 0;
+        CheatClient.hotbarHudEnabled = true;
         CheatClient.hitParticleCount = 5;
         CheatClient.handGlowEnabled = false;
         CheatClient.handGlowColorIndex = 0;
@@ -1379,7 +1379,7 @@ public class ConfigScreen extends Screen {
         CheatClient.gigaHatSpeed = 1.0f;
         CheatClient.jumpCircleTime = 20;
         CheatClient.jumpCircleRadius = 1.5f;
-        CheatClient.menuAccentColor = 0xFF8B5CF6;
+        CheatClient.menuAccentColor = 0xFFFFD700;
         CheatClient.menuGlowIntensity = 0.75f;
         CheatClient.menuBlurEnabled = false;
         CheatClient.menuLightTheme = false;
