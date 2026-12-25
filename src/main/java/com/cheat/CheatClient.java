@@ -14,6 +14,7 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
 import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
@@ -23,8 +24,6 @@ import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.resource.language.I18n;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
@@ -38,6 +37,7 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.screen.slot.SlotActionType;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.Arm;
 import net.minecraft.util.Hand;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.hit.BlockHitResult;
@@ -52,8 +52,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.lwjgl.glfw.GLFW;
 
-import java.io.File;
-import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -87,8 +85,11 @@ public class CheatClient implements ClientModInitializer {
 
     public static boolean customSkyEnabled = false;
     public static float skyAlpha = 0.35f;
-    private static Identifier skyTexture = null;
-    private static boolean skyTried = false;
+
+    public static boolean worldTimeEnabled = false;
+    public static int worldTimeMode = 0;
+
+    public static boolean hotbarHudEnabled = true;
 
     public static boolean hitParticlesEnabled = false;
     public static int hitParticleType = 0;
@@ -106,7 +107,7 @@ public class CheatClient implements ClientModInitializer {
     public static float tracersThickness = 1.5f;
     public static boolean tracersPlayersOnly = true;
     private static final int[] TRACER_COLORS = {
-            0xFF9B30FF, 0xFFFF3333, 0xFF33FFFF, 0xFF33FF66, 0xFFFFFFFF, 0xFFFFD700
+            0xFFFFD700, 0xFFFF3333, 0xFF33FFFF, 0xFF33FF66, 0xFFFFFFFF, 0xFF9B30FF
     };
 
     public static boolean deviceSpoofEnabled = false;
@@ -123,7 +124,7 @@ public class CheatClient implements ClientModInitializer {
             "Minecraft/1.21.1"
     };
 
-    public static int menuAccentColor = 0xFF8B5CF6;
+    public static int menuAccentColor = 0xFFFFD700;
     public static float menuGlowIntensity = 0.75f;
     public static boolean menuBlurEnabled = false;
     public static boolean menuLightTheme = false;
@@ -148,7 +149,7 @@ public class CheatClient implements ClientModInitializer {
     public static float gigaHatSpeed = 1.0f;
 
     public static boolean jumpCircleEnabled = true;
-    public static int jumpCircleColor = 0xFF9B30FF;
+    public static int jumpCircleColor = 0xFFFFD700;
     public static int jumpTimer = 0;
     public static int jumpCircleTime = 20;
     public static float jumpCircleRadius = 1.5f;
@@ -196,7 +197,7 @@ public class CheatClient implements ClientModInitializer {
     public static int fogColor = 0xFF9B30FF;
 
     public static boolean blockOverlayEnabled = true;
-    public static int overlayColor = 0xFFFF9B30;
+    public static int overlayColor = 0xFFFFD700;
     public static int overlayAlpha = 80;
 
     public static boolean killAuraEnabled = false;
@@ -209,7 +210,7 @@ public class CheatClient implements ClientModInitializer {
     private static final Random random = new Random();
 
     public static boolean killAuraSmoothRotation = true;
-    public static float killAuraRotSpeed = 0.35f;
+    public static float killAuraRotSpeed = 0.22f;
     public static float auraCurrentYaw = 0f, auraCurrentPitch = 0f;
     private static boolean auraRotInit = false;
 
@@ -319,6 +320,19 @@ public class CheatClient implements ClientModInitializer {
             if (client.currentScreen != null && client.currentScreen.getClass() == TitleScreen.class) client.setScreen(new CustomTitleScreen());
             while (guiKey.wasPressed()) client.setScreen(new ConfigScreen());
             TeamManager.tick(client);
+
+            if (worldTimeEnabled && client.world != null) {
+                long t;
+                switch (worldTimeMode) {
+                    case 0 -> t = 1000L;
+                    case 1 -> t = 6000L;
+                    case 2 -> t = 12000L;
+                    case 3 -> t = 13000L;
+                    case 4 -> t = 18000L;
+                    default -> t = 1000L;
+                }
+                client.world.setTime(client.world.getTime(), t, true);
+            }
 
             if (client.currentScreen instanceof ChatScreen) {
                 long window = client.getWindow().getHandle();
@@ -491,8 +505,6 @@ public class CheatClient implements ClientModInitializer {
             if (client.player == null || client.world == null || client.options.hudHidden) return;
             if (client.currentScreen instanceof ConfigScreen) return;
 
-            if (customSkyEnabled) drawCustomSky(drawContext, client);
-
             float tickDelta = tickCounter.getTickDelta(false);
             long time = System.currentTimeMillis();
 
@@ -534,7 +546,7 @@ public class CheatClient implements ClientModInitializer {
             if (freeCamEnabled) active.add("FreeCam");
             if (freelookEnabled) active.add("Freelook");
             if (swingAnimEnabled) active.add("SwingAnim");
-            if (customSkyEnabled) active.add("CustomSky");
+            if (worldTimeEnabled) active.add("WorldTime");
             if (hitParticlesEnabled) active.add("HitParticles");
             if (jumpCircleEnabled) active.add("JumpCircle");
             if (handGlowEnabled) active.add("HandGlow");
@@ -570,44 +582,19 @@ public class CheatClient implements ClientModInitializer {
             if (musicHudEnabled && MusicManager.hasTrack()) drawMusicHud(drawContext, client);
             if (potionHudEnabled) drawPotionHud(drawContext, client);
             if (cooldownHudEnabled) drawCooldownHud(drawContext, client, time);
+            if (handGlowEnabled) drawHandGlowOutline(drawContext, client);
+            if (hotbarHudEnabled) drawCustomHotbar(drawContext, client);
         });
     }
+
+    // ================= TRACERS =================
 
     private void drawTracers(DrawContext context, MinecraftClient client, float tickDelta) {
         if (client.player == null || client.world == null) return;
         int sw = client.getWindow().getScaledWidth();
-        int sh = client.getWindow().getScaledHeight();
-        float cx = sw / 2f;
-        float cy = sh / 2f;
+        float x1 = sw / 2f;
+        float y1 = 2f;
         int color = getTracersColor();
-        int count = 0;
-
-        for (Entity e : client.world.getEntities()) {
-            if (e == client.player) continue;
-            if (!(e instanceof LivingEntity living) || !living.isAlive() || living.isInvisible()) continue;
-            if (tracersPlayersOnly && !(e instanceof PlayerEntity)) continue;
-            if (client.player.distanceTo(e) > 128) continue;
-
-            Vec3d pos = e.getLerpedPos(tickDelta).add(0, e.getHeight() / 2.0, 0);
-            float[] p = project2D(pos, client);
-            if (p == null) continue;
-
-            float pulse = 0.7f + 0.3f * (float) Math.sin(System.currentTimeMillis() / 150.0 + e.getId());
-            drawTracerLine(context, cx, cy, p[0], p[1], color, tracersThickness, pulse);
-            if (++count >= 32) break;
-        }
-    }
-
-    private void drawTracerLine(DrawContext context, float x1, float y1, float x2, float y2,
-                                int color, float thickness, float pulse) {
-        float dx = x2 - x1;
-        float dy = y2 - y1;
-        float len = (float) Math.sqrt(dx * dx + dy * dy);
-        if (len < 1f) return;
-
-        float nx = -dy / len;
-        float ny = dx / len;
-
         int r = (color >> 16) & 0xFF;
         int g = (color >> 8) & 0xFF;
         int b = color & 0xFF;
@@ -618,24 +605,182 @@ public class CheatClient implements ClientModInitializer {
         RenderSystem.setShader(GameRenderer::getPositionColorProgram);
 
         Matrix4f mat = context.getMatrices().peek().getPositionMatrix();
+        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
 
-        for (int i = 3; i >= 1; i--) {
-            float off = (i - 2) * thickness * 0.8f;
-            float ox = nx * off;
-            float oy = ny * off;
-            int a = (int) (Math.min(1f, pulse) * (i == 2 ? 230 : 90));
+        int count = 0;
+        for (Entity e : client.world.getEntities()) {
+            if (e == client.player) continue;
+            if (!(e instanceof LivingEntity living) || !living.isAlive() || living.isInvisible()) continue;
+            if (tracersPlayersOnly && !(e instanceof PlayerEntity)) continue;
+            if (client.player.distanceTo(e) > 128) continue;
 
-            BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.LINES, VertexFormats.POSITION_COLOR);
-            buffer.vertex(mat, x1 + ox, y1 + oy, 0).color(r, g, b, a);
-            buffer.vertex(mat, x2 + ox, y2 + oy, 0).color(r, g, b, a);
-            var built = buffer.end();
-            if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+            Vec3d pos = e.getLerpedPos(tickDelta).add(0, e.getHeight() / 2.0, 0);
+            float[] p = project2D(pos, client);
+            if (p == null) continue;
+
+            float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 150.0 + e.getId());
+            int a = (int) (Math.min(1f, pulse) * 255);
+
+            float dx = p[0] - x1, dy = p[1] - y1;
+            float len = (float) Math.sqrt(dx * dx + dy * dy);
+            if (len < 1f) continue;
+            float nx = -dy / len * tracersThickness * 0.5f;
+            float ny = dx / len * tracersThickness * 0.5f;
+
+            buffer.vertex(mat, x1 - nx, y1 - ny, 0).color(r, g, b, a);
+            buffer.vertex(mat, x1 + nx, y1 + ny, 0).color(r, g, b, a);
+            buffer.vertex(mat, p[0] + nx, p[1] + ny, 0).color(r, g, b, a);
+            buffer.vertex(mat, p[0] - nx, p[1] - ny, 0).color(r, g, b, a);
+
+            if (++count >= 32) break;
         }
+
+        var built = buffer.end();
+        if (built != null) BufferRenderer.drawWithGlobalProgram(built);
 
         RenderSystem.enableDepthTest();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableBlend();
     }
+
+    // ================= HAND GLOW =================
+
+    private void drawHandGlowOutline(DrawContext context, MinecraftClient client) {
+        if (client.player == null) return;
+        int c = getHandGlowColor();
+        float pulse = 0.65f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 180.0);
+        float alpha = Math.min(1f, handGlowIntensity * pulse);
+        if (alpha <= 0.02f) return;
+
+        int sw = client.getWindow().getScaledWidth();
+        int sh = client.getWindow().getScaledHeight();
+
+        boolean leftArm = client.player.getMainArm() == Arm.LEFT;
+        float cx, cy, rx, ry;
+        if (viewModelEnabled) {
+            cx = viewModelDragX + 30f;
+            cy = viewModelDragY + 20f;
+            rx = 55f;
+            ry = 55f;
+        } else if (leftArm) {
+            cx = 85f;
+            cy = sh - 85f;
+            rx = 85f;
+            ry = 95f;
+        } else {
+            cx = sw - 85f;
+            cy = sh - 85f;
+            rx = 85f;
+            ry = 95f;
+        }
+        float swing = client.player.handSwingProgress;
+        cy -= (float) Math.sin(swing * Math.PI) * 18f;
+
+        int r = (c >> 16) & 0xFF;
+        int g = (c >> 8) & 0xFF;
+        int b = c & 0xFF;
+        int aCenter = (int) (alpha * 140f);
+
+        RenderSystem.enableBlend();
+        RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+        RenderSystem.disableDepthTest();
+
+        drawSoftGlow(context, cx, cy, rx, ry, r, g, b, aCenter);
+
+        RenderSystem.enableDepthTest();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
+    }
+
+    private void drawSoftGlow(DrawContext context, float cx, float cy, float rx, float ry,
+                              int r, int g, int b, int aCenter) {
+        Matrix4f mat = context.getMatrices().peek().getPositionMatrix();
+        RenderSystem.setShader(GameRenderer::getPositionColorProgram);
+        BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+
+        float coreX = rx * 0.22f;
+        float coreY = ry * 0.22f;
+        int aEdge = 0;
+
+        buffer.vertex(mat, cx - coreX, cy - coreY, 0).color(r, g, b, aCenter);
+        buffer.vertex(mat, cx + coreX, cy - coreY, 0).color(r, g, b, aCenter);
+        buffer.vertex(mat, cx + rx, cy - ry, 0).color(r, g, b, aEdge);
+        buffer.vertex(mat, cx - rx, cy - ry, 0).color(r, g, b, aEdge);
+
+        buffer.vertex(mat, cx - coreX, cy + coreY, 0).color(r, g, b, aCenter);
+        buffer.vertex(mat, cx - rx, cy + ry, 0).color(r, g, b, aEdge);
+        buffer.vertex(mat, cx + rx, cy + ry, 0).color(r, g, b, aEdge);
+        buffer.vertex(mat, cx + coreX, cy + coreY, 0).color(r, g, b, aCenter);
+
+        buffer.vertex(mat, cx - coreX, cy - coreY, 0).color(r, g, b, aCenter);
+        buffer.vertex(mat, cx - rx, cy - ry, 0).color(r, g, b, aEdge);
+        buffer.vertex(mat, cx - rx, cy + ry, 0).color(r, g, b, aEdge);
+        buffer.vertex(mat, cx - coreX, cy + coreY, 0).color(r, g, b, aCenter);
+
+        buffer.vertex(mat, cx + coreX, cy - coreY, 0).color(r, g, b, aCenter);
+        buffer.vertex(mat, cx + coreX, cy + coreY, 0).color(r, g, b, aCenter);
+        buffer.vertex(mat, cx + rx, cy + ry, 0).color(r, g, b, aEdge);
+        buffer.vertex(mat, cx + rx, cy - ry, 0).color(r, g, b, aEdge);
+
+        var built = buffer.end();
+        if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+    }
+
+    // ================= CUSTOM HOTBAR =================
+
+    private void drawCustomHotbar(DrawContext context, MinecraftClient client) {
+        if (client.player == null) return;
+        int sw = client.getWindow().getScaledWidth();
+        int sh = client.getWindow().getScaledHeight();
+        int slotSize = 20;
+        int gap = 2;
+        int totalW = 9 * slotSize + 8 * gap + 12;
+        int x = (sw - totalW) / 2;
+        int y = sh - 26;
+
+        drawHudGlassPanel(context, x, y, totalW, slotSize + 8, 6, 0.8f);
+
+        for (int i = 0; i < 9; i++) {
+            int sx = x + 6 + i * (slotSize + gap);
+            int sy = y + 4;
+            boolean selected = client.player.getInventory().selectedSlot == i;
+
+            if (selected) {
+                RenderSystem.enableBlend();
+                RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+                context.fill(sx - 1, sy - 1, sx + slotSize + 1, sy + slotSize + 1, 0x66FFD700);
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.disableBlend();
+                context.drawBorder(sx - 1, sy - 1, slotSize + 2, slotSize + 2, menuAccentColor);
+            }
+            context.fill(sx, sy, sx + slotSize, sy + slotSize, 0x55000000);
+
+            ItemStack stack = client.player.getInventory().getStack(i);
+            if (!stack.isEmpty()) {
+                context.drawItem(stack, sx + 2, sy + 2);
+                context.drawItemInSlot(client.textRenderer, stack, sx + 2, sy + 2);
+            }
+        }
+
+        ItemStack off = client.player.getOffHandStack();
+        if (!off.isEmpty()) {
+            int ox = x - slotSize - 8;
+            int oy = y;
+            boolean isTotem = off.getItem() == Items.TOTEM_OF_UNDYING;
+            drawHudGlassPanel(context, ox, oy, slotSize + 8, slotSize + 8, 6, isTotem ? 1.4f : 0.6f);
+            context.drawItem(off, ox + 4, oy + 4);
+            context.drawItemInSlot(client.textRenderer, off, ox + 4, oy + 4);
+            if (isTotem) {
+                RenderSystem.enableBlend();
+                RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
+                context.drawBorder(ox, oy, slotSize + 8, slotSize + 8, 0xFFFFD700);
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.disableBlend();
+            }
+        }
+    }
+
+    // ================= HUD GLASS =================
 
     public static void drawHudGlassPanel(DrawContext context, int x, int y, int w, int h, int r, float glow) {
         int acc = menuAccentColor;
@@ -656,10 +801,12 @@ public class CheatClient implements ClientModInitializer {
     private void drawWatermarkHud(DrawContext context, MinecraftClient client) {
         String t1 = "D1dat Client";
         String t2 = "| " + client.getCurrentFps() + " FPS";
-        int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 24;
+        int tw = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 24;
+        int w = tw + 16;
         drawHudGlassPanel(context, watermarkX, watermarkY, w, 18, 6, 0.7f);
-        context.drawTextWithShadow(client.textRenderer, t1, watermarkX + 10, watermarkY + 5, menuAccentColor);
-        context.drawTextWithShadow(client.textRenderer, t2, watermarkX + 14 + client.textRenderer.getWidth(t1), watermarkY + 5, 0xFFFFFF);
+        context.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), watermarkX + 3, watermarkY + 1);
+        context.drawTextWithShadow(client.textRenderer, t1, watermarkX + 22, watermarkY + 5, 0xFFFFD700);
+        context.drawTextWithShadow(client.textRenderer, t2, watermarkX + 26 + client.textRenderer.getWidth(t1), watermarkY + 5, 0xFFFFFF);
     }
 
     private void drawArrayListHud(DrawContext context, MinecraftClient client, List<String> active) {
@@ -794,71 +941,21 @@ public class CheatClient implements ClientModInitializer {
         }
     }
 
-    private static void spawnHitParticles(LivingEntity entity) {
-        if (!hitParticlesEnabled) return;
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null) return;
-        ParticleEffect effect = switch (hitParticleType) {
-            case 0 -> ParticleTypes.CRIT;
-            case 1 -> ParticleTypes.ENCHANTED_HIT;
-            case 2 -> ParticleTypes.FLAME;
-            case 3 -> ParticleTypes.HEART;
-            default -> ParticleTypes.TOTEM_OF_UNDYING;
-        };
-        int count = Math.max(1, Math.min(hitParticleCount, 30));
-        Vec3d center = entity.getBoundingBox().getCenter();
-        for (int i = 0; i < count; i++) {
-            double dx = (Math.random() - 0.5) * 0.8;
-            double dy = (Math.random() - 0.5) * 0.8;
-            double dz = (Math.random() - 0.5) * 0.8;
-            client.particleManager.addParticle(effect, center.x + dx, center.y + dy, center.z + dz,
-                    (Math.random() - 0.5) * 0.1, Math.random() * 0.1, (Math.random() - 0.5) * 0.1);
-        }
-    }
-
-    public static Identifier getSkyTexture(MinecraftClient client) {
-        if (skyTexture != null) return skyTexture;
-        if (skyTried) return null;
-        skyTried = true;
-        try {
-            File dir = new File(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().toFile(), "d1dat");
-            if (!dir.exists()) dir.mkdirs();
-            File file = new File(dir, "sky.png");
-            if (!file.exists()) return null;
-            NativeImage image;
-            try (FileInputStream fis = new FileInputStream(file)) {
-                image = NativeImage.read(fis);
-            }
-            skyTexture = Identifier.of("d1dat", "sky");
-            client.getTextureManager().registerTexture(skyTexture, new NativeImageBackedTexture(image));
-            return skyTexture;
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private void drawCustomSky(DrawContext context, MinecraftClient client) {
-        if (client.player == null) return;
-        if (client.player.getPitch() > -15f) return;
-        Identifier tex = getSkyTexture(client);
-        if (tex == null) return;
-        int alpha = Math.max(0, Math.min(255, (int) (skyAlpha * 255)));
-        if (alpha <= 0) return;
-        int w = client.getWindow().getScaledWidth();
-        int h = client.getWindow().getScaledHeight();
-        context.setShaderColor(1f, 1f, 1f, skyAlpha);
-        context.drawTexture(tex, 0, 0, w, h, 0f, 0f, 512, 512, 512, 512);
-        context.setShaderColor(1f, 1f, 1f, 1f);
-    }
-
     private void drawModernTargetHud(DrawContext context, MinecraftClient client, float alpha, float animHp) {
         int x = targetHudX, y = targetHudY;
         int w = 144, h = 46;
         drawHudGlassPanel(context, x, y, w, h, 8, alpha);
-        context.fill(x + 7, y + 7, x + 39, y + 39, 0x552A1B3D);
-        context.drawBorder(x + 7, y + 7, 32, 32, menuAccentColor);
-        String initial = lastTargetName.isEmpty() ? "?" : lastTargetName.substring(0, 1).toUpperCase();
-        context.drawCenteredTextWithShadow(client.textRenderer, initial, x + 23, y + 19, menuAccentColor);
+
+        int avX = x + 7, avY = y + 7, avS = 32;
+        context.fill(avX, avY, avX + avS, avY + avS, 0x552A1B3D);
+        if (targetEntity instanceof AbstractClientPlayerEntity pl) {
+            Identifier skin = pl.getSkinTextures().texture();
+            context.drawTexture(skin, avX, avY, avS, avS, 8f, 8f, 8, 8, 64, 64);
+        } else {
+            String initial = lastTargetName.isEmpty() ? "?" : lastTargetName.substring(0, 1).toUpperCase();
+            context.drawCenteredTextWithShadow(client.textRenderer, initial, avX + avS / 2, avY + 10, menuAccentColor);
+        }
+        context.drawBorder(avX, avY, avS, avS, menuAccentColor);
 
         String name = lastTargetName;
         if (name.length() > 12) name = name.substring(0, 11) + "…";
@@ -878,31 +975,6 @@ public class CheatClient implements ClientModInitializer {
         }
         String hpText = "HP: " + String.format("%.1f", animHp * 20f);
         context.drawTextWithShadow(client.textRenderer, hpText, x + 46, y + 33, 0xB9B4D0);
-    }
-
-    private static boolean inRect(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx <= x + w && my >= y && my <= y + h;
-    }
-
-    private static void drawRoundedRect(DrawContext context, int x, int y, int w, int h, int r, int color) {
-        if (w <= 0 || h <= 0) return;
-        if (r <= 0) {
-            context.fill(x, y, x + w, y + h, color);
-            return;
-        }
-        r = Math.min(r, Math.min(w / 2, h / 2));
-        if (r > 4) r = 4;
-        for (int i = 0; i < r; i++) {
-            int dy = r - i;
-            int inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
-            context.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
-        }
-        if (h > r * 2) context.fill(x, y + r, x + w, y + h - r, color);
-        for (int i = 0; i < r; i++) {
-            int dy = i + 1;
-            int inset = r - (int) Math.sqrt(Math.max(0, r * r - dy * dy));
-            context.fill(x + inset, y + h - r + i, x + w - inset, y + h - r + i + 1, color);
-        }
     }
 
     private void drawMusicHud(DrawContext context, MinecraftClient client) {
@@ -936,6 +1008,8 @@ public class CheatClient implements ClientModInitializer {
         context.drawCenteredTextWithShadow(client.textRenderer, "X", x + 130, y + 42, 0xFFFFFF);
     }
 
+    // ================= HUD BOXES =================
+
     public static class HudBox {
         public String id, name;
         public int x, y, w, h;
@@ -954,8 +1028,8 @@ public class CheatClient implements ClientModInitializer {
         List<HudBox> boxes = new ArrayList<>();
         if (watermarkEnabled) {
             String t1 = "D1dat Client", t2 = "| " + client.getCurrentFps() + " FPS";
-            int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 24;
-            boxes.add(new HudBox("watermark", "Ватермарка", watermarkX, watermarkY, Math.max(w, 90), 18));
+            int w = client.textRenderer.getWidth(t1) + client.textRenderer.getWidth(t2) + 40;
+            boxes.add(new HudBox("watermark", "Ватермарка", watermarkX, watermarkY, Math.max(w, 110), 18));
         }
         if (targetHudEnabled) boxes.add(new HudBox("targetHud", "Target HUD", targetHudX, targetHudY, 144, 46));
         if (arrayListEnabled) boxes.add(new HudBox("arrayList", "Список модулей", arrayListX, arrayListY - 12, 100, 80));
@@ -1029,6 +1103,8 @@ public class CheatClient implements ClientModInitializer {
         return true;
     }
 
+    // ================= GAMEPLAY RENDERING =================
+
     private void drawGigaHat(DrawContext drawContext, MinecraftClient client, float tickDelta) {
         Vec3d playerPos = client.player.getLerpedPos(tickDelta);
         double headY = playerPos.y + client.player.getHeight() + 0.08;
@@ -1091,7 +1167,7 @@ public class CheatClient implements ClientModInitializer {
                         maxY = Math.max(maxY, p[1]);
                     }
                     if (valid) {
-                        int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
+                        int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFFD700;
                         int w = (int) (maxX - minX), h = (int) (maxY - minY);
                         drawContext.drawBorder((int) minX, (int) minY, w, h, color);
                         float hp = living.getHealth() / living.getMaxHealth();
@@ -1256,6 +1332,10 @@ public class CheatClient implements ClientModInitializer {
             client.getNetworkHandler().sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(
                     auraCurrentYaw, auraCurrentPitch, client.player.isOnGround()));
         }
+
+        float yawDiff = Math.abs(MathHelper.wrapDegrees(targetYaw - auraCurrentYaw));
+        float pitchDiff = Math.abs(targetPitch - auraCurrentPitch);
+        if (yawDiff > 1.5f || pitchDiff > 1.5f) return;
 
         long now = System.currentTimeMillis();
         int cps = Math.max(2, Math.min(killAuraCps, 8));
@@ -1550,7 +1630,7 @@ public class CheatClient implements ClientModInitializer {
     private void drawSkeletonESP(DrawContext context, LivingEntity entity, float tickDelta, MinecraftClient client) {
         Vec3d pos = entity.getLerpedPos(tickDelta);
         float yaw = entity.getBodyYaw() + (entity.getHeadYaw() - entity.getBodyYaw()) * 0.5f;
-        int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFF00FF;
+        int color = entity instanceof PlayerEntity ? 0xFFFF0000 : 0xFFFFD700;
         float swingPos = entity.limbAnimator.getPos(tickDelta);
         float swingSpeed = Math.min(1.0F, entity.limbAnimator.getSpeed(tickDelta));
         float legSwing = MathHelper.cos(swingPos * 0.6662F) * 1.4F * swingSpeed * 0.4F;
