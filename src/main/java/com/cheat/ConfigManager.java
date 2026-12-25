@@ -44,6 +44,10 @@ public class ConfigManager {
         data.customSkyEnabled = CheatClient.customSkyEnabled;
         data.skyAlpha = CheatClient.skyAlpha;
 
+        data.worldTimeEnabled = CheatClient.worldTimeEnabled;
+        data.worldTimeMode = CheatClient.worldTimeMode;
+        data.hotbarHudEnabled = CheatClient.hotbarHudEnabled;
+
         data.hitParticlesEnabled = CheatClient.hitParticlesEnabled;
         data.hitParticleType = CheatClient.hitParticleType;
         data.hitParticleCount = CheatClient.hitParticleCount;
@@ -205,6 +209,10 @@ public class ConfigManager {
             CheatClient.customSkyEnabled = data.customSkyEnabled;
             CheatClient.skyAlpha = data.skyAlpha > 0 ? data.skyAlpha : 0.35f;
 
+            CheatClient.worldTimeEnabled = data.worldTimeEnabled;
+            CheatClient.worldTimeMode = Math.max(0, Math.min(data.worldTimeMode, 4));
+            CheatClient.hotbarHudEnabled = data.hotbarHudEnabled;
+
             CheatClient.hitParticlesEnabled = data.hitParticlesEnabled;
             CheatClient.hitParticleType = data.hitParticleType;
             CheatClient.hitParticleCount = Math.max(1, Math.min(data.hitParticleCount > 0 ? data.hitParticleCount : 5, 30));
@@ -224,7 +232,7 @@ public class ConfigManager {
             CheatClient.spoofUserAgent = data.spoofUserAgent;
             CheatClient.applyDeviceSpoof();
 
-            CheatClient.menuAccentColor = data.menuAccentColor != 0 ? data.menuAccentColor : 0xFF8B5CF6;
+            CheatClient.menuAccentColor = data.menuAccentColor != 0 ? data.menuAccentColor : 0xFFFFD700;
             CheatClient.menuGlowIntensity = data.menuGlowIntensity > 0 ? data.menuGlowIntensity : 0.75f;
             CheatClient.menuBlurEnabled = data.menuBlurEnabled;
             CheatClient.menuLightTheme = data.menuLightTheme;
@@ -343,6 +351,11 @@ public class ConfigManager {
         float swingPosX, swingPosY, swingPosZ, swingRotX, swingRotY, swingRotZ;
         boolean customSkyEnabled;
         float skyAlpha;
+
+        boolean worldTimeEnabled;
+        int worldTimeMode;
+        boolean hotbarHudEnabled = true;
+
         boolean hitParticlesEnabled;
         int hitParticleType;
         int hitParticleCount;
@@ -361,7 +374,7 @@ public class ConfigManager {
         String fakeDeviceId;
         boolean spoofUserAgent;
 
-        int menuAccentColor = 0xFF8B5CF6;
+        int menuAccentColor = 0xFFFFD700;
         float menuGlowIntensity = 0.75f;
         boolean menuBlurEnabled = false;
         boolean menuLightTheme = false;
