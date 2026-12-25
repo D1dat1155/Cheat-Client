@@ -331,7 +331,7 @@ public class CheatClient implements ClientModInitializer {
                     case 4 -> t = 18000L;
                     default -> t = 1000L;
                 }
-                client.world.setTime(client.world.getTime(), t, true);
+                client.world.setTime(t);
             }
 
             if (client.currentScreen instanceof ChatScreen) {
@@ -1047,6 +1047,10 @@ public class CheatClient implements ClientModInitializer {
         return boxes;
     }
 
+    private static boolean inRect(double mx, double my, int x, int y, int w, int h) {
+        return mx >= x && mx <= x + w && my >= y && my <= y + h;
+    }
+
     public static boolean tryStartChatDrag(double mx, double my, int button) {
         if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT && button != GLFW.GLFW_MOUSE_BUTTON_RIGHT) return false;
         MinecraftClient client = MinecraftClient.getInstance();
@@ -1509,6 +1513,25 @@ public class CheatClient implements ClientModInitializer {
             case 1 -> player.playSound(SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 0.5f, 1.0f);
             case 2 -> player.playSound(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), 0.7f, 1.5f);
             case 3 -> player.playSound(SoundEvents.ENTITY_CAT_PURR, 0.7f, 1.0f);
+        }
+    }
+
+    private void spawnHitParticles(LivingEntity entity) {
+        if (!hitParticlesEnabled || entity == null) return;
+        MinecraftClient client = MinecraftClient.getInstance();
+        if (client.world == null) return;
+        ParticleEffect particle = switch (hitParticleType) {
+            case 1 -> ParticleTypes.HEART;
+            case 2 -> ParticleTypes.FLAME;
+            case 3 -> ParticleTypes.SMOKE;
+            default -> ParticleTypes.CRIT;
+        };
+        int count = Math.max(1, Math.min(hitParticleCount, 50));
+        for (int i = 0; i < count; i++) {
+            double x = entity.getX() + (Math.random() - 0.5) * Math.max(0.3, entity.getWidth());
+            double y = entity.getY() + Math.random() * Math.max(0.3, entity.getHeight());
+            double z = entity.getZ() + (Math.random() - 0.5) * Math.max(0.3, entity.getWidth());
+            client.world.addParticle(particle, x, y, z, 0.0, 0.0, 0.0);
         }
     }
 
